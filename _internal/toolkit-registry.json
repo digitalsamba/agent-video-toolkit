@@ -766,7 +766,7 @@
     },
     "captions": {
       "path": "tools/captions.py",
-      "description": "Word-level <name>.captions.json beside each narration file for the <Captions> component. Transcribes with ElevenLabs Scribe or local whisper and aligns the scene's .txt script onto the timing, so captions spell names as written; --srt/--vtt export sibling subtitles at sentence/pause boundaries, including offline from existing caption JSON",
+      "description": "Word-level <name>.captions.json beside each narration file for the <Captions> component. Transcribes with ElevenLabs Scribe or local whisper and aligns the scene's .txt script onto the timing, so captions spell names as written; --srt/--vtt export sibling subtitles, by word count or, with --cue-style reading, wrapped into a line budget with a minimum time on screen, including offline from existing caption JSON",
       "usage": "uv run tools/captions.py projects/my-video/public/audio/scenes [--engine scribe|whisper] [--script FILE] [--json]",
       "status": "beta",
       "category": "project",
@@ -778,13 +778,18 @@
         "vtt": "Also write <name>.vtt with WebVTT escaping",
         "max-words": "Upper bound per cue, 1-30, default 7; split at sentence ends and gaps over 0.6s",
         "joined": "Output FILE.captions.json for the joined timeline, transcribing each source clip individually",
-        "gap-ms": "Silence in milliseconds between clips with --joined, default 0"
+        "gap-ms": "Silence in milliseconds between clips with --joined, default 0",
+        "cue-style": "words (default: one line per cue, ended by a sentence, a 0.6s pause or --max-words) or reading (wrapped lines within --max-line and --max-lines, every cue held for --min-duration plus the silence after it, capped at 7s)",
+        "max-line": "reading style: characters per line, 10-120, default 42",
+        "max-lines": "reading style: lines per cue, 1-4, default 2",
+        "min-duration": "reading style: seconds a cue stays on screen, default 1.0",
+        "language": "Language code for the transcriber, and the bind words the reading style breaks around (en, de); default auto-detect, which uses none"
       },
       "envVars": [
         "ELEVENLABS_API_KEY"
       ],
       "created": "2026-10-12",
-      "updated": "2026-11-25"
+      "updated": "2026-12-04"
     },
     "flux2": {
       "path": "tools/flux2.py",
