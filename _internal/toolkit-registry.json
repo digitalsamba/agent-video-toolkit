@@ -451,7 +451,7 @@
     },
     "cutdown": {
       "path": "tools/cutdown.py",
-      "description": "Social cut-downs to 9:16 / 1:1 / 4:5, optional highlight segments and subject tracking; FFmpeg for all modes, optional vision extra for --mode track",
+      "description": "Social cut-downs to 9:16 / 1:1 / 4:5, optional highlight segments, subject tracking and a corner logo; FFmpeg for all modes, optional vision extra for --mode track",
       "usage": "uv run tools/cutdown.py --input input.mp4 --platform shorts [--mode blur|crop|pad|track] [--segment START-END[@FOCUS[,FOCUS...]] ...]",
       "status": "beta",
       "category": "utility",
@@ -474,10 +474,11 @@
         ],
         "box": "track mode: x,y,width,height in source pixels at each segment start; automatic single-face detection by default",
         "track-smoothing": "Smoothing factor .001-1, default .2",
-        "max-pan-speed": "Maximum source pixels per second, default 600"
+        "max-pan-speed": "Maximum source pixels per second, default 600",
+        "logo": "PNG with transparency set in one corner of every output, laid on last, over --overlay as well: --logo-corner (top-right by default), --logo-height and --logo-inset in output pixels, --logo-fade; --logo-window START-END, repeatable, limits it to part of the finished cut-down rather than the source"
       },
       "created": "2026-10-12",
-      "updated": "2026-11-07"
+      "updated": "2026-12-04"
     },
     "highlights": {
       "path": "tools/highlights.py",

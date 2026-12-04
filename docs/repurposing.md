@@ -42,6 +42,14 @@ is required. Reruns overwrite outputs via temporary files and `os.replace`; `--d
   so `/publish` needs no special flag.
 - `--overlay frame.png` lays a full-frame PNG (with transparency) on top, e.g. a branded header
   band made with Ideogram or by hand.
+- **A mark in the corner.** `--logo mark.png` sets a PNG with transparency in one corner of every
+  output, scaled to `--logo-height` (output pixels, 96 by default) and `--logo-inset` from both
+  edges. `--logo-corner` moves it where the footage itself already shows something in that corner.
+  It goes on last, over `--overlay` as well. Unlike `--overlay` it fades in and out, and it does
+  not have to stand for the whole video: `--logo-window 0-48`, repeatable, says when it is on
+  screen. Those times are in the finished cut-down, not in the source, so a window still means
+  what it says after `--segment` has joined several ranges. Take the mark down before the video's
+  own sign-off, where a second one would sit on top of the first.
 
 ## Transcript highlights
 
