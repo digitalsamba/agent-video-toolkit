@@ -1032,7 +1032,7 @@
     },
     "youtube_stats": {
       "path": "tools/youtube_stats.py",
-      "description": "How the channel's videos are doing: views, likes, comments per video and subscribers (Data API v3), plus watch time, retention, traffic sources and (if the API allows) impressions/CTR when the token has the YouTube Analytics scope; snapshots per run give deltas over time; --github adds the repo's traffic referrers",
+      "description": "How the channel's videos are doing: views, likes, comments per video and subscribers (Data API v3), plus watch time, retention, engaged views, traffic sources, the search terms that found each video and (if the API allows) impressions/CTR when the token has the YouTube Analytics scope; snapshots per run give deltas over time; --github adds the repo's traffic referrers",
       "usage": "uv run tools/youtube_stats.py --account personal [--video ID ...] [--since 7d] [--github] [--json]",
       "status": "beta",
       "category": "publishing",
@@ -1045,7 +1045,7 @@
       "note": "Read-only. Snapshots go to _internal/.youtube/stats/<account>/ (gitignored). Analytics lags 1-2 days.",
       "documentation": ".claude/skills/youtube-stats/SKILL.md",
       "created": "2026-11-08",
-      "updated": "2026-11-08"
+      "updated": "2026-12-11"
     },
     "copy_lint": {
       "path": "tools/copy_lint.py",
