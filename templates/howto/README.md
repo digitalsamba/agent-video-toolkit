@@ -108,7 +108,9 @@ A `watch` clip is muted. To let it be heard, cut its sound into a narration file
 not have to be the narrator") and give the scene `sync: { at: cue('its first words'), clip: <that word's seconds
 into the clip> }`: the picture then starts with the sound, wherever the timeline puts the line. Episode 4 opens
 this way, on the video it made. The window leaves the lines a column of 440 px in 16:9 and spans the frame above
-them in a Short. `image` in place of `video` shows a still, pushed in slowly.
+them in a Short. `image` in place of `video` shows a still, pushed in slowly. Open the window at `at: 0` unless the
+narration has a reason to wait: on a cue it leaves the field empty for the scene's lead (about half a second after
+the cut, episode 8's Short 1).
 
 Every scene's props are a function of `cue`, so no frame number is typed by hand: `at: cue('three hundred')` is
 the frame the narrator says it. `short` on a scene gives replacement props for the 9:16 Short (titles broken by
@@ -264,6 +266,10 @@ before `npm install`. `npx remotion compositions src/index.ts` lists the lengths
 cue: a cue is read when its scene draws. Render one still late in each scene
 (`npx remotion still src/index.ts Episode out/still.png --frame N`, frames from `node scripts/timeline.mjs`) and
 every cue in the scene is checked, in seconds, before a render that takes minutes. Do the same for each Short.
+
+A still shows where things are, not how long nothing moves. Episode 8's stills were clean and its first render
+held a title alone for ten seconds while two sentences were said: `qc.py --render` found it. Plan a scene's
+picture to change at least every sentence or two, and read the render check's holds against the narration.
 
 ### Voicing with takes, a tag and a check
 
