@@ -164,8 +164,8 @@ def analytics(creds, ids: list[str], start: dt.date, end: dt.date, *, ya=None) -
     """Per-video analytics for [start, end]. Everything past the core metrics is best effort: a refusal is
     recorded in the notes, not raised.
 
-    The search terms that found a video come from a query per video (the API refuses search terms across
-    several videos at once), and only for a video that search sent views to. YouTube leaves out terms that only
+    The search terms that found a video come from a query per video (a report holds 25 rows at most, so one
+    query for every video would share them out), and only for a video that search sent views to. YouTube leaves out terms that only
     a few people typed, so the terms shown usually add up to less than the video's search views."""
     from googleapiclient.errors import HttpError
 
@@ -279,7 +279,9 @@ def text_report(r: dict) -> str:
         if a:
             bits = [f"avg {a.get('averageViewDuration', 0):.0f}s watched ({a.get('averageViewPercentage', 0):.0f}%)"]
             if "engagedViews" in a:
-                bits.append(f"{a['engagedViews']} engaged views")
+                # beside the window's own views: the count on the line above is the video's whole life
+                bits.append(f"{a['engagedViews']} of {a['views']} views engaged" if "views" in a
+                            else f"{a['engagedViews']} engaged views")
             if "videoThumbnailImpressions" in a:
                 bits.append(f"{a['videoThumbnailImpressions']} impressions, "
                             f"{a.get('videoThumbnailImpressionsClickRate', 0):.1f}% CTR")

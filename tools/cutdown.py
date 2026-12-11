@@ -405,7 +405,8 @@ def build_command(args, src: Source, segments: list[Segment], fmt: str,
         last = f"[marked{number}]"
         index += 1
 
-    graph.append(f"{last}format=yuv420p[vout]")
+    # The picture ends where the cut does: an overlay fed by a list of stills can hold a frame or two past it
+    graph.append(f"{last}trim=end={total:.3f},format=yuv420p[vout]")
 
     cmd += ["-filter_complex", ";".join(graph), "-map", "[vout]"]
     if src.has_audio:
@@ -705,6 +706,16 @@ def main(argv=None) -> int:
                         if drawn["size"] != args.subtitle_size:
                             warnings.append(f"the subtitles are set at {drawn['size']}px, not "
                                             f"{args.subtitle_size}px, so that the longest word fits the {fmt} frame")
+                        if drawn["paged"]:
+                            warnings.append(f"{drawn['paged']} long cue(s) are shown in parts, one after another: "
+                                            f"more words than {drawn['lines']} lines hold at {drawn['size']}px")
+                        if drawn["missing"]:
+                            warnings.append(f"the subtitle font has no glyph for {drawn['missing'][:12]}"
+                                            f"{' and more' if len(drawn['missing']) > 12 else ''}: they are drawn as empty "
+                                            "boxes; --subtitle-font names a font that has them")
+                        if subtitle_bottom(args, fmt) + drawn["height"] > height:
+                            warnings.append(f"--subtitle-bottom {subtitle_bottom(args, fmt)} puts the subtitles off the top of "
+                                            f"the {fmt} frame ({height}px high)")
                         if not drawn["font_found"]:
                             warnings.append("no system font was found for the subtitles, so they are set in "
                                             "Pillow's built-in face; --subtitle-font names a TTF or OTF file")

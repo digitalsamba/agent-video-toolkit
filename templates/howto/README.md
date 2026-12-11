@@ -84,6 +84,7 @@ of its Short as well as the episode's.
 | `command` | The one command to type, large, and what it does | typing starts on the word |
 | `split` | Who does what: two columns ("You", "Claude Code"), a running count under each | each row on its words; a column's count takes the accent and the pen when it is said (`countAt`) |
 | `screen` | A product's screen in a browser window, with a cursor and a camera (below) | every click, keystroke, page change and camera move |
+| `credits` | The people who made something: a round picture, the name, a handle and one line each | each person on their name, what they made on its words; the newest holds the accent |
 | `watch` | A clip playing large on the field (the video the episode made, a recording), or a screenshot of a tool, with a few lines beside it | the window opens on a cue, each line on its words; `sync` puts the clip's picture on a word of its own sound |
 
 A bar too short to hold its value (12% beside 186%) carries the value on top of it, clear of the label under the
@@ -115,6 +116,17 @@ them in a Short; a tall clip (`aspect: 9 / 16`, a Short shown inside a Short) is
 edge, so it ends above the captions band with room for its lines. `image` in place of `video` shows a still,
 pushed in slowly. Open the window at `at: 0` unless the narration has a reason to wait: on a cue it leaves the
 field empty for the scene's lead (about half a second after the cut, episode 8's Short 1).
+
+A `credits` scene is at its best with two or three people, set large. Four fit a Short and 16:9 only when
+each has a short name, a `made` of one line and no `extra`: render a still and look, since rows that are too
+tall run into the next. `avatar` is a
+square picture in `public/` (`tools/release_short.py` saves a contributor's GitHub avatar), and without one the
+circle holds the name's first letter. `extra` is one more line in the accent, for a count or a date. Spell a
+name as its owner does; a name past 15 characters is set smaller so that it ends inside the frame, and a
+person with no public name is shown by the handle as `name`.
+
+A `session` of a few lines can be set larger: `size: 46` in a Short fills the frame where the default 34 leaves
+most of it empty.
 
 Every scene's props are a function of `cue`, so no frame number is typed by hand: `at: cue('three hundred')` is
 the frame the narrator says it. `short` on a scene gives replacement props for the 9:16 Short (titles broken by
@@ -341,6 +353,20 @@ close holds a second on its last word instead of the time a link takes to read.
 lines the opening is the title for about three seconds, which is what an episode with a hook wants. Scene files sort by name, so
 `NN` sets the order. A cue that isn't in the narration fails the bundle with the words that are, so a rewritten
 line can't put an animation on nothing.
+
+## A Short that is not cut from an episode
+
+A project with one chapter has one video worth rendering, `Short-1`: a release Short, an announcement, a
+thank-you. Three settings in `src/episode.ts` are for it:
+
+- `shortCover: 18` holds the cover (the chapter card, already settled on frame 0) for 18 frames in place of 54,
+  so something moves inside the first second. With one chapter the card shows no "1 of 1".
+- `shortCaptions: false` leaves the burned captions out, for a Short whose subtitles are burned in afterwards
+  (`tools/cutdown.py --subtitles`) or that has none. Scenes still keep clear of the captions band.
+- `number` takes text as well as a number (`'0.40'`), and with `series: 'Release'` the closing ident reads
+  "Release 0.40: the title".
+
+`docs/releasing.md` is the whole method for a release Short, from the commits to the upload.
 
 ## Fields and type
 

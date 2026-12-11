@@ -74,11 +74,11 @@ class YoutubeStatsTest(unittest.TestCase):
         r = {"taken": "x", "channel": {"title": "Chan", "subscribers": 1, "views": 1, "videos": 1},
              "videos": [video("a", 92, 229)],
              "analytics": {"window": ["2026-11-01", "2026-12-11"], "notes": [],
-                           "videos": {"a": {"averageViewDuration": 60, "averageViewPercentage": 30, "engagedViews": 40,
+                           "videos": {"a": {"views": 100, "averageViewDuration": 60, "averageViewPercentage": 30, "engagedViews": 40,
                                             "traffic": {"YT_SEARCH": 42, "EXT_URL": 20},
                                             "searchTerms": [["modal", 3], ["soulx-flashhead", 2]]}}}}
         out = self.ys.text_report(r)
-        self.assertIn("40 engaged views", out)
+        self.assertIn("40 of 100 views engaged", out)
         self.assertIn('searched for: "modal" 3, "soulx-flashhead" 2 (5 of 42 search views; YouTube hides rare terms)',
                       out)
 

@@ -10,7 +10,7 @@ import { arrive, Ground, Pen, Punch, Rail, ramp, Rise, stopAt, UnderTrack, useEn
 import { display, type Field, FIELDS, figure, label, type Layout, MONO, note, SANS, title } from './theme';
 import { ASK_SENT, ASK_START } from './timeline';
 import { CAPTION_TOP, watchBox, watchStart } from './watch';
-import type { BarsProps, CommandProps, FigureProps, LedgerProps, LedgerRow, Lines, Said, ScreenProps, SessionProps, SplitProps, SplitSide, StatementProps, WatchProps } from './types';
+import type { BarsProps, CommandProps, CreditsProps, FigureProps, LedgerProps, LedgerRow, Lines, Said, ScreenProps, SessionProps, SplitProps, SplitSide, StatementProps, WatchProps } from './types';
 
 type Base = { L: Layout; f: Field };
 
@@ -161,9 +161,11 @@ export const ChapterCard: React.FC<Base & { index: number; of: number; text: Lin
           ))}
         </div>
       )}
-      <UnderTrack L={L} f={f} at={instant ? -10 : 12}>
-        {index + 1} of {of}
-      </UnderTrack>
+      {of > 1 && (
+        <UnderTrack L={L} f={f} at={instant ? -10 : 12}>
+          {index + 1} of {of}
+        </UnderTrack>
+      )}
     </>
   );
 };
@@ -476,8 +478,8 @@ export const Bars: React.FC<Base & BarsProps> = ({ L, f, title: head, bars, limi
 
 // ---------------------------------------------------------------- session: the field is the terminal
 
-export const Session: React.FC<Base & SessionProps> = ({ L, f, lines, skin = 'claude-code', status, focus, highlight }) => {
-  const fontSize = L.vertical ? 34 : 36;
+export const Session: React.FC<Base & SessionProps> = ({ L, f, lines, skin = 'claude-code', status, focus, highlight, size }) => {
+  const fontSize = size ?? (L.vertical ? 34 : 36);
   const padX = Math.round(fontSize * 1.2);
   const theme = { ...terminalTheme(BRAND), bg: f.ground, bar: f.ground, font: MONO };
   return (
@@ -741,5 +743,71 @@ export const Watch: React.FC<Base & WatchProps> = ({ L, f, video, image, at = 0,
   );
 };
 
-export const SCENES = { ledger: Ledger, figure: Figure, statement: Statement, bars: Bars, session: Session, command: Command, split: Split, screen: Screen, watch: Watch };
+// ---------------------------------------------------------------- credits: the people, each on their name
+
+export const Credits: React.FC<Base & CreditsProps> = ({ L, f, title: head, people, note: foot }) => {
+  const frame = useCurrentFrame();
+  const now = current(people, frame);
+  const rowsTop = L.top + (head ? L.size.title * 1.05 + (L.vertical ? 76 : 56) : 0);
+  // rows share the room down to the captions band (a Short) or the note; a few people are set large
+  const room = (L.vertical ? CAPTION_TOP - 40 : L.foot - L.size.note - 40) - rowsTop;
+  const pitch = Math.min(L.vertical ? 330 : 210, Math.floor(room / Math.max(1, people.length)));
+  const size = Math.min(L.vertical ? 220 : 150, Math.round(pitch * 0.72));
+  return (
+    <>
+      <Ground L={L} f={f} />
+      {head && <SaidLine said={head} thenColor={f.ink2} style={{ ...title(L, f), position: 'absolute', left: L.x, top: L.top, right: L.W - L.right }} />}
+      {people.map((p, i) => {
+        const t = arrive(frame, p.at, 12);
+        return (
+          <div key={i} style={{ position: 'absolute', left: L.x, right: L.W - L.right, top: rowsTop + i * pitch, height: size, display: 'flex', alignItems: 'center', gap: Math.round(size * 0.2) }}>
+            <div
+              style={{
+                flex: 'none',
+                width: size,
+                height: size,
+                borderRadius: '50%',
+                overflow: 'hidden',
+                background: f.other,
+                boxShadow: `0 0 0 4px ${i === now ? f.accent : inkAt(f, 0.16)}`,
+                opacity: Math.min(1, t * 3),
+                transform: `scale(${0.9 + 0.1 * t})`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {p.avatar ? (
+                <Img src={staticFile(p.avatar)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <div style={{ ...title(L, f), fontSize: size * 0.44 }}>{p.name.slice(0, 1).toUpperCase()}</div>
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <Words text={p.name} at={p.at} style={{ ...title(L, f), fontSize: Math.min(L.size.title, size * 0.4) * Math.min(1, 15 / Math.max(1, p.name.length)), whiteSpace: 'nowrap', color: i === now ? f.accent : f.ink }} />
+              {p.handle && (
+                <Rise at={p.at + 4} style={{ ...note(L, f), ...(L.vertical ? { fontSize: 36 } : {}), fontFamily: MONO, marginTop: 4, whiteSpace: 'nowrap' }}>
+                  {p.handle}
+                </Rise>
+              )}
+              {p.made && (
+                <Rise at={p.madeAt ?? p.at + 8} style={{ ...label(L, f), color: f.ink, marginTop: 8 }}>
+                  {p.made}
+                </Rise>
+              )}
+              {p.extra && (
+                <Rise at={p.extra.at} style={{ ...label(L, f), color: f.accent, fontWeight: 700, marginTop: 4 }}>
+                  {p.extra.text}
+                </Rise>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <Foot L={L} f={f} text={foot} />
+    </>
+  );
+};
+
+export const SCENES = { credits: Credits, ledger: Ledger, figure: Figure, statement: Statement, bars: Bars, session: Session, command: Command, split: Split, screen: Screen, watch: Watch };
 
