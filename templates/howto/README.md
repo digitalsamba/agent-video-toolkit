@@ -288,6 +288,13 @@ A narration file does not have to be the narrator. Episode 2 opens on the voice 
 (`00a_hook.mp3` is that file, levelled, with its words in the `.txt`), so the result is heard before it is
 explained, and `cue()` finds its words like any other line.
 
+A phrase can have no words at all: a few seconds of a music take, a sound. Cut it, level it to the narration's
+-16.5 LUFS, and give it an empty `.captions.json` (`[]`; write it after `captions.py`, which would transcribe
+noise). `cue('03b_takes')` is then the frame it starts and `cue('03b_takes', { edge: 'end' })` the frame it
+ends, so a ledger row can land on each take (`show: { wave: true }` draws a waveform beside it), and the bed goes
+out while it plays and comes back after it. Episode 7 opens on its own music this way and plays four takes in a
+row.
+
 ### A session scene is a copy of a real run
 
 A `session` is drawn, so it can show anything, which is the reason it has to show only what happened:
