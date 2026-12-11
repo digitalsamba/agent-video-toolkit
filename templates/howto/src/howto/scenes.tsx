@@ -458,10 +458,11 @@ export const Bars: React.FC<Base & BarsProps> = ({ L, f, title: head, bars, limi
               </Rise>
             )}
             {shown && (
-              <Punch at={vAt} origin="center top" from={1.3} style={{ ...label(L, f), fontWeight: 700, position: 'absolute', left: x, width: slot, top: y(b.value) + 14, textAlign: 'center', color: i === k ? f.ground : f.ink, fontVariantNumeric: 'tabular-nums' }}>
+              // a bar too short to hold its value carries it on top, in ink, clear of the label under the axis
+              <Punch at={vAt} origin="center top" from={1.3} style={{ ...label(L, f), fontWeight: 700, position: 'absolute', left: x, width: slot, top: bottom - y(b.value) < L.size.label * 2.4 ? y(b.value) - L.size.label * 1.5 : y(b.value) + 14, textAlign: 'center', color: i === k && bottom - y(b.value) >= L.size.label * 2.4 ? f.ground : f.ink, fontVariantNumeric: 'tabular-nums' }}>
                 <span style={{ position: 'relative', display: 'inline-block' }}>
                   {format(b.value)}
-                  {i === k && <Pen at={vAt + 10} color={f.ground} padX={16} padY={8} width={4} />}
+                  {i === k && <Pen at={vAt + 10} color={bottom - y(b.value) >= L.size.label * 2.4 ? f.ground : f.accent} padX={16} padY={8} width={4} />}
                 </span>
               </Punch>
             )}

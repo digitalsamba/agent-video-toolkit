@@ -86,7 +86,8 @@ of its Short as well as the episode's.
 | `screen` | A product's screen in a browser window, with a cursor and a camera (below) | every click, keystroke, page change and camera move |
 | `watch` | A clip playing large on the field (the video the episode made, a recording), or a screenshot of a tool, with a few lines beside it | the window opens on a cue, each line on its words; `sync` puts the clip's picture on a word of its own sound |
 
-A `bars` limit label sits over the right end of its line; give the limit `side: 'left'` when a bar's value lands
+A bar too short to hold its value (12% beside 186%) carries the value on top of it, clear of the label under the
+axis. A `bars` limit label sits over the right end of its line; give the limit `side: 'left'` when a bar's value lands
 under it there (two bars, the second near the limit). A `command` longer than the frame is set smaller to fit, so
 a long slash command still reads whole in a Short.
 
