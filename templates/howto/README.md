@@ -108,9 +108,10 @@ A `watch` clip is muted. To let it be heard, cut its sound into a narration file
 not have to be the narrator") and give the scene `sync: { at: cue('its first words'), clip: <that word's seconds
 into the clip> }`: the picture then starts with the sound, wherever the timeline puts the line. Episode 4 opens
 this way, on the video it made. The window leaves the lines a column of 440 px in 16:9 and spans the frame above
-them in a Short. `image` in place of `video` shows a still, pushed in slowly. Open the window at `at: 0` unless the
-narration has a reason to wait: on a cue it leaves the field empty for the scene's lead (about half a second after
-the cut, episode 8's Short 1).
+them in a Short; a tall clip (`aspect: 9 / 16`, a Short shown inside a Short) is made smaller there, on the title
+edge, so it ends above the captions band with room for its lines. `image` in place of `video` shows a still,
+pushed in slowly. Open the window at `at: 0` unless the narration has a reason to wait: on a cue it leaves the
+field empty for the scene's lead (about half a second after the cut, episode 8's Short 1).
 
 Every scene's props are a function of `cue`, so no frame number is typed by hand: `at: cue('three hundred')` is
 the frame the narrator says it. `short` on a scene gives replacement props for the 9:16 Short (titles broken by
@@ -295,8 +296,8 @@ A narration file does not have to be the narrator. Episode 2 opens on the voice 
 explained, and `cue()` finds its words like any other line.
 
 A phrase can have no words at all: a few seconds of a music take, a sound. Cut it, level it to the narration's
--16.5 LUFS, and give it an empty `.captions.json` (`[]`; write it after `captions.py`, which would transcribe
-noise). `cue('03b_takes')` is then the frame it starts and `cue('03b_takes', { edge: 'end' })` the frame it
+-16.5 LUFS, and give it an empty `.txt`: `captions.py` then writes its `.captions.json` as `[]` without sending it
+to a transcriber, which would hear words in the noise. `cue('03b_takes')` is then the frame it starts and `cue('03b_takes', { edge: 'end' })` the frame it
 ends, so a ledger row can land on each take (`show: { wave: true }` draws a waveform beside it), and the bed goes
 out while it plays and comes back after it. Episode 7 opens on its own music this way and plays four takes in a
 row.

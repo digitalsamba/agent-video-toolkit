@@ -9,7 +9,7 @@ import { BRAND } from '../brand';
 import { arrive, Ground, Pen, Punch, Rail, ramp, Rise, stopAt, UnderTrack, useEnter, railGeometry, Words } from './parts';
 import { display, type Field, FIELDS, figure, label, type Layout, MONO, note, SANS, title } from './theme';
 import { ASK_SENT, ASK_START } from './timeline';
-import { watchBox, watchStart } from './watch';
+import { CAPTION_TOP, watchBox, watchStart } from './watch';
 import type { BarsProps, CommandProps, FigureProps, LedgerProps, LedgerRow, Lines, Said, ScreenProps, SessionProps, SplitProps, SplitSide, StatementProps, WatchProps } from './types';
 
 type Base = { L: Layout; f: Field };
@@ -71,8 +71,7 @@ export const Open: React.FC<Base & { text: Lines; chapters: number; titleAt: num
   );
 };
 
-/** In a Short nothing a scene draws goes below this: the burned captions sit under it (Episode.tsx, bottom 330). */
-export const CAPTION_TOP = 1380;
+export { CAPTION_TOP };
 
 /** Where the question sits: the answer opens out of this box. */
 export const askBox = (L: Layout) => {

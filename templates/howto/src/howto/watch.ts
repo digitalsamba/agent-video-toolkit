@@ -5,12 +5,20 @@
 import type { Layout } from './theme';
 import type { WatchProps } from './types';
 
+/** In a Short nothing a scene draws goes below this: the burned captions sit under it (Episode.tsx, bottom 330). */
+export const CAPTION_TOP = 1380;
+/** In a Short, the room a watch scene keeps under its window for its lines. */
+const LINES_ROOM = 300;
+
 /** Where a watch scene puts its window: beside its lines in 16:9, across the frame and above them in a Short. */
 export const watchBox = (L: Layout, aspect: number, opts: { title: boolean; lines: boolean }) => {
   const top = L.top + (opts.title ? L.size.title * 1.05 + (L.vertical ? 56 : 48) : 0);
   if (L.vertical) {
-    const width = L.right - L.x;
-    return { left: L.x, top, width, height: Math.round(width / aspect) };
+    // across the frame; a tall clip (a Short shown in a Short) is cut down in height to end above the captions,
+    // and keeps the title edge
+    const room = CAPTION_TOP - top - (opts.lines ? LINES_ROOM : 40);
+    const width = Math.min(L.right - L.x, Math.floor(room * aspect));
+    return { left: L.x, top, width, height: Math.floor(width / aspect) };
   }
   const room = L.foot - L.size.note - 40 - top;
   // beside lines the window leaves them a column of 440 px and a gutter
