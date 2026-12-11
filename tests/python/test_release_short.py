@@ -19,6 +19,8 @@ def item(subject, author="Ann Team", **more):
     it = {"sha": hashlib.sha1(subject.encode()).hexdigest(), "author": author, "subject": subject, "type": kind, "text": text,
           "commands": rs.commands_in(text), "bot": rs.is_bot(author), "outside": author != "Ann Team" and not rs.is_bot(author)}
     it.update(more)
+    if "login" in it and "no_name" not in it:
+        it.setdefault("name", author)          # the profile's public name; a profile without one has only the handle
     return it
 
 
@@ -96,6 +98,10 @@ class Order(unittest.TestCase):
         credits = rs.credits_md("1.2", people, None)
         self.assertIn("- **Pat Guest** (@pat): cut.py burns subtitles; cut.py sets a mark (#4, #5, #6).", credits)
 
+
+    def test_a_profile_with_no_public_name_is_credited_by_handle(self):
+        people = rs.contributors([item("FIX: short takes your own MP3s", "yu guest", login="yu-ops", pr=3, no_name=True)])
+        self.assertEqual((people[0]["name"], people[0]["login"]), ("yu-ops", "yu-ops"))
 
 class PullRequests(unittest.TestCase):
     def test_a_commit_finds_its_pull_request_by_hash_then_by_first_line(self):
