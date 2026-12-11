@@ -44,6 +44,10 @@ Usage:
     # A channel mark in the top right, gone before the video's own sign-off
     uv run tools/cutdown.py --input out/video.mp4 --platform shorts \\
         --logo brand/mark.png --logo-window 0-48
+
+    # The video's own subtitle file burned in, for feeds that play without sound
+    uv run tools/cutdown.py --input out/video.mp4 --platform shorts \\
+        --segment 1:05-1:50 --subtitles out/video.srt
 """
 from __future__ import annotations
 
@@ -186,6 +190,19 @@ def parse_hex(value: str) -> str:
     if not re.fullmatch(r"[0-9a-fA-F]{6}", value):
         raise ValueError(f"not a #RRGGBB colour: {value!r}")
     return "0x" + value.upper()
+
+
+def rgb(colour: str) -> tuple[int, int, int]:
+    """(r, g, b) from the 0xRRGGBB that parse_hex returns."""
+    return tuple(int(colour[i:i + 2], 16) for i in (2, 4, 6))
+
+
+def subtitle_bottom(args, fmt: str) -> int:
+    """Distance of the lowest plate from the bottom edge. A vertical post has the app's
+    own caption and buttons over its lowest fifth, so the plates stand clear of that."""
+    if args.subtitle_bottom is not None:
+        return args.subtitle_bottom
+    return round(FORMATS[fmt][1] * (.2 if fmt == "9:16" else .08))
 
 
 def brand_pad_color(brand: str) -> str:
@@ -360,12 +377,20 @@ def build_command(args, src: Source, segments: list[Segment], fmt: str,
         graph.append(f"{last}[ovl]overlay=0:0:format=auto[vframe]")
         last = "[vframe]"
 
+    index = 2 if args.overlay else 1
+    if args.subtitle_cues:
+        # Every cue is a strip the width of the frame, drawn when the render starts and
+        # read as one input through the list beside them.
+        cmd += ["-f", "concat", "-safe", "0", "-i", "subtitles.ffconcat"]
+        graph.append(f"{last}[{index}:v]overlay=x=0:y=H-h-{subtitle_bottom(args, fmt)}:format=auto[subbed]")
+        last = "[subbed]"
+        index += 1
+
     # The corner logo goes on last, over a branded frame as well, because it is the mark
     # that says whose video this is. One input per window: two fades chained on a single
     # stream multiply their alphas and leave the mark invisible between them.
     x, y = (part.format(inset=args.logo_inset) for part in CORNERS[args.logo_corner])
     rate = src.fps if not src.fps.startswith("0") else "30"
-    index = 2 if args.overlay else 1
     for number, (start, end) in enumerate(logo_windows(args.logo_window, total) if args.logo else []):
         # The still needs a timeline of its own or the fades never fire: a single frame only
         # ever exists at t=0. It outlasts the cut-down, and shortest=1 ends the graph with it.
@@ -410,6 +435,7 @@ Examples:
   uv run tools/cutdown.py --input out/video.mp4 --mode crop --segment 0:04-0:11 --segment 0:42-0:58@0.25
   uv run tools/cutdown.py --input out/video.mp4 --mode pad --brand digital-samba
   uv run tools/cutdown.py --input out/video.mp4 --logo brand/mark.png --logo-window 0-48
+  uv run tools/cutdown.py --input out/video.mp4 --segment 1:05-1:50 --subtitles out/video.srt
 
 Platforms (default format, short-form length limit):
   shorts 9:16 / 3 min    reels 9:16 / 3 min    tiktok 9:16 / 10 min
@@ -453,6 +479,18 @@ Platforms (default format, short-form length limit):
                              "repeat for several (default: all of it)")
     parser.add_argument("--logo-fade", type=float, default=0.5,
                         help="Seconds the logo fades in and out over (default 0.5)")
+    parser.add_argument("--subtitles", help="SRT or VTT of the source video, burned in as a plate behind each line. "
+                                            "Its times are the source's; they follow the cuts")
+    parser.add_argument("--subtitle-size", type=int, default=48,
+                        help="Text height in output pixels (default 48); made smaller when a word would not fit")
+    parser.add_argument("--subtitle-bottom", type=int,
+                        help="Distance of the lowest plate from the bottom edge, in output pixels "
+                             "(default a fifth of the height in 9:16, clear of the app's own caption, else 8%%)")
+    parser.add_argument("--subtitle-font", help="TTF or OTF file for the subtitles (default: a bold system sans)")
+    parser.add_argument("--subtitle-color", type=arg_type(parse_hex), default="#FFFFFF",
+                        help="Subtitle text colour, #RRGGBB (default white)")
+    parser.add_argument("--subtitle-plate", type=arg_type(parse_hex), default="#101014",
+                        help="Colour of the plate behind each line, #RRGGBB (default near-black)")
     parser.add_argument("--crf", type=int, default=18, help="x264 quality, lower is better (default 18)")
     parser.add_argument("--preset", default="medium", help="x264 preset (default medium)")
     parser.add_argument("--dry-run", action="store_true", help="Print the ffmpeg commands without running them")
@@ -465,6 +503,12 @@ Platforms (default format, short-form length limit):
         parser.error('--box requires --mode track')
     if args.logo_window and not args.logo:
         parser.error('--logo-window requires --logo')
+    if not 12 <= args.subtitle_size <= 200:
+        parser.error('--subtitle-size must be between 12 and 200 pixels')
+    if args.subtitle_bottom is not None and not 0 <= args.subtitle_bottom <= 1800:
+        parser.error('--subtitle-bottom must be between 0 and 1800 pixels')
+    if args.subtitle_font and not args.subtitles:
+        parser.error('--subtitle-font requires --subtitles')
     if not 8 <= args.logo_height <= 1080:
         parser.error('--logo-height must be between 8 and 1080 pixels')
     if not 0 <= args.logo_inset <= 1000:
@@ -522,6 +566,10 @@ def main(argv=None) -> int:
     if args.logo and not Path(args.logo).exists():
         print(f"Error: logo not found: {args.logo}", file=sys.stderr)
         return 1
+    for name, value in (("subtitles", args.subtitles), ("subtitle font", args.subtitle_font)):
+        if value and not Path(value).is_file():
+            print(f"Error: {name} not found: {value}", file=sys.stderr)
+            return 1
 
     try:
         src = probe(source_path)
@@ -549,6 +597,16 @@ def main(argv=None) -> int:
         args.overlay = str(Path(args.overlay).resolve())
     if args.logo:
         args.logo = str(Path(args.logo).resolve())
+    args.subtitle_cues, outside = [], 0
+    if args.subtitles:
+        from cutdown_subtitles import load_font, map_cues, read_cues
+        try:
+            args.subtitle_cues, outside = map_cues(read_cues(Path(args.subtitles)),
+                                                   [(seg.start, seg.end) for seg in segments])
+            load_font(args.subtitle_font, args.subtitle_size)
+        except (ValueError, OSError) as error:
+            print(f'Error: {error}', file=sys.stderr)
+            return 1
     if args.mode == 'track' and any(seg.path for seg in segments):
         print('Error: a moving focus (@0.6,0.4) is for crop, blur and pad; track moves the crop itself', file=sys.stderr)
         return 1
@@ -574,6 +632,8 @@ def main(argv=None) -> int:
     if args.logo and args.logo_height + 2 * args.logo_inset > min(FORMATS[f][1] for f in args.format):
         warnings.append(f"a {args.logo_height}px logo inset {args.logo_inset}px reaches past the middle "
                         f"of the frame; lower --logo-height or --logo-inset")
+    if args.subtitles and not args.subtitle_cues:
+        warnings.append("no subtitle is burned in: no cue of the file falls inside the cut")
     if args.mode in ("blur", "pad") and args.zoom == 1.0:
         scale = min(FORMATS[f][0] / src.width for f in args.format)
         if scale < 0.75:
@@ -588,7 +648,8 @@ def main(argv=None) -> int:
         out = output_path(args, fmt, multiple)
         protected = [source_path.resolve(),
                      *([Path(args.overlay).resolve()] if args.overlay else []),
-                     *([Path(args.logo).resolve()] if args.logo else [])]
+                     *([Path(args.logo).resolve()] if args.logo else []),
+                     *([Path(args.subtitles).resolve()] if args.subtitles else [])]
         if out.resolve() in protected:
             print(f"Error: output would overwrite the input: {out}", file=sys.stderr)
             return 1
@@ -612,6 +673,9 @@ def main(argv=None) -> int:
             result["logo"] = {"file": args.logo, "corner": args.logo_corner,
                               "windows": [[round(a, 3), round(b, 3)]
                                           for a, b in logo_windows(args.logo_window, duration)]}
+        if args.subtitles:
+            result["subtitles"] = {"file": args.subtitles, "cues": len(args.subtitle_cues),
+                                   "outside": outside, "bottom": subtitle_bottom(args, fmt)}
         if args.dry_run:
             result["command"] = cmd
             if not args.json:
@@ -631,6 +695,19 @@ def main(argv=None) -> int:
                                                 zoom=args.zoom, smoothing=args.track_smoothing,
                                                 max_speed=args.max_pan_speed, label=f'track{i}')
                         result['held_frames'] = sum(entry['held'] for entries in tracks for entry in entries)
+                    if args.subtitle_cues:
+                        from cutdown_subtitles import write_plates
+                        drawn = write_plates(Path(folder), args.subtitle_cues, duration, width,
+                                             font_path=args.subtitle_font, size=args.subtitle_size,
+                                             margin=round(width * .06), colour=rgb(args.subtitle_color),
+                                             plate=rgb(args.subtitle_plate), opacity=.82)
+                        result["subtitles"].update(size=drawn["size"], lines=drawn["lines"])
+                        if drawn["size"] != args.subtitle_size:
+                            warnings.append(f"the subtitles are set at {drawn['size']}px, not "
+                                            f"{args.subtitle_size}px, so that the longest word fits the {fmt} frame")
+                        if not drawn["font_found"]:
+                            warnings.append("no system font was found for the subtitles, so they are set in "
+                                            "Pillow's built-in face; --subtitle-font names a TTF or OTF file")
                     proc = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, encoding='utf-8')
                     if proc.returncode != 0:
                         raise ValueError(f'ffmpeg failed for {fmt}:\n{proc.stderr.strip()}')

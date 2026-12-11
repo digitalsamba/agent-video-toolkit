@@ -7,6 +7,7 @@ Social cut-downs, transcript highlights, redubbing and NotebookLM branding. Run 
 ```bash
 uv run tools/cutdown.py --input out/video.mp4 --platform shorts                 # whole video, 9:16
 uv run tools/cutdown.py --input out/video.mp4 -f 9:16 -f 1:1 --start 1:05 --end 1:50
+uv run tools/cutdown.py --input out/video.mp4 --segment 1:05-1:50 --subtitles out/video.srt   # burned in
 uv run tools/cutdown.py --input out/video.mp4 --mode crop \
     --segment 0:04-0:11 --segment 0:42-0:58@0.25                                 # highlight reel
 ```
@@ -52,6 +53,19 @@ is required. Reruns overwrite outputs via temporary files and `os.replace`; `--d
   screen. Windows that overlap or touch count as one. Those times are in the finished cut-down, not in the source, so a window still means
   what it says after `--segment` has joined several ranges. Take the mark down before the video's
   own sign-off, where a second one would sit on top of the first.
+- **Subtitles burned in.** Feeds play without sound, so a cut-down needs its words in the picture.
+  `--subtitles video.srt` (or `.vtt`) takes the subtitle file of the source video and burns it in,
+  each line on a rounded plate of its own. Unlike a logo window, its times are the source's: every
+  cue follows the cuts, so one file serves any `--segment` selection, and a cue that a cut runs
+  through shows for the part that is kept. The text is wrapped again for the frame, by width, on up
+  to four lines, at `--subtitle-size 48` output pixels; when a single word is wider than the frame,
+  the whole cut-down is set smaller and a warning says so. In 9:16 the plates stand a fifth of the
+  height above the bottom edge, clear of the app's own caption and buttons; `--subtitle-bottom`
+  moves them. `--subtitle-font` takes a TTF or OTF file (a bold system sans by default), and
+  `--subtitle-color` and `--subtitle-plate` take the brand's colours. The logo goes over the
+  plates. This is drawn with Pillow and laid on as one input, so it needs neither the `subtitles`
+  nor the `ass` filter, which many ffmpeg builds leave out. For karaoke captions inside a Remotion
+  video, see `docs/captions.md` instead.
 
 ## Transcript highlights
 
