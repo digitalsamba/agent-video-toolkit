@@ -8,6 +8,15 @@ All notable changes to Agent Video Toolkit (claude-code-video-toolkit before v0.
 
 ## Unreleased
 
+---
+
+## 2026-12-11 (v0.32.0)
+
+Subtitles burned into a cut-down that follow every cut, with a channel mark in the corner, by Peter Dreuw. Also in
+this release: a Short for every release, drafted from the commits with contributors credited; Ideogram 4.6 and one
+change to a picture with `ideogram4.py --edit`; your own recordings in the concept explainer short; the search
+terms that found each video in `youtube_stats.py`; and a proxy token on every Modal endpoint.
+
 ### Added
 
 - **A Short for every release, drafted from the commits**: `tools/release_short.py --from vPREV --out DIR` reads a range of commits in any git repository and writes what a 30 to 45 second release video needs: headline candidates in order (a feature before a fix, a contributor's work before the team's, one per pull request), a narration draft with its word count, the commands the subjects name, and the contributors with what each made, their pull requests and GitHub avatars (`release.json`, `SCRIPT.md`, `credits.md`). With `gh` signed in it reads pull requests for GitHub names, and git alone otherwise. `docs/releasing.md` is the method: how a release of this toolkit is cut, and how the Short is captured, built from `templates/howto`, checked and published. The first one is for 0.32, with its subtitles and corner mark burned in by `cutdown.py --subtitles --logo`, the feature it announces.
