@@ -69,6 +69,21 @@ No API keys needed. Edit `src/config/sprint-config.ts` to customize content.
 
    Or configure manually: `cp .env.example .env` and edit with your API keys.
 
+## Optional: OpenCode and MCP Config Setup
+
+If you connect OpenCode or another stdio MCP client to this checkout, generate its configuration with the real local checkout path and check local prerequisites using `scripts/setup_agent.py`:
+
+```bash
+uv run scripts/setup_agent.py --detect
+uv run scripts/setup_agent.py --agent opencode --target /path/to/workdir
+uv run scripts/setup_agent.py --agent mcp
+uv run scripts/setup_agent.py --agent mcp --target /path/to/mcp.json --force
+```
+
+When a target config file already exists and differs, the script shows a unified diff of the planned changes and changes nothing until you pass `--force`. Into a file you already have, it adds only the toolkit's server and its own tool permissions. `--reset` removes them again under the same rule, `--dry-run` previews and `--json` gives machine-readable output. Prerequisite checks only report what is installed; installing Node, `uv` or FFmpeg stays with you.
+
+The Codex and Kiro setups below still use their own scripts, `scripts/migrate_to_codex.py` and `scripts/migrate_to_kiro.py`.
+
 ## Optional: Codex Setup
 
 If you use Codex instead of Claude Code, install the toolkit's Codex-compatible wrappers and regenerate `AGENTS.md` from `CLAUDE.md`:
