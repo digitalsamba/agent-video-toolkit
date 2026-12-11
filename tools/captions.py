@@ -576,6 +576,25 @@ def main(argv=None) -> None:
             script_path = Path(args.script) if args.script else audio.with_suffix(".txt")
             if not script_path.is_file():
                 script_path = None
+        if script_path and not spoken_text(script_path.read_text(encoding="utf-8-sig")).split():
+            # a wordless phrase (music, a sound): its script says there is nothing to caption, and a
+            # transcriber would only hear words in the noise
+            try:
+                if args.joined:
+                    clips.append(([], durations[index]))
+                    paths = {}
+                else:
+                    paths = write_caption_outputs(out, [], srt=args.srt, vtt=args.vtt,
+                                                  max_words=args.max_words, cues=cues)
+            except (ValueError, OSError) as error:
+                print(f'  [error] {audio.name}: {error}', file=sys.stderr)
+                results.append({'audio': str(audio), 'error': str(error)})
+                continue
+            print(f"  {audio.name if args.joined else out.name}: no words in {script_path.name}, "
+                  "not transcribed", file=sys.stderr)
+            results.append({"audio": str(audio), **paths, "words": 0, "script": str(script_path),
+                            "matchRatio": None, "durationSeconds": None, "wordless": True})
+            continue
 
         try:
             heard = (transcribe_scribe(audio, api_key, scribe_model, args.language)

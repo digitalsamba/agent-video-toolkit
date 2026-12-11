@@ -22,6 +22,9 @@ off; any other `Captions` prop in that block restyles them (`fontSize`, `bottom`
   `--script` must be narration only, markdown headings in it would become caption words.
 - **Engines:** `scribe` (ElevenLabs, default when `ELEVENLABS_API_KEY` is set) or `whisper`
   (`uv sync --extra whisper`). Both just provide timing when a script is present.
+- **A phrase with no words** (a few seconds of music, a sound effect) gets an empty `.txt`. The
+  tool writes its captions as `[]` without transcribing it, since a recogniser hears words in
+  music; with `--joined` the phrase still takes its length on the joined timeline.
 - **Re-run after re-timing audio.** The JSON holds times relative to the audio file, so changing
   `durationSeconds` is fine, but regenerating or `--max-wpm`-clamping a scene's MP3 needs new captions.
 - `align_captions.py` is different: it re-times hand-written `cap()` phrases in a config, rather than
