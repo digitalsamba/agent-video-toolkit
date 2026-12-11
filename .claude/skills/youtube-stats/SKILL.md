@@ -1,6 +1,6 @@
 ---
 name: youtube-stats
-description: How published videos are doing on YouTube, and what to learn from it. Views, likes, comments and subscribers per video, plus watch time, retention and traffic sources (Shorts feed, search, external) with the Analytics scope, saved as snapshots so trends show; GitHub traffic beside it to see whether YouTube sends people to the repo. Use when asked how a video or the channel is doing, which title, cover or genre worked, whether to make more of something, or for a weekly stats check.
+description: How published videos are doing on YouTube, and what to learn from it. Views, likes, comments and subscribers per video, plus watch time, retention, engaged views, traffic sources (Shorts feed, search, external) and the search terms that found each video with the Analytics scope, saved as snapshots so trends show; GitHub traffic beside it to see whether YouTube sends people to the repo. Use when asked how a video or the channel is doing, which title, cover or genre worked, whether to make more of something, or for a weekly stats check.
 ---
 
 # YouTube stats
@@ -41,6 +41,13 @@ refused them in the past. When it refuses, the report says so; Studio still show
   Short means the hook or the middle lost them; check where with Studio's retention graph.
 - **Long videos: impressions × CTR × view duration.** A low CTR is the title or thumbnail; a short duration is the
   opening.
+- **Engaged views say whether anyone watched.** A Short's views count every swipe that started it; engaged views
+  count the ones that stayed past the first seconds. A Short with 100 views and 25 engaged was mostly swiped past.
+- **Search terms are for long videos.** The report lists the terms that found a video (`searched for:`). On a long
+  video they say what people look for: name the tool or the problem they typed, not your own product, in the
+  title. On a Short they are mostly unrelated searches, since YouTube shows Shorts in results for almost anything;
+  don't read them. YouTube leaves out terms few people typed, so the terms shown cover only part of the search
+  views, and a video with a handful of search views often shows none.
 - **YouTube lags.** Analytics is 1-2 days behind, and a new Short's first 48 hours are the feed testing it; judge
   after a week.
 - **The repo is the goal.** `--github` shows the last 14 days of repo referrers; `youtube.com` appearing there is
@@ -75,3 +82,9 @@ Findings, not numbers: write each as what changed and what happened, with the da
   people in the first seconds (12 to 18%). Long how-to episodes find viewers through search (the Modal setup
   episode: 40 of 96 views), not the feed. Videos embedded on the site get their views there (`EXT_URL`). Still
   no YouTube referrals to the repo.
+- 2026-12-11, search terms (window 1 Nov to 11 Dec): the Modal episode was found by "modal", "soulx-flashhead",
+  "modal ai" and "modal.com", the names of the service and a model it runs, and got 42 of its 92 views from
+  search. Episodes titled after the toolkit or after Claude Code in general got 0 to 7 search views. What search
+  found otherwise was the name of a tool beside Claude: "blender claude", "remotion claude code", "claude code 3d
+  animation". Four chapter Shorts per episode did no harm (the fourth was often the best; the feed picks which
+  Short to test, with no pattern by position) but earned little: 15 made 506 views, median 13, no subscribers.

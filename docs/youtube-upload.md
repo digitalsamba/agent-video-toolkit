@@ -300,6 +300,7 @@ YouTube's rules (first at 0:00, three or more, 10 s each). Re-runs reuse the sav
 - Cached tokens live in `_internal/.youtube/` (gitignored, they grant channel-upload access).
 
 **How it did:** `uv run --extra youtube tools/youtube_stats.py --account personal [--github]` reads views, likes and
-comments with the same token, adds watch time, retention and traffic sources once the token has the Analytics scope
+comments with the same token, adds watch time, retention, engaged views, traffic sources and the search terms
+that found each video once the token has the Analytics scope
 (`--auth`), and snapshots each run to `_internal/.youtube/stats/` so the next one shows the change. Reading the
 numbers, and what has worked on Shorts, is in `.claude/skills/youtube-stats/`.
