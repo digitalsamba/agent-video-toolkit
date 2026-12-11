@@ -19,6 +19,10 @@ off; any other `Captions` prop in that block restyles them (`fontSize`, `bottom`
 - **Captions spell what the script says, not what was heard.** The words of the sibling `.txt`
   (which `voiceover.py --scene-dir` leaves beside every MP3) are aligned onto the transcript's
   timing, so "Remotion" never becomes "remote". A match below 60% means the `.txt` is stale.
+  A line that says numbers in words matches less without being wrong: Scribe writes "one hundred
+  and eighty six percent" as "186%", so lines of numbers measured 70 to 92% on how-to episode 9
+  while every other line was 100%. The captions still spell the number as the script does, its
+  words spread over the time of the digits.
   `--script` must be narration only, markdown headings in it would become caption words.
 - **Engines:** `scribe` (ElevenLabs, default when `ELEVENLABS_API_KEY` is set) or `whisper`
   (`uv sync --extra whisper`). Both just provide timing when a script is present.
