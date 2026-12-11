@@ -53,7 +53,7 @@ export const timeline = (ep: Episode, short?: number): Segment[] => {
     const scenes = ep.scenes.filter((s) => s.chapter === short);
     const end = ident.short?.close;
     return [
-      { kind: 'card', chapter: short, frames: CARD, instant: true },
+      { kind: 'card', chapter: short, frames: ep.shortCover ?? CARD, instant: true },
       ...scenes.map((spec, i) => ({ kind: 'scene' as const, spec, frames: sceneFrames(ep, spec), first: i === 0 })),
       end ? { kind: 'ident', file: end.file, frames: end.frames, over: true, light: end.ground === 'light' } : { kind: 'end', frames: END_CARD },
     ];

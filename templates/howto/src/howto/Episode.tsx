@@ -85,6 +85,7 @@ const soundsOf = (kind: string, p: any): Sound[] => {
       ...s.rows.map((r) => ({ at: r.at, name: 'tick' as const })),
       ...(s.countAt !== undefined ? [{ at: s.countAt, name: 'land' as const }] : []),
     ]);
+  if (kind === 'credits') return p.people.map((r: { at: number }) => ({ at: r.at, name: 'tick' as const }));
   if (kind === 'screen') return (p.clicks ?? []).map((at: number) => ({ at, name: 'click' as const }));
   return [];
 };
@@ -246,7 +247,7 @@ export const EpisodeVideo: React.FC<{ short?: number; episode?: string }> = ({ s
               )}
               {sounds && <Sounds list={soundsOf(s.spec.kind, props)} />}
               {s.spec.kind !== 'session' && s.spec.kind !== 'screen' && short === undefined && !s.hook && <Badge L={L} f={f} text={badge} />}
-              <Voice ep={ep} id={s.spec.id} captions={short !== undefined ? { color: f.ink, accent: f.accent, ground: f.ground, bottom: 330 } : undefined} />
+              <Voice ep={ep} id={s.spec.id} captions={short !== undefined && ep.shortCaptions !== false ? { color: f.ink, accent: f.accent, ground: f.ground, bottom: 330 } : undefined} />
             </>
           );
         } else if (s.kind === 'close') {

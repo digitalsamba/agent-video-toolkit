@@ -88,6 +88,8 @@ export type BarsProps = {
 export type SessionProps = {
   lines: SessionLine[];
   skin?: 'claude-code' | 'codex' | 'shell' | SessionSkin;
+  /** Type size in pixels (default 34 in a Short, 36 in 16:9): larger for a session of a few lines */
+  size?: number;
   status?: string[];
   focus?: SessionFocus[];
   highlight?: SessionHighlight[];
@@ -188,6 +190,32 @@ export type WatchProps = {
   note?: string;
 };
 
+/**
+ * The people who made something, each landing on their name: a round picture, the name, a handle and one line
+ * for what they made. For a release video's thanks, a guest, a team. Pictures are files in public/ (a GitHub
+ * avatar saved by tools/release_short.py); with none, the circle holds the name's first letter.
+ */
+export type CreditsProps = {
+  title?: Said;
+  /** Four at most in a Short, five in 16:9: more than that is a list, and nobody is read */
+  people: {
+    name: string;
+    /** Under the name, in the mono face: "@handle" */
+    handle?: string;
+    /** A square picture, from public/; it is cropped to a circle */
+    avatar?: string;
+    /** What they made, in one line (about 36 characters in a Short) */
+    made?: string;
+    /** Frame the person lands on (a cue: their name); they hold the accent until the next lands */
+    at: number;
+    /** `made` lands later, on its own words */
+    madeAt?: number;
+    /** One more line under `made`, in the accent, landing on its own words: a count, a date */
+    extra?: { text: string; at: number };
+  }[];
+  note?: string;
+};
+
 export type Kinds = {
   ledger: LedgerProps;
   figure: FigureProps;
@@ -198,6 +226,7 @@ export type Kinds = {
   split: SplitProps;
   screen: ScreenProps;
   watch: WatchProps;
+  credits: CreditsProps;
 };
 
 export type SceneSpec = {
@@ -232,7 +261,8 @@ export type Episode = {
    */
   id?: string;
   series: string;
-  number: number;
+  /** A number, or text where a number would lose a digit (a release: '0.40') */
+  number: number | string;
   /** Shown in the badge, so a stale episode is easy to spot */
   version: string;
   /** The badge's whole text, in place of "<series> <number> · toolkit <version>" (another product's series) */
@@ -256,6 +286,16 @@ export type Episode = {
   openStops?: (cue: Cue) => number[];
   /** `false` keeps the template's 2D opening and close even when the brand has an ident (src/ident.json) */
   ident?: boolean;
+  /**
+   * Frames a Short holds its cover (the chapter card) before the first scene: 54 by default. A Short that is not
+   * cut from an episode can start sooner: nothing moves on the cover, and the feed decides in the first second.
+   */
+  shortCover?: number;
+  /**
+   * `false` leaves the burned captions out of a Short, for one whose subtitles are burned in afterwards
+   * (`tools/cutdown.py --subtitles`) or that has none. The scenes still keep clear of the captions band.
+   */
+  shortCaptions?: boolean;
   /** `false` turns off the sounds things land on (public/audio/sfx, made by scripts/sounds.py) */
   sounds?: boolean;
   /** Optional bed under the whole episode, from public/ */

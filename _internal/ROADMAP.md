@@ -133,6 +133,18 @@ templates for two people. Not yet: motion capture clips as verbs.
   time are joined into one warning, so a slide that changes every second can read as "13.8s" of stopped motion.
   Report each region's own longest hold, or only warn when one region holds past the limit. Found on a three
   minute film with slides beside a talking circle.
+- [ ] **A thumbnail judged among its search neighbours.** `docs/thumbnails.md` says to look at a candidate at 320
+  pixels beside the thumbnails that rank for the search it is after; today that is done by hand. A
+  `tools/thumb_sheet.py` would take one or more candidates and a title, fetch the neighbours for a query (or
+  read a folder of them), and draw the mock search page, light and dark, with lightness contrast measured as
+  `mark_sheet.py` does for a logo. `/thumbnail` would then propose the result on the sheet, not alone.
+- [ ] **`/thumbnail` builds on a frame of the render.** The command now proposes the result as the picture; the
+  path from a chosen frame to the finished thumbnail (the phrase set over it, the real tool logo laid on from a
+  file) is still by hand. Also `youtube_stats.py --studio-export file.csv`, to read impressions and
+  click-through by traffic source from a Studio export, since the API refuses them.
+- [ ] **`release_short.py` reads reporters.** People who reported a bug or proposed an idea are not in the
+  commits; today they are added to the credits by hand. Read `Fixes #N` and `reported by @name` from commit
+  bodies and pull requests.
 - [ ] Qwen3-TTS as the default voiceover provider instead of ElevenLabs.
 - [ ] Publish destinations beyond YouTube (LinkedIn, X, an R2 CDN).
 - [ ] Multi-format output (WebM, GIF).

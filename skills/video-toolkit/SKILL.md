@@ -351,6 +351,8 @@ to use.
 | Social cut-downs of a 16:9 render | `cutdown.py --input out.mp4 --platform shorts` (`--mode track` keeps a talking head in frame; `--segment 4-11@0.6,0.4` moves a crop across the frame by hand; `--logo mark.png --logo-window 0-48` sets a channel mark in a corner for part of the cut; `--subtitles video.srt` burns the source's subtitle file in as plates, its times following the cuts) | |
 | A highlight reel from a long recording | `highlights.py` (picks final takes from a word-timed transcript), then `cutdown.py --segment` | cutting by eye |
 | Upload to YouTube | `youtube_upload.py` (OAuth, private by default; `--check` first) | |
+| A Short for a release of your project (what is new, shown working, who made it) | `release_short.py --from vPREV --out DIR` drafts the script, credits and captures to make; then `templates/howto` with one chapter (`docs/releasing.md`) | describing features over a title card |
+| A thumbnail | the result on it (a frame of the video, the real screen), the searched tool named, two to four words that are not the title; judge it at 320 px beside its search neighbours (`docs/thumbnails.md`) | a card of type alone |
 | Subtitles and chapters for the upload | `publish_kit.py --project DIR` (one transcription of the render, ~$0.01 a 90 s video) | adding scene caption offsets by hand |
 
 ### Voiceover

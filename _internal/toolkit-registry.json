@@ -1318,6 +1318,19 @@
       },
       "documentation": "docs/manim.md",
       "created": "2026-11-23"
+    },
+    "release_short": {
+      "path": "tools/release_short.py",
+      "description": "Drafts a release Short from a range of commits in any git repository: headline candidates in order, a narration draft with its word count, the commands the subjects name (to run and capture), and the contributors with what each made, their pull requests and avatars, as release.json, SCRIPT.md and credits.md",
+      "usage": "uv run tools/release_short.py --from v1.4.0 [--to HEAD] [--version 1.5] [--team NAME ...] [--headline PR] --out projects/release-1-5",
+      "status": "beta",
+      "category": "publishing",
+      "note": "Stdlib only. Reads pull requests and GitHub names through the gh CLI when it is signed in, git alone otherwise (--no-github). The method for the video is docs/releasing.md.",
+      "options": {
+        "jsonOut": true
+      },
+      "created": "2026-12-11",
+      "updated": "2026-12-11"
     }
   },
   "optionalComponents": {
@@ -1597,7 +1610,7 @@
     },
     "howto": {
       "path": "templates/howto/",
-      "description": "How-to and tutorial episodes about a tool: one mark (a terminal prompt whose chevron fills into play and whose caret becomes the playhead) carries the opening, the chapter cards and the close; scenes are ledgers, figures, bars, statements, agent CLI sessions, commands, a who-does-what split with counts, a watch scene (a clip or screenshot playing large, in step with its own sound) and product screens (a project's own rebuilt screen kit in a Stage, cursor and camera on cues, cropped to follow the cursor in a Short), each landing on its narration word via cue(); a series can keep several episodes in one project; colour by act, every figure from a facts file; a 9:16 Short per chapter with captions; YouTube chapters from the timeline (scripts/chapters.py). Plays a brand's own mark and ident when it has them (brands/<name>/assets/mark.svg and brands/<name>/ident/, read by scripts/ident.py) and its own 2D mark when not. Ships as Getting started 1, What it costs",
+      "description": "How-to and tutorial episodes about a tool: one mark (a terminal prompt whose chevron fills into play and whose caret becomes the playhead) carries the opening, the chapter cards and the close; scenes are ledgers, figures, bars, statements, agent CLI sessions, commands, a who-does-what split with counts, a watch scene (a clip or screenshot playing large, in step with its own sound), credits (people with a round picture, a name and what each made) and product screens (a project's own rebuilt screen kit in a Stage, cursor and camera on cues, cropped to follow the cursor in a Short), each landing on its narration word via cue(); a series can keep several episodes in one project; colour by act, every figure from a facts file; a 9:16 Short per chapter with captions; YouTube chapters from the timeline (scripts/chapters.py). Plays a brand's own mark and ident when it has them (brands/<name>/assets/mark.svg and brands/<name>/ident/, read by scripts/ident.py) and its own 2D mark when not. Ships as Getting started 1, What it costs",
       "status": "beta",
       "created": "2026-11-15",
       "skill": "video-design",
