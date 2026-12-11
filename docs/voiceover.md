@@ -24,6 +24,10 @@ uv run tools/voiceover.py --provider 60db --voice-id <uuid> --stability 0.6 --sc
 uv run tools/voiceover.py --script SCRIPT.md --output out.mp3
 ```
 
+ElevenLabs takes a set number of requests at once per account (three on Starter). Takes voiced in parallel, or
+two projects voicing on one account at the same time, get `429 concurrent_limit_exceeded` and the run stops part
+way through a folder. Voice take folders one after another, and re-run a folder that stopped.
+
 ### 60db (standalone)
 
 `tools/sixtydb_tts.py` is the dedicated 60db tool (counterpart to `qwen3_tts.py`).

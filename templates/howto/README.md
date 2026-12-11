@@ -103,7 +103,9 @@ without one; in a Short the two columns stack, each count at the end of its head
 
 A ledger row's `show` window sits under the `hero` when there is one, and in the hero's place when there isn't,
 so a ledger can show the thing without having a number to carry. One picture in the window is pushed in slowly;
-a still that follows a moving waveform reads as a clip that froze (QC's "motion stops dead").
+a still that follows a moving waveform reads as a clip that froze (QC's "motion stops dead"). The window crops a picture to fill it and pushes in by up to a third,
+so a wide image with text to its edges (a thumbnail) loses its letters there: show that in a `watch` scene, which
+keeps the whole picture.
 
 A `watch` clip is muted. To let it be heard, cut its sound into a narration file (below, "A narration file does
 not have to be the narrator") and give the scene `sync: { at: cue('its first words'), clip: <that word's seconds
