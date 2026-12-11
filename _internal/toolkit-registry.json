@@ -1321,7 +1321,7 @@
     },
     "release_short": {
       "path": "tools/release_short.py",
-      "description": "Drafts a release Short from a range of commits in any git repository: headline candidates in order, a narration draft with its word count, the commands the subjects name (to run and capture), and the contributors with what each made, their pull requests and avatars, as release.json, SCRIPT.md and credits.md",
+      "description": "Drafts a release Short from a range of commits in any git repository: headline candidates in order, a narration draft with its word count, the commands the subjects name (to run and capture), and the contributors with what each made, their pull requests and avatars, and a draft of the release notes that leads with the Short's link, as release.json, SCRIPT.md, credits.md and highlights.md",
       "usage": "uv run tools/release_short.py --from v1.4.0 [--to HEAD] [--version 1.5] [--team NAME ...] [--headline PR] --out projects/release-1-5",
       "status": "beta",
       "category": "publishing",

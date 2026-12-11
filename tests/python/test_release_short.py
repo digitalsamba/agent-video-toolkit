@@ -151,6 +151,11 @@ class RealRepository(unittest.TestCase):
             self.assertEqual(data["capture"][0], {"for": data["headline"]["sha"][:7], "command": "cut.py --subtitles a.srt"})
             self.assertEqual([c["command"] for c in data["capture"]], ["cut.py --subtitles a.srt", "stats.py"])  # no bare cut.py
             self.assertIn("Zoë", json.dumps(data, ensure_ascii=False))
+            notes = (out / "highlights.md").read_text(encoding="utf-8")
+            self.assertLess(notes.index("(SHORT_URL)"), notes.index("- **"))          # the Short's link leads
+            self.assertIn("- **cut.py burns subtitles (--subtitles a.srt).** By Pat Guest.", notes)
+            self.assertIn("## Contributors", notes)
+            self.assertTrue(notes.rstrip().endswith("## All commits"))
             self.assertIn("Thank you Pat Guest.", (out / "SCRIPT.md").read_text(encoding="utf-8"))
             self.assertIn("**Pat Guest**", (out / "credits.md").read_text(encoding="utf-8"))
 

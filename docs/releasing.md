@@ -21,7 +21,9 @@ second half works for any project with a git history: `tools/release_short.py` r
 5. **Merge, then tag the merge commit:** `git tag -a vX.Y.Z -m "vX.Y.Z: a summary in one line" <merge commit>` and
    `git push origin vX.Y.Z`. `.github/workflows/release.yml` publishes the release at once, with a body that is
    the list of commit first lines.
-6. **Highlights.** `gh release edit vX.Y.Z --notes-file notes.md`, where the notes are the Highlights, the
+6. **Highlights, with the Short's link in them, every release.** `release_short.py` drafts them as
+   `highlights.md` beside the script (`--short-url` fills the link in once the Short is uploaded). Edit the
+   draft, then `gh release edit vX.Y.Z --notes-file notes.md`, where the notes are the Highlights, the
    Contributors section and then the generated list under "All commits". Highlights lead with anything a user has
    to do (a breaking change, a security fix), link the Short, and name who made each thing. Run them through
    `tools/copy_lint.py` first.

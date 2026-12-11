@@ -8,6 +8,10 @@ All notable changes to Agent Video Toolkit (claude-code-video-toolkit before v0.
 
 ## Unreleased
 
+### Added
+
+- **`release_short.py` drafts the release notes too**: `highlights.md` holds the top of the notes from the same items as the video: the Short's link first (`--short-url`, or a placeholder to fill), a line for each candidate with who made it, and the Contributors section. Every release's notes link its Short.
+
 ---
 
 ## 2026-12-11 (v0.32.0)
