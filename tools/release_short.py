@@ -285,7 +285,8 @@ def contributors(items: list[dict]) -> list[dict]:
     for it in items:
         if not it["outside"] or it["type"] == "REVERT":
             continue
-        c = out.setdefault(who(it), {"login": it.get("login", ""), "name": it.get("name") or it["author"], "prs": [], "made": [], "commits": 0})
+        c = out.setdefault(who(it), {"login": it.get("login", ""), # a profile with no public name is shown by its handle: the name in a commit is not on the profile
+                                      "name": it.get("name") or it.get("login") or it["author"], "prs": [], "made": [], "commits": 0})
         c["commits"] += 1
         if it.get("pr") and it["pr"] not in c["prs"]:
             c["prs"].append(it["pr"])
