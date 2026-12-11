@@ -68,3 +68,10 @@ Findings, not numbers: write each as what changed and what happened, with the da
 - 2026-11-08, baseline: You're On Mute (`1hyDgC5Qg_o`) and The Great Return (`e4HW-tvi8-8`) public for about a
   day, 1 and 0 views; channel 26 subscribers. The repo got ~10k unique visitors in 14 days, mostly from Google,
   none from YouTube yet.
+- 2026-12-11, a month in (53 subscribers): the feed pushes a Short with a character in it (the 3D teaser 1,161
+  feed views at 52% watched, the character Short 305) and gives a how-to Short cut from a chapter 10 to 110. A
+  chapter Short whose first line is a question the viewer already has ("Why not just record your product demo?")
+  was watched 186% of its length; ones that open on a statement ("Change one file...", "Five steps...") lost
+  people in the first seconds (12 to 18%). Long how-to episodes find viewers through search (the Modal setup
+  episode: 40 of 96 views), not the feed. Videos embedded on the site get their views there (`EXT_URL`). Still
+  no YouTube referrals to the repo.

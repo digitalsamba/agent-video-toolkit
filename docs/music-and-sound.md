@@ -106,6 +106,20 @@ clipping, or with a gap mid-track, then prefers a calm bed under narration or te
 (or one the video's own `--fade-out` covers) and a note or level change on the act cuts, and says why against the
 runner-up. An agent with nobody to ask takes its pick and records the reasons.
 
+**Set a bed's volume by its loudness, not by the number another bed used.** Four takes made on the Modal endpoint
+in December 2026 measured -11.9 to -13.1 LUFS; an older bed measured -18.4. At the same `volume` the new take would
+sit 6 dB louder under the voice. Measure the take (`ffmpeg -i take.mp3 -af ebur128 -f null -`) and scale the volume
+so it lands about 11 dB under narration levelled to -16.5 LUFS (0.18 for those takes, 0.35 for the older bed).
+
+**Times and cost of a take, measured (December 2026, Modal, XL Turbo):** 200 seconds of music took 49 s on a cold
+container, then 14 to 15 s a take. Four takes and one more call cost $0.068 for the hour on the bill, idle time
+included.
+
+**Checking a bed for a voice.** `--extract vocals` regenerates a stem rather than separating one: on a take made
+with "no vocals" it came back about as loud as the whole mix, so it is no evidence either way. A transcript is a
+better quick screen (Whisper heard three stray words at a no-speech probability of 0.45 on an instrumental take,
+which is noise), and listening is the real check.
+
 **With a person, choose against the picture.** A take that sounds best alone may not be the one that sits best
 under the video, and clean takes often tie on the measures. The picture doesn't depend on the music, so one render
 serves every take: `audition.py` mixes each in with ffmpeg in seconds, at the composition's level and fades, and

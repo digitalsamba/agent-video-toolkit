@@ -13,9 +13,10 @@ import React from 'react';
 import { AbsoluteFill, Audio, Easing, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Captions, voice } from '../../../../lib/components';
 import { EPISODES } from '../episode';
+import { bedGate, cueWords } from './heard';
 import { Badge, Rise } from './parts';
 import { askBox, ChapterCard, Close, Open, Question, SCENES } from './scenes';
-import { ASK_SENT, ASK_START, audioOf, OPEN_SKIP, phrasesOf, timeline } from './timeline';
+import { ASK_SENT, ASK_START, audioOf, OPEN_SKIP, phrasesOf, timeline, type Segment } from './timeline';
 import { FIELDS, type FieldName, HEAD, layoutFor, note, loadFonts, SANS, title } from './theme';
 import type { Cue, Episode } from './types';
 
@@ -31,7 +32,19 @@ const cueFor = (ep: Episode, id: string): Cue => {
       throw new Error(`Scene "${id}" has no narration, so cue('${phrase}') has nothing to find. Add public/${audioOf(ep)}NNa_${id}.mp3 and run scripts/timing.py.`);
     };
   }
-  return voice(ps.map((p) => ({ file: p.file, at: p.at, captions: p.words }))).cue;
+  // a phrase with no words (a music take, a sound) is found by its file name: cue('03b_takes')
+  return voice(ps.map((p) => ({ file: p.file, at: p.at, captions: cueWords(p) }))).cue;
+};
+
+/** Frames of the timeline where a phrase with no words plays (music heard on its own): the bed is silent there. */
+const wordless = (ep: Episode, segs: Segment[]): [number, number][] => {
+  let from = 0;
+  const out: [number, number][] = [];
+  for (const s of segs) {
+    if (s.kind === 'scene') for (const p of phrasesOf(ep, s.spec.id)) if (!p.words.length) out.push([from + p.at, from + p.at + p.frames]);
+    from += s.frames;
+  }
+  return out;
 };
 
 /** The narration of a scene, and in a Short its captions. */
@@ -122,6 +135,7 @@ export const EpisodeVideo: React.FC<{ short?: number; episode?: string }> = ({ s
   const bedFrom = openClip < 0 ? 0 : segs.slice(0, openClip + 1).reduce((n, s) => n + s.frames, 0);
   const bed = total - bedFrom - (lastSeg.kind === 'ident' ? lastSeg.frames : 0);
   const openSkip = openClip < 0 ? 0 : OPEN_SKIP;
+  const quiet = wordless(ep, segs).map(([a, b]): [number, number] => [a - bedFrom, b - bedFrom]);
   let from = 0;
 
   return (
@@ -130,7 +144,7 @@ export const EpisodeVideo: React.FC<{ short?: number; episode?: string }> = ({ s
         <Sequence from={bedFrom} durationInFrames={bed}>
           <Audio
             src={staticFile(ep.music.file)}
-            volume={(t) => ep.music!.volume * Math.min(1, t / 20, Math.max(0, (bed - t) / 60))}
+            volume={(t) => ep.music!.volume * Math.min(1, t / 20, Math.max(0, (bed - t) / 60)) * bedGate(quiet, t)}
           />
         </Sequence>
       )}
