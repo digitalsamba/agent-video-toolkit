@@ -127,6 +127,8 @@ LAYOUT_EVERY = 1.0          # seconds between samples
 TEXT_FLOOR = 0.026          # of the short side: 28px at 1080p, the smallest text a phone viewer reads
 LAYOUT_PERSIST = 2          # consecutive samples before overflow counts; entrances and exits pass through
 LAYOUT_EDGE_PX = 2
+LAYOUT_ONE_LINE = 1.6      # a text box taller than this many times its font size has wrapped onto more lines
+LAYOUT_OVERLAP = 0.25       # of the smaller line's height: two texts sharing more than this run into each other
 IGNORED_REQUESTS = ("/events",)  # Remotion's studio event stream, absent from a bundle
 
 
@@ -954,6 +956,51 @@ def _runs(frames: list[int], samples: list[int]) -> list[tuple[int, int]]:
     return runs
 
 
+def _overlap(a: list[int], b: list[int]) -> tuple[float, int]:
+    """How far two text boxes share their height (a fraction of the smaller one) and their width (px)"""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= LAYOUT_EDGE_PX or h <= 0:
+        return 0.0, 0
+    return h / max(1, min(a[3] - a[1], b[3] - b[1])), w
+
+
+def check_overlaps(texts: list[dict], samples: list[int], fps: float, report: Report) -> None:
+    """Text that runs into other text and stays there (a line under a list landing on its last row). Entrances that
+    pass over each other for one sample are not counted. A template that sets each word in its own element gives
+    one finding per collision, its words joined in reading order."""
+    by_frame: dict[int, list[dict]] = {}
+    for t in texts:
+        # A text that wraps has one box round all its lines ("ACE-" at a line's end, "Step," under it), which
+        # covers the words beside it: only single lines are compared
+        if not t["product"] and t["bbox"][3] - t["bbox"][1] <= LAYOUT_ONE_LINE * max(1.0, t["fontPx"]):
+            by_frame.setdefault(t["frame"], []).append(t)
+    pairs: dict[tuple, list[tuple[int, int]]] = {}
+    for frame, items in by_frame.items():
+        for i, a in enumerate(items):
+            for b in items[i + 1:]:
+                if a["text"] == b["text"] and a["bbox"] == b["bbox"]:
+                    continue
+                share, _ = _overlap(a["bbox"], b["bbox"])
+                if share > LAYOUT_OVERLAP:
+                    upper, lower = sorted((a, b), key=lambda t: (t["bbox"][1], t["bbox"][0]))
+                    key = ((upper["text"], tuple(upper["bbox"][:2])), (lower["text"], tuple(lower["bbox"][:2])))
+                    pairs.setdefault(key, []).append((frame, round(share * 100)))
+    # One finding per stretch of time: every pair colliding over the same samples is the same collision
+    found: dict[tuple[int, int], dict] = {}
+    for (upper, lower), hits in pairs.items():
+        for f0, f1 in _runs([f for f, _ in hits], samples):
+            g = found.setdefault((f0, f1), {"upper": {}, "lower": {}, "most": 0})
+            g["upper"][upper[1][::-1]] = upper[0]
+            g["lower"][lower[1][::-1]] = lower[0]
+            g["most"] = max(g["most"], *(pc for f, pc in hits if f0 <= f <= f1))
+    for (f0, f1), g in sorted(found.items()):
+        words = lambda d: " ".join(d[k] for k in sorted(d))
+        lower, upper = words(g["lower"]), words(g["upper"])
+        report.add("warn", "layout", f"{_fmt_t(f0 / fps)}-{_fmt_t(f1 / fps)} \"{lower[:50]}\" runs into "
+                   f"\"{upper[:50]}\" ({g['most']}% of a line's height)", kind="overlap", text=lower, other=upper)
+
+
 def check_layout(data: dict, report: Report):
     comp = data.get("composition")
     if not comp:
@@ -979,6 +1026,8 @@ def check_layout(data: dict, report: Report):
         report.add("warn", "layout", f"no text on screen in the first {OPENING_SECONDS:.0f}s of a vertical video. "
                    "A line that says what the viewer will get, up from the first frame, also makes the cover",
                    kind="opening_no_text")
+
+    check_overlaps(data["texts"], samples, fps, report)
 
     for product in (False, True):
         level = "info" if product else "warn"
@@ -1031,6 +1080,11 @@ def check_layout(data: dict, report: Report):
                        kind="size", product=product, count=len(small))
         if product and texts:
             report.data["layout"]["product_texts"] = len(texts)
+
+    # Say what was measured when nothing was found, so a clean run is not mistaken for one that did not happen
+    if not any(f["check"] == "layout" and f["level"] in ("warn", "error") for f in report.findings):
+        report.add("info", "layout", f"{len(samples)} samples of {comp['id']}, {len(data['texts'])} texts measured: "
+                   "nothing off the canvas, clipped, overlapping, too small or under AA contrast", kind="clean")
 
 
 # ─── Fix ─────────────────────────────────────────────────────
@@ -1106,7 +1160,8 @@ def print_report(report: Report, project: Path):
     d = report.data
     print(f"QC: {project} ({d.get('template_type', 'unknown')})", file=sys.stderr)
     print(f"  assets checked: {d.get('assets_checked', 0)} | scenes timed: {d.get('scenes_timed', 0)} | "
-          f"pacing measured: {d.get('pacing_measured', 0)} | "
+          + (f"caption and cue files: {d['timing_files_checked']} | " if 'timing_files_checked' in d else "")
+          + f"pacing measured: {d.get('pacing_measured', 0)} | "
           f"loudness measured: {len(d.get('scene_loudness', {}))}", file=sys.stderr)
     if "scene_loudness_median" in d:
         print(f"  scene loudness median: {d['scene_loudness_median']:.1f} LUFS", file=sys.stderr)
@@ -1196,7 +1251,7 @@ Examples:
         elif args.project or not (args.render or args.layout):
             standalone = True
             report.data["template_type"] = "standalone"
-            report.add("info", "assets", "Template asset and scene length checks skipped (no Remotion config or scenes.json)")
+            report.add("info", "assets", "Template asset and scene length checks skipped (no src/config/sprint-config.ts, demo-config.ts or scenes.json); narration, caption files, pace and loudness are checked")
             files, timing_files = standalone_files(project)
             check_standalone_timings(timing_files, files, project, report)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

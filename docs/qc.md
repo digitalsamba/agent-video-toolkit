@@ -76,6 +76,16 @@ hooks and reports, as warnings:
 - text off the canvas or clipped by its own box, held across two samples (entrances and exits pass through);
 - contrast under WCAG AA at the size the text is shown, grouped by colour pair, with a passing colour suggested;
 - text that never reaches 2.6% of the short side (28px at 1080p), the smallest a phone viewer reads.
+- text that runs into other text and stays there for two samples: a line under a list landing on its last row,
+  as episode 7 of the how-to series had (a still found it; `--layout` did not check for it then). The template's
+  words are separate elements, so the words that collide are joined into one finding. A text that wraps over two
+  lines has one box round both and is left out of this check.
+
+When it finds nothing it says what it measured (`120 samples of Episode, 1300 texts measured: nothing off the
+canvas, ...`), so a clean run reads as a run.
+
+What it does not see: text over a picture or a waveform (only text is measured), a title crowding the row under it
+without touching, a word said wrong. Take stills of every scene as well.
 
 Text under `data-qc="product"` is the product's own UI (Stage marks its browser window; mark a hand-built phone or
 tablet mockup the same way). It's reported separately, as info, without the overflow check, since the camera crops
