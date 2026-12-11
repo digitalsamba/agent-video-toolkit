@@ -19,9 +19,16 @@ off; any other `Captions` prop in that block restyles them (`fontSize`, `bottom`
 - **Captions spell what the script says, not what was heard.** The words of the sibling `.txt`
   (which `voiceover.py --scene-dir` leaves beside every MP3) are aligned onto the transcript's
   timing, so "Remotion" never becomes "remote". A match below 60% means the `.txt` is stale.
+  A line that says numbers in words matches less without being wrong: Scribe writes "one hundred
+  and eighty six percent" as "186%", so lines of numbers measured 70 to 92% on how-to episode 9
+  while every other line was 100%. The captions still spell the number as the script does, its
+  words spread over the time of the digits.
   `--script` must be narration only, markdown headings in it would become caption words.
 - **Engines:** `scribe` (ElevenLabs, default when `ELEVENLABS_API_KEY` is set) or `whisper`
   (`uv sync --extra whisper`). Both just provide timing when a script is present.
+- **A phrase with no words** (a few seconds of music, a sound effect) gets an empty `.txt`. The
+  tool writes its captions as `[]` without transcribing it, since a recogniser hears words in
+  music; with `--joined` the phrase still takes its length on the joined timeline.
 - **Re-run after re-timing audio.** The JSON holds times relative to the audio file, so changing
   `durationSeconds` is fine, but regenerating or `--max-wpm`-clamping a scene's MP3 needs new captions.
 - `align_captions.py` is different: it re-times hand-written `cap()` phrases in a config, rather than
@@ -68,8 +75,10 @@ Measured over the same word timings, on a 14 minute recorded talk:
 | `--max-words 7` | 411 | 66 characters, one line | 70 | 0.14s |
 | `--cue-style reading` | 267 | 42 characters over two lines | 3 | 0.76s |
 
-`--max-words` applies to the `words` style only. The default is unchanged, so burned captions
-in the templates and `publish_kit.py` keep the cues they had.
+`--max-words` applies to the `words` style only. `captions.py`'s default is unchanged, so burned
+captions in the templates keep the cues they had. `publish_kit.py` cuts its `video.srt` for
+reading by default, since YouTube's player shows it as it is (`--cue-style words` for the old
+cues).
 
 ## Word cues on joined audio
 

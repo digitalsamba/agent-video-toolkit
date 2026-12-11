@@ -9,7 +9,7 @@ import { BRAND } from '../brand';
 import { arrive, Ground, Pen, Punch, Rail, ramp, Rise, stopAt, UnderTrack, useEnter, railGeometry, Words } from './parts';
 import { display, type Field, FIELDS, figure, label, type Layout, MONO, note, SANS, title } from './theme';
 import { ASK_SENT, ASK_START } from './timeline';
-import { watchBox, watchStart } from './watch';
+import { CAPTION_TOP, watchBox, watchStart } from './watch';
 import type { BarsProps, CommandProps, FigureProps, LedgerProps, LedgerRow, Lines, Said, ScreenProps, SessionProps, SplitProps, SplitSide, StatementProps, WatchProps } from './types';
 
 type Base = { L: Layout; f: Field };
@@ -71,8 +71,7 @@ export const Open: React.FC<Base & { text: Lines; chapters: number; titleAt: num
   );
 };
 
-/** In a Short nothing a scene draws goes below this: the burned captions sit under it (Episode.tsx, bottom 330). */
-export const CAPTION_TOP = 1380;
+export { CAPTION_TOP };
 
 /** Where the question sits: the answer opens out of this box. */
 export const askBox = (L: Layout) => {
@@ -459,10 +458,11 @@ export const Bars: React.FC<Base & BarsProps> = ({ L, f, title: head, bars, limi
               </Rise>
             )}
             {shown && (
-              <Punch at={vAt} origin="center top" from={1.3} style={{ ...label(L, f), fontWeight: 700, position: 'absolute', left: x, width: slot, top: y(b.value) + 14, textAlign: 'center', color: i === k ? f.ground : f.ink, fontVariantNumeric: 'tabular-nums' }}>
+              // a bar too short to hold its value carries it on top, in ink, clear of the label under the axis
+              <Punch at={vAt} origin="center top" from={1.3} style={{ ...label(L, f), fontWeight: 700, position: 'absolute', left: x, width: slot, top: bottom - y(b.value) < L.size.label * 2.4 ? y(b.value) - L.size.label * 1.5 : y(b.value) + 14, textAlign: 'center', color: i === k && bottom - y(b.value) >= L.size.label * 2.4 ? f.ground : f.ink, fontVariantNumeric: 'tabular-nums' }}>
                 <span style={{ position: 'relative', display: 'inline-block' }}>
                   {format(b.value)}
-                  {i === k && <Pen at={vAt + 10} color={f.ground} padX={16} padY={8} width={4} />}
+                  {i === k && <Pen at={vAt + 10} color={bottom - y(b.value) >= L.size.label * 2.4 ? f.ground : f.accent} padX={16} padY={8} width={4} />}
                 </span>
               </Punch>
             )}

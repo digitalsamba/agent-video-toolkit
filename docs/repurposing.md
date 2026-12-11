@@ -11,7 +11,9 @@ uv run tools/cutdown.py --input out/video.mp4 --mode crop \
     --segment 0:04-0:11 --segment 0:42-0:58@0.25                                 # highlight reel
 ```
 
-Outputs land beside the input as `<name>-9x16.mp4` etc. `blur`, `crop` and `pad` need only FFmpeg.
+Outputs land beside the input as `<name>-9x16.mp4` etc. They are quick: 15 s of a 1080p episode to 9:16
+`blur` with a logo took 2.5 s on an M-series Mac. A cut-down adds no captions; a template that draws its Short
+for the tall frame (`templates/howto`) burns them in and keeps text at full size, where `blur` shows it at 56%. `blur`, `crop` and `pad` need only FFmpeg.
 `--mode track` follows a single face, or a textured subject selected with `--box x,y,width,height`
 in source pixels at each segment's start. Install its optional dependency with `uv sync --extra vision`.
 It supports the same `--platform`, repeated `-f` and `--segment` options as other modes:

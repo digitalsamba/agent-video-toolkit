@@ -53,3 +53,12 @@ test('in a Short the window spans the frame and ends above the captions', () => 
   assert.equal(box.width, 920);
   assert.ok(box.top + box.height < 1380 - 200, 'lines fit between the window and the caption band');
 });
+
+test('in a Short a tall clip (a Short shown in a Short) is cut down to end above the captions, on the title edge', () => {
+  for (const lines of [true, false]) {
+    const box = watchBox(tall, 9 / 16, { title: true, lines });
+    assert.equal(box.left, 80);
+    assert.ok(Math.abs(box.width / box.height - 9 / 16) < 0.01, JSON.stringify(box));
+    assert.ok(box.top + box.height <= 1380 - (lines ? 300 : 40), JSON.stringify(box));
+  }
+});
