@@ -1019,6 +1019,7 @@
           "--no-chapters"
         ],
         "fresh": "--fresh (transcribe again; otherwise a saved transcript newer than the render is reused)",
+        "cue-style": "reading (default: two lines of 42 characters at most, held long enough to read) or words (one line of --max-words)",
         "jsonOut": true
       },
       "envVars": [

@@ -117,7 +117,7 @@ uv run tools/youtube_upload.py --check --account personal
 
 # Subtitles and chapters from the render (one transcription, ~$0.01 for 90 s)
 uv run tools/publish_kit.py --project projects/my-video --video out/video.mp4
-#   -> out/publish/video.srt for --captions, out/publish/chapters.txt for the description
+#   -> out/publish/video.srt for --captions (cut for reading), out/publish/chapters.txt for the description
 
 # Captions for a video that's already up
 uv run tools/youtube_upload.py --video-id VIDEO_ID --captions out/video.srt --json-out

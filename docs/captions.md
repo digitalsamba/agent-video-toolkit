@@ -71,8 +71,10 @@ Measured over the same word timings, on a 14 minute recorded talk:
 | `--max-words 7` | 411 | 66 characters, one line | 70 | 0.14s |
 | `--cue-style reading` | 267 | 42 characters over two lines | 3 | 0.76s |
 
-`--max-words` applies to the `words` style only. The default is unchanged, so burned captions
-in the templates and `publish_kit.py` keep the cues they had.
+`--max-words` applies to the `words` style only. `captions.py`'s default is unchanged, so burned
+captions in the templates keep the cues they had. `publish_kit.py` cuts its `video.srt` for
+reading by default, since YouTube's player shows it as it is (`--cue-style words` for the old
+cues).
 
 ## Word cues on joined audio
 
