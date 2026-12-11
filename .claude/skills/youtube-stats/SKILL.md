@@ -17,7 +17,7 @@ daily or weekly run is the trend. `--no-save` for a look without a snapshot.
 ## Setup
 
 It reuses the token `youtube_upload.py --auth --account NAME` cached, so views, likes and comments work at once.
-Watch time, retention and traffic sources need the YouTube Analytics API:
+Watch time, retention, engaged views, traffic sources and search terms need the YouTube Analytics API:
 
 1. Google Cloud Console, the uploader's project: **APIs & Services → Library → YouTube Analytics API → Enable**.
 2. **OAuth consent screen → Data access → Add or remove scopes**: add
@@ -27,7 +27,10 @@ Watch time, retention and traffic sources need the YouTube Analytics API:
    scopes and Analytics together and replaces the cached token, so the uploader keeps working.
 
 Impressions and click-through rate are asked for separately: the metrics reference lists them, but the API has
-refused them in the past. When it refuses, the report says so; Studio still shows them.
+refused them in the past. When it refuses, the report says so; Studio still shows them (Analytics, Advanced
+mode, Content, exported by traffic source). Click-through only compares within one traffic source, and a video
+with a few hundred impressions cannot tell one thumbnail from another: `docs/thumbnails.md` has what is known
+about thumbnails and how to test on little traffic.
 
 ## Reading it
 
@@ -84,7 +87,7 @@ Findings, not numbers: write each as what changed and what happened, with the da
   no YouTube referrals to the repo.
 - 2026-12-11, search terms (window 1 Nov to 11 Dec): the Modal episode was found by "modal", "soulx-flashhead",
   "modal ai" and "modal.com", the names of the service and a model it runs, and got 42 of its 92 views from
-  search. Episodes titled after the toolkit or after Claude Code in general got 0 to 7 search views. What search
+  search. Episodes titled after the toolkit or after Claude Code in general got fewer (23 for the first, 5 and 7 for the next two). One video is a direction, not proof. What search
   found otherwise was the name of a tool beside Claude: "blender claude", "remotion claude code", "claude code 3d
   animation". Four chapter Shorts per episode did no harm (the fourth was often the best; the feed picks which
-  Short to test, with no pattern by position) but earned little: 15 made 506 views, median 13, no subscribers.
+  Short to test, with no pattern by position) but earned little: 15 made 506 views, median 19, no subscribers.
