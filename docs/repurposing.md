@@ -13,8 +13,8 @@ uv run tools/cutdown.py --input out/video.mp4 --mode crop \
 ```
 
 Outputs land beside the input as `<name>-9x16.mp4` etc. They are quick: 15 s of a 1080p episode to 9:16
-`blur` with a logo took 2.5 s on an M-series Mac. A cut-down adds no captions; a template that draws its Short
-for the tall frame (`templates/howto`) burns them in and keeps text at full size, where `blur` shows it at 56%. `blur`, `crop` and `pad` need only FFmpeg.
+`blur` with a logo took 2.5 s on an M-series Mac. A cut-down burns subtitles in only when asked (`--subtitles`, below); a template that draws its Short
+for the tall frame (`templates/howto`) burns word-lit captions in and keeps text at full size, where `blur` shows it at 56%. `blur`, `crop` and `pad` need only FFmpeg.
 `--mode track` follows a single face, or a textured subject selected with `--box x,y,width,height`
 in source pixels at each segment's start. Install its optional dependency with `uv sync --extra vision`.
 It supports the same `--platform`, repeated `-f` and `--segment` options as other modes:
@@ -58,10 +58,12 @@ is required. Reruns overwrite outputs via temporary files and `os.replace`; `--d
   each line on a rounded plate of its own. Unlike a logo window, its times are the source's: every
   cue follows the cuts, so one file serves any `--segment` selection, and a cue that a cut runs
   through shows for the part that is kept. The text is wrapped again for the frame, by width, on up
-  to four lines, at `--subtitle-size 48` output pixels; when a single word is wider than the frame,
-  the whole cut-down is set smaller and a warning says so. In 9:16 the plates stand a fifth of the
+  to four lines, at `--subtitle-size 48` output pixels. A cue with more words than four lines hold
+  (a sentence or a paragraph from another tool) is shown in parts, one after another; when a single
+  word is wider than the frame, the whole cut-down is set smaller. A warning says so either way. In 9:16 the plates stand a fifth of the
   height above the bottom edge, clear of the app's own caption and buttons; `--subtitle-bottom`
-  moves them. `--subtitle-font` takes a TTF or OTF file (a bold system sans by default), and
+  moves them. `--subtitle-font` takes a TTF or OTF file (a bold system sans by default, which has Latin, Greek
+  and Cyrillic: name a font for any other script or for emoji, or they come out as empty boxes), and
   `--subtitle-color` and `--subtitle-plate` take the brand's colours. The logo goes over the
   plates. This is drawn with Pillow and laid on as one input, so it needs neither the `subtitles`
   nor the `ass` filter, which many ffmpeg builds leave out. For karaoke captions inside a Remotion

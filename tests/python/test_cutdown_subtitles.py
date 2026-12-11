@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import cutdown
-from cutdown_subtitles import Cue, map_cues, read_cues, wrap
+from cutdown_subtitles import Cue, layout, load_font, map_cues, missing, pages, read_cues, wrap, write_plates
 
 SRT = """1
 00:00:01,000 --> 00:00:02,500
@@ -65,6 +65,98 @@ class ReadTests(unittest.TestCase):
         path.write_text('nothing here\n', encoding='utf-8')
         with self.assertRaises(ValueError):
             read_cues(path)
+
+
+class UntidyFileTests(unittest.TestCase):
+    """Files other tools write: blank lines that are not empty, none at all, other encodings."""
+
+    def read(self, text, encoding='utf-8'):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'subs.srt'
+            path.write_bytes(text.encode(encoding))
+            return spans(read_cues(path))
+
+    def test_a_blank_line_that_holds_a_space_or_a_tab_still_ends_a_cue(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\nOne\n \n2\n00:00:03,000 --> 00:00:04,000\nTwo\n\t\n3\n00:00:05,000 --> 00:00:06,000\nThree\n"
+        self.assertEqual(self.read(text), [(1.0, 2.0, 'One'), (3.0, 4.0, 'Two'), (5.0, 6.0, 'Three')])
+
+    def test_cues_with_no_blank_line_between_them_are_still_apart(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo, in 2\n"
+        self.assertEqual(self.read(text), [(1.0, 2.0, 'One'), (3.0, 4.0, 'Two, in 2')])
+
+    def test_a_number_that_is_the_whole_of_a_cue_is_kept(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\n42\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n"
+        self.assertEqual(self.read(text)[0], (1.0, 2.0, '42'))
+
+    def test_prose_between_angle_brackets_is_not_taken_for_a_tag(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\nif a < b and c > d then <b>yes</b>\n"
+        self.assertEqual(self.read(text), [(1.0, 2.0, 'if a < b and c > d then yes')])
+
+    def test_a_time_inside_a_cue_is_markup_and_a_time_range_inside_its_text_is_text(self):
+        text = "WEBVTT\n\n00:01.000 --> 00:02.000 align:start position:0%\nhello<00:00:01.200><c> world</c>\n\n00:03.000 --> 00:04.000\nsee 00:01.000 --> 00:02.000 above\n"
+        self.assertEqual(self.read(text), [(1.0, 2.0, 'hello world'), (3.0, 4.0, 'see 00:01.000 --> 00:02.000 above')])
+
+    def test_a_last_line_that_is_a_number_stays_when_cues_have_no_numbers(self):
+        text = "00:00:01,000 --> 00:00:02,000\nThe year was\n1999\n00:00:03,000 --> 00:00:04,000\nTwo\n"
+        self.assertEqual(self.read(text)[0], (1.0, 2.0, 'The year was 1999'))
+
+    def test_utf16_is_read_and_another_encoding_is_refused_with_what_to_do(self):
+        text = "1\n00:00:01,000 --> 00:00:02,000\nGrüße\n"
+        self.assertEqual(self.read(text, 'utf-16'), [(1.0, 2.0, 'Grüße')])
+        with self.assertRaisesRegex(ValueError, 'not UTF-8: save it as UTF-8'):
+            self.read(text, 'latin-1')
+
+
+class LongCueTests(unittest.TestCase):
+    """A sentence or a paragraph in one cue is shown in parts; it does not set every cue small."""
+
+    LONG = ' '.join(['ordinary words of prose'] * 30)   # 120 words, about 700 characters
+
+    def test_a_long_cue_keeps_the_size_and_is_cut_into_pages_that_hold_every_word(self):
+        cues = [Cue(0, 1, 'Short one.'), Cue(1, 9, self.LONG)]
+        _, size, _, laid = layout(cues, None, 48, 1080, 65)
+        self.assertEqual(size, 48)
+        self.assertEqual(laid['Short one.'], [['Short one.']])
+        long_pages = laid[self.LONG]
+        self.assertGreater(len(long_pages), 1)
+        self.assertTrue(all(len(lines) <= 4 for lines in long_pages))
+        self.assertEqual(' '.join(line for lines in long_pages for line in lines), self.LONG)
+
+    def test_pages_take_as_many_words_as_wrap(self):
+        got = pages('a b c d e f g h i j'.split(), len, 3)   # 'a b' is a line of 3; four lines a page
+        self.assertEqual(got, [['a b', 'c d', 'e f', 'g h'], ['i j']])
+
+    def test_the_pages_of_a_cue_share_its_time_and_the_list_keeps_the_length(self):
+        with tempfile.TemporaryDirectory() as folder:
+            drawn = write_plates(Path(folder), [Cue(1, 9, self.LONG)], 10.0, 1080, font_path=None, size=48,
+                                 margin=65, colour=(255, 255, 255), plate=(0, 0, 0), opacity=.8)
+            listing = (Path(folder) / 'subtitles.ffconcat').read_text(encoding='utf-8')
+        durations = [float(line.split()[1]) for line in listing.splitlines() if line.startswith('duration')]
+        self.assertEqual(drawn['size'], 48)
+        self.assertGreater(drawn['paged'], 0)
+        self.assertAlmostEqual(sum(durations), 10.0, places=2)
+        self.assertEqual(durations[0], 1.0)
+        self.assertGreater(len(durations), 3)
+
+    def test_a_piece_of_a_paged_cue_shows_the_pages_of_its_own_share(self):
+        cue = Cue(0, 8, self.LONG)
+        pieces, _ = map_cues([cue], [(0, 2), (6, 8)])
+        self.assertEqual([piece.part for piece in pieces], [(0.0, 0.25), (0.75, 1.0)])
+        with tempfile.TemporaryDirectory() as folder:
+            write_plates(Path(folder), pieces, 4.0, 1080, font_path=None, size=48, margin=65,
+                         colour=(255, 255, 255), plate=(0, 0, 0), opacity=.8)
+            listing = (Path(folder) / 'subtitles.ffconcat').read_text(encoding='utf-8')
+        files = [line.split()[1] for line in listing.splitlines() if line.startswith('file') and 'blank' not in line]
+        self.assertEqual(files, sorted(files))          # never back to the first page after the cut
+        self.assertEqual(files[0], 'sub-0000.png')
+        self.assertNotEqual(files[-1], 'sub-0000.png')
+
+    def test_characters_the_font_has_no_glyph_for_are_named(self):
+        font, found = load_font(None, 48)
+        if not found:
+            self.skipTest('no system font here')
+        self.assertEqual(missing(font, [Cue(0, 1, 'Grüße, “quoted”: 50% £5')]), '')
+        self.assertIn('字', missing(font, [Cue(0, 1, '字幕 test')]))
 
 
 class MapTests(unittest.TestCase):
@@ -215,6 +307,13 @@ class RenderTests(unittest.TestCase):
                                            'stream=duration', '-of', 'csv=p=0', str(self.out)],
                                           check=True, capture_output=True, text=True).stdout.strip())
             self.assertAlmostEqual(length, 5.5, delta=0.15)
+
+
+    def test_the_picture_has_the_frames_of_the_cut_and_no_more(self):
+        frames = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+                                 '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', str(self.out)],
+                                check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(int(frames), 55)   # 5.5 s kept at 10 frames a second
 
 
 if __name__ == '__main__':
