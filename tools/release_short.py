@@ -16,6 +16,8 @@ It writes into `--out`:
                      the contributors with what each made, and the commands a subject names (to run and capture)
     SCRIPT.md        a narration draft with a word count: a question, the headline, two or three more, the thanks
     credits.md       a thank-you for the video's description and a Contributors section for the release notes
+    highlights.md    the top of the release notes, drafted from the same items: the Short's link first
+                     (`--short-url`, or a SHORT_URL placeholder), a line an item with its author, the Contributors
     avatars/         each outside contributor's GitHub avatar, for a credits scene
 
 How it reads a repository:
@@ -283,7 +285,8 @@ def contributors(items: list[dict]) -> list[dict]:
     for it in items:
         if not it["outside"] or it["type"] == "REVERT":
             continue
-        c = out.setdefault(who(it), {"login": it.get("login", ""), "name": it.get("name") or it["author"], "prs": [], "made": [], "commits": 0})
+        c = out.setdefault(who(it), {"login": it.get("login", ""), # a profile with no public name is shown by its handle: the name in a commit is not on the profile
+                                      "name": it.get("name") or it.get("login") or it["author"], "prs": [], "made": [], "commits": 0})
         c["commits"] += 1
         if it.get("pr") and it["pr"] not in c["prs"]:
             c["prs"].append(it["pr"])
@@ -360,6 +363,39 @@ def credits_md(version: str, people: list[dict], slug: str | None) -> str:
     return "\n".join(out)
 
 
+def highlights_md(version: str, ordered: list[dict], people: list[dict], short_url: str | None) -> str:
+    """The top of the release notes, from the same items as the video: the Short's link first, a line for each
+    candidate with who made it, then the Contributors. A draft: the order, the wording and anything a user has
+    to do before upgrading are an editor's."""
+    link = short_url or "SHORT_URL"
+    out = ["## Highlights", "", f"**{version}: the headline in one line.**", "",
+           f"Watch [the release in under a minute]({link}): what is new, shown working, and the people who made it.", "",
+           "<!-- A breaking change or a security fix goes here, before the list, with the steps to take. -->", ""]
+    for it in ordered[:8]:
+        text = it["text"].rstrip(".")
+        # a sentence starts with a capital; a file, a flag or a hyphenated name keeps its own case
+        if not re.search(r"[._/-]", text.split()[0]):
+            text = text[:1].upper() + text[1:]
+        credit = ""
+        if it["outside"]:
+            credit = f" By @{it['login']}" if it.get("login") else f" By {it['author']}"
+            credit += f" (#{it['pr']})." if it.get("pr") else "."
+        out.append(f"- **{text}.**{credit}")
+    out += ["", "## Contributors", ""]
+    if people:
+        out.append("Thank you to everybody outside the team who made this release:")
+        out.append("")
+        for p in people:
+            prs = ", ".join(f"#{n}" for n in p["prs"])
+            handle = f"@{p['login']}" if p["login"] else p["name"]
+            label = f"**{p['name']}** ({handle})" if p["login"] and p["name"] != p["login"] else f"**{handle}**"
+            out.append(f"- {label}: {'; '.join(p['made'])}" + (f" ({prs})" if prs else "") + ".")
+        out.append("")
+    out += ["<!-- People who reported a problem or proposed an idea are not in the commits: add them by hand. -->", "",
+            "## All commits", ""]
+    return "\n".join(out)
+
+
 def lint(texts: dict[str, str]) -> list[str]:
     try:
         from copy_lint import lint_text
@@ -380,6 +416,7 @@ def main() -> int:
     ap.add_argument("--version", help="What the video calls the release (default: --to when it is a tag, else 'this release')")
     ap.add_argument("--repo", default=".", help="The git repository to read (default: the current folder)")
     ap.add_argument("--out", help="Folder to write release.json, SCRIPT.md, credits.md and avatars/ into")
+    ap.add_argument("--short-url", help="The Short's link, once it is uploaded: written into highlights.md in place of SHORT_URL")
     ap.add_argument("--team", action="append", default=[], help="A team member's GitHub name or commit author name; repeat. Everybody else is thanked")
     ap.add_argument("--headline", help="Pull request number or commit hash to put first")
     ap.add_argument("--no-github", action="store_true", help="Read git only: no pull requests, GitHub names or avatars")
@@ -452,6 +489,7 @@ def main() -> int:
     }
     script, words = script_md(version, ordered, people, slug)
     credits = credits_md(version, people, slug)
+    highlights = highlights_md(version, ordered, people, args.short_url)
     hits = lint({"SCRIPT.md": script.split("## Headline candidates")[0], "credits.md": credits})
 
     if out_dir:
@@ -459,6 +497,7 @@ def main() -> int:
         (out_dir / "release.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         (out_dir / "SCRIPT.md").write_text(script, encoding="utf-8")
         (out_dir / "credits.md").write_text(credits, encoding="utf-8")
+        (out_dir / "highlights.md").write_text(highlights, encoding="utf-8")
     if args.json:
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return 0
@@ -483,7 +522,7 @@ def main() -> int:
         for h in hits:
             log(f"  {h}")
     if out_dir:
-        log(f"\nWrote {out_dir / 'release.json'}, SCRIPT.md, credits.md" + (" and avatars/" if any(p.get("avatar") for p in people) else ""))
+        log(f"\nWrote {out_dir / 'release.json'}, SCRIPT.md, credits.md, highlights.md" + (" and avatars/" if any(p.get("avatar") for p in people) else ""))
     else:
         log("\nNothing written: give --out to keep the draft.")
     return 0
