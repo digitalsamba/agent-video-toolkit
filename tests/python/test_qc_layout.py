@@ -62,6 +62,18 @@ class LayoutTests(unittest.TestCase):
         self.assertIn('offCanvas', kinds)
         self.assertNotIn('clean', kinds)
 
+    def test_a_collision_is_found_while_the_camera_pushes_in(self):
+        # A slow push in moves every box a pixel or two between samples; it is the same collision throughout
+        texts = []
+        for k, f in enumerate(self.frames):
+            texts += [word('Tempo,', f, 120 - k, 380 - 2 * k), word('key', f, 250 - k, 380 - 2 * k)]
+            texts += [word('Or', f, 120 - k, 400 - k), word('start', f, 250 - k, 400 - k)]
+        found = [x for x in run(audit(texts, self.frames)) if x.get('kind') == 'overlap']
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]['text'], 'Or start')
+        self.assertEqual(found[0]['other'], 'Tempo, key')
+        self.assertIn('0:00.0-0:03.0', found[0]['message'])
+
 
 if __name__ == '__main__':
     unittest.main()

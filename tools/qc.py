@@ -975,8 +975,14 @@ def check_overlaps(texts: list[dict], samples: list[int], fps: float, report: Re
         # covers the words beside it: only single lines are compared
         if not t["product"] and t["bbox"][3] - t["bbox"][1] <= LAYOUT_ONE_LINE * max(1.0, t["fontPx"]):
             by_frame.setdefault(t["frame"], []).append(t)
-    pairs: dict[tuple, list[tuple[int, int]]] = {}
+    pairs: dict[tuple, list[tuple]] = {}
     for frame, items in by_frame.items():
+        # Which of several texts that read the same is which: its place among them in reading order, not its pixels,
+        # which a camera push or a slow zoom moves every sample, so a collision keyed by them never held for two
+        nth: dict[int, int] = {}
+        count: dict[str, int] = {}
+        for t in sorted(items, key=lambda t: (t["bbox"][1], t["bbox"][0])):
+            nth[id(t)] = count[t["text"]] = count.get(t["text"], -1) + 1
         for i, a in enumerate(items):
             for b in items[i + 1:]:
                 if a["text"] == b["text"] and a["bbox"] == b["bbox"]:
@@ -984,16 +990,17 @@ def check_overlaps(texts: list[dict], samples: list[int], fps: float, report: Re
                 share, _ = _overlap(a["bbox"], b["bbox"])
                 if share > LAYOUT_OVERLAP:
                     upper, lower = sorted((a, b), key=lambda t: (t["bbox"][1], t["bbox"][0]))
-                    key = ((upper["text"], tuple(upper["bbox"][:2])), (lower["text"], tuple(lower["bbox"][:2])))
-                    pairs.setdefault(key, []).append((frame, round(share * 100)))
+                    key = ((upper["text"], nth[id(upper)]), (lower["text"], nth[id(lower)]))
+                    pairs.setdefault(key, []).append((frame, round(share * 100), upper["bbox"][:2], lower["bbox"][:2]))
     # One finding per stretch of time: every pair colliding over the same samples is the same collision
     found: dict[tuple[int, int], dict] = {}
     for (upper, lower), hits in pairs.items():
-        for f0, f1 in _runs([f for f, _ in hits], samples):
+        for f0, f1 in _runs([h[0] for h in hits], samples):
             g = found.setdefault((f0, f1), {"upper": {}, "lower": {}, "most": 0})
-            g["upper"][upper[1][::-1]] = upper[0]
-            g["lower"][lower[1][::-1]] = lower[0]
-            g["most"] = max(g["most"], *(pc for f, pc in hits if f0 <= f <= f1))
+            _, _, at_upper, at_lower = next(h for h in hits if h[0] == f0)  # reading order where the run begins
+            g["upper"][tuple(at_upper[::-1])] = upper[0]
+            g["lower"][tuple(at_lower[::-1])] = lower[0]
+            g["most"] = max(g["most"], *(h[1] for h in hits if f0 <= h[0] <= f1))
     for (f0, f1), g in sorted(found.items()):
         words = lambda d: " ".join(d[k] for k in sorted(d))
         lower, upper = words(g["lower"]), words(g["upper"])
