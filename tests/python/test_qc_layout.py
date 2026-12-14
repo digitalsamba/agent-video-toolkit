@@ -62,6 +62,28 @@ class LayoutTests(unittest.TestCase):
         self.assertIn('offCanvas', kinds)
         self.assertNotIn('clean', kinds)
 
+    # Boxes below are what Chromium measures for PingFang SC: a line's box is 1.4 times its font size (Arial's is 1.12),
+    # and the glyphs fill 0.92 of the size, centred in the box
+
+    def test_rows_set_solid_in_a_cjk_font_are_clean(self):
+        texts = [word(f'第 {i + 1} 局', f, 84, 407 + 30 * i, w=200, h=42, font=30) for f in self.frames for i in range(4)]
+        self.assertFalse([x for x in run(audit(texts, self.frames)) if x.get('kind') == 'overlap'])
+
+    def test_a_figure_over_its_label_in_a_cjk_font_is_clean(self):
+        texts = []
+        for f in self.frames:
+            texts += [word('6', f, 67, 391, w=51, h=119, font=85), word('约 100 个', f, 72, 499, w=128, h=42, font=30)]
+        self.assertFalse([x for x in run(audit(texts, self.frames)) if x.get('kind') == 'overlap'])
+
+    def test_a_cjk_line_on_the_last_row_is_still_found(self):
+        texts = []
+        for f in self.frames:
+            texts += [word('第 3 局', f, 84, 471, w=200, h=42, font=30),
+                      word('这一行压在上面', f, 84, 485, w=210, h=42, font=30)]
+        found = [x for x in run(audit(texts, self.frames)) if x.get('kind') == 'overlap']
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]['text'], '这一行压在上面')
+
     def test_a_collision_is_found_while_the_camera_pushes_in(self):
         # A slow push in moves every box a pixel or two between samples; it is the same collision throughout
         texts = []

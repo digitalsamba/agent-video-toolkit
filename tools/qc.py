@@ -128,6 +128,7 @@ TEXT_FLOOR = 0.026          # of the short side: 28px at 1080p, the smallest tex
 LAYOUT_PERSIST = 2          # consecutive samples before overflow counts; entrances and exits pass through
 LAYOUT_EDGE_PX = 2
 LAYOUT_ONE_LINE = 1.6      # a text box taller than this many times its font size has wrapped onto more lines
+LAYOUT_LINE_BOX = 1.2       # overlaps measure a line's box at most this many times its font size, as Latin fonts do
 LAYOUT_OVERLAP = 0.25       # of the smaller line's height: two texts sharing more than this run into each other
 IGNORED_REQUESTS = ("/events",)  # Remotion's studio event stream, absent from a bundle
 
@@ -965,6 +966,18 @@ def _overlap(a: list[int], b: list[int]) -> tuple[float, int]:
     return h / max(1, min(a[3] - a[1], b[3] - b[1])), w
 
 
+def _line_box(t: dict) -> list[int]:
+    """A line's box at most LAYOUT_LINE_BOX times its font size tall, round its centre. The browser's box is the font's
+    ascent and descent: about 1.15 times the size for Latin fonts, 1.4 for PingFang SC, whose glyphs still fill 0.92
+    of the size at the centre of the box. Uncut, CJK rows set at line-height 1 would share 29% of it."""
+    x0, y0, x1, y1 = t["bbox"]
+    most = LAYOUT_LINE_BOX * max(1.0, t["fontPx"])
+    if y1 - y0 <= most:
+        return t["bbox"]
+    mid = (y0 + y1) / 2
+    return [x0, round(mid - most / 2), x1, round(mid + most / 2)]
+
+
 def check_overlaps(texts: list[dict], samples: list[int], fps: float, report: Report) -> None:
     """Text that runs into other text and stays there (a line under a list landing on its last row). Entrances that
     pass over each other for one sample are not counted. A template that sets each word in its own element gives
@@ -983,11 +996,12 @@ def check_overlaps(texts: list[dict], samples: list[int], fps: float, report: Re
         count: dict[str, int] = {}
         for t in sorted(items, key=lambda t: (t["bbox"][1], t["bbox"][0])):
             nth[id(t)] = count[t["text"]] = count.get(t["text"], -1) + 1
+        boxes = [_line_box(t) for t in items]
         for i, a in enumerate(items):
-            for b in items[i + 1:]:
+            for j, b in enumerate(items[i + 1:], i + 1):
                 if a["text"] == b["text"] and a["bbox"] == b["bbox"]:
                     continue
-                share, _ = _overlap(a["bbox"], b["bbox"])
+                share, _ = _overlap(boxes[i], boxes[j])
                 if share > LAYOUT_OVERLAP:
                     upper, lower = sorted((a, b), key=lambda t: (t["bbox"][1], t["bbox"][0]))
                     key = ((upper["text"], nth[id(upper)]), (lower["text"], nth[id(lower)]))

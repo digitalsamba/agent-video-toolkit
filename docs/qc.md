@@ -79,8 +79,10 @@ hooks and reports, as warnings:
 - text that runs into other text and stays there for two samples: a line under a list landing on its last row,
   as episode 7 of the how-to series had (a still found it; `--layout` did not check for it then). The template's
   words are separate elements, so the words that collide are joined into one finding. A text that wraps over two
-  lines has one box round both and is left out of this check. A collision is followed through a camera push,
-  which moves every box a pixel or two between samples.
+  lines has one box round both and is left out of this check. A line's box is cut to 1.2 times its font size
+  first: a CJK font such as PingFang SC measures 1.4, room above and below its glyphs that would read as an overlap
+  in a table set at line-height 1. A collision is followed through a camera push, which moves every box a pixel or
+  two between samples.
 
 When it finds nothing it says what it measured (`120 samples of Episode, 1300 texts measured: nothing off the
 canvas, ...`), so a clean run reads as a run.
