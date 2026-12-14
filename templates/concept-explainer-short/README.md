@@ -142,6 +142,28 @@ an accent bar drawing across, the subline following) in the upper half of the fr
 caption band. With `timing.startPad` at 0 the first scene is on screen from frame 0, so the
 Shorts/Reels cover is never black. `tools/video_job.py` writes both from a spec.
 
+## Fonts and other scripts
+
+The default fonts (Arial Bold or Helvetica on macOS, DejaVu Sans Bold on Linux, Arial Bold on Windows) have no
+Chinese, Japanese or Thai glyphs. For narration in those scripts, set `config.json → font` to a font file that
+has them. It is tried before the defaults; empty keeps them.
+
+```json
+"font": "/System/Library/Fonts/Hiragino Sans GB.ttc", "fontIndex": 2
+```
+
+- `font` is a path in the project (`fonts/MyFont.otf`), an absolute path, or a file name Pillow finds in the
+  system's font folders. If it can't be loaded, build.py says so once and uses the defaults.
+- `fontIndex` picks the face in a `.ttc` collection, 0 by default (in `Hiragino Sans GB.ttc`, 0 is W3 and 2 is
+  the bold W6).
+- Any installed font with the script will do. For Chinese: on macOS `/System/Library/Fonts/Hiragino Sans GB.ttc`;
+  on Linux Noto Sans CJK (`fonts-noto-cjk` on Debian and Ubuntu; `fc-list :lang=zh file` lists what is
+  installed); on Windows `C:/Windows/Fonts/msyhbd.ttc` (Microsoft YaHei Bold). For Thai, Noto Sans Thai.
+
+Headlines and the title card wrap text written without spaces (Chinese, Japanese) by its measured width, between
+any two characters, keeping a closing mark such as `，` or `。` on the line before it. Text with spaces wraps at
+the spaces as before. Captions are cut by gen_captions.py, which still splits the script at spaces.
+
 ## Captions
 
 Karaoke pills, 1–3 words at a time, timed from whisper word timestamps but
