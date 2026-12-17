@@ -1,0 +1,502 @@
+"""Private in-memory object store and provider HTTP doubles. Never use a cloud account."""
+
+import hashlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import requests
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
+from blender_budget import Approval, Budget
+from blender_channel import IMAGE, Channel
+from blender_discovery import discover, live_plan, timing
+from blender_market import CatalogError, Salad, Vast, reconcile, run_worker
+from blender_session import digest
+from blender_state import Journal
+from blender_storage import PrivateStore
+from test_blender_job import RenderJob, fixture
+
+
+class MemoryStore:
+    def __init__(self):
+        self.items = {}
+        self.links = {}
+        self.frames = []
+        buf = io.BytesIO()
+        Image.new("RGBA", (64, 32), "red").save(buf, format="PNG")
+        self.png = buf.getvalue()
+
+    def generate_presigned_url(self, action, Params, ExpiresIn):
+        url = f"https://private.invalid/{len(self.links)}"
+        self.links[url] = Params
+        return url
+
+    def put_object(self, Key, Body, **kwargs):
+        self.items[Key] = Body if isinstance(Body, bytes) else Body.read()
+        if not Key.endswith("/task"):
+            return
+        msg = json.loads(Body)
+        if "request" in msg:
+            n = msg["request"]["frame"]
+            self.frames.append(n)
+            reply = {
+                "frame": n,
+                "size": len(self.png),
+                "sha": hashlib.sha256(self.png).hexdigest(),
+            }
+            self.items[self.links[msg["reply"]]["Key"]] = json.dumps(reply).encode().ljust(512)
+        elif "output" in msg:
+            self.items[self.links[msg["output"]]["Key"]] = self.png
+
+    def get_object(self, Key, **kwargs):
+        if Key not in self.items:
+            error = OSError()
+            error.response = {"Error": {"Code": "404"}}
+            raise error
+        return {"Body": io.BytesIO(self.items[Key])}
+
+    head_object = get_object
+
+    def delete_object(self, Key, **kwargs):
+        self.items.pop(Key, None)
+
+
+class MarketplaceTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        args = fixture()
+        args["settings"]["depth"] = 8
+        args["checks"]["resolution"] = [64, 32]
+        args["execution"].update(
+            providers=["vast", "salad"],
+            regions=["ANY"],
+            sensitivity="public",
+            ram_gib=16,
+            max_workers=1,
+            max_retries=1,
+            gpu="4090",
+            backends=["CUDA"],
+        )
+        self.args = args
+        args["inputs"]["image_sha256"] = IMAGE.split(":")[-1]
+        for name in args["inputs"]["files"]:
+            p = self.root / name
+            p.parent.mkdir(exist_ok=True)
+            p.write_bytes(b"fixture")
+            args["inputs"]["files"][name] = digest(p)
+        self.job = RenderJob.resolve(**args, frames=[1, 2001])
+        self.now = datetime(2026, 12, 17, 0, 20, tzinfo=timezone.utc)
+        self.db = Journal(self.root / "state", lambda: self.now.timestamp())
+        self.addCleanup(self.db.close)
+        self.key = self.db.submit(self.job)
+        self.budget = Budget(self.db)
+        self.storage = MemoryStore()
+        self.channel = Channel(
+            self.job,
+            self.root,
+            self.root,
+            PrivateStore(self.storage, "private", self.job, journal=self.db, clock=self.db.clock),
+        )
+        self.session = Mock()
+        self.session.request.side_effect = self.api
+        self.vast = Vast(self.session, ["private-key"])
+        self.salad = Salad(self.session, ["private-key", "org", "project"])
+        self.active = None
+        self.fail_delete = self.fail_create = False
+        self.rate = 0.42
+        self.created = []
+
+    def api(self, method, url, **kwargs):
+        self.assertFalse(kwargs["allow_redirects"])
+        body = kwargs["json"]
+        if url.endswith("/bundles/"):
+            data = {
+                "offers": [
+                    {
+                        "id": 123,
+                        "gpu_name": "RTX 4090",
+                        "num_gpus": 1,
+                        "verification": "verified",
+                        "gpu_frac": 1,
+                        "reliability": 0.999,
+                        "gpu_max_power": 450,
+                        "cuda_max_good": 13,
+                        "gpu_ram": 24564,
+                        "cpu_cores_effective": 4,
+                        "cpu_ram": 32000,
+                        "disk_space": 40,
+                        "disk_bw": 900,
+                        "inet_down": 800,
+                        "inet_up": 200,
+                        "inet_down_cost": 0.01,
+                        "inet_up_cost": 0.01,
+                        "duration": 7200,
+                        "dph_total": self.rate,
+                    }
+                ]
+            }
+        elif url.endswith("/gpu-classes"):
+            data = {
+                "items": [
+                    {
+                        "name": "RTX 4090 (24 GB)",
+                        "id": "desktop",
+                        "prices": [
+                            {"priority": p, "price": ".3"} for p in ("batch", "low", "medium", "high")
+                        ],
+                    }
+                ]
+            }
+        elif url.endswith("/quotas"):
+            data = {
+                "container_groups_quotas": {
+                    "container_replicas_quota": 2,
+                    "container_replicas_used": 1,
+                }
+            }
+        elif "availability/" in url:
+            data = {"available_gpu_" + p: 6 for p in ("batch", "low", "medium", "high")}
+        elif url.endswith("/containers") and method == "GET":
+            data = {}
+        elif "/asks/" in url or (url.endswith("/containers") and method == "POST"):
+            self.assertNotIn("private-key", str(body))
+            self.created.append(body)
+            self.active = body.get("label", body.get("name"))
+            if self.fail_create:
+                raise requests.Timeout("private-key")
+            data = {"new_contract": 42, "id": "receipt"}
+        elif method == "DELETE":
+            if self.fail_delete:
+                raise requests.Timeout("private-key")
+            self.active = None
+            data = {}
+        elif url.endswith("/v1/instances/"):
+            data = {
+                "instances": [
+                    {
+                        "id": 42,
+                        "label": self.active,
+                        "actual_status": "running",
+                        "dph_total": self.rate,
+                    }
+                ]
+                if self.active
+                else []
+            }
+        elif url.endswith("/stop"):
+            data = {}
+        elif "/containers/" in url:
+            if not self.active:
+                return Mock(status_code=404)
+            data = {
+                "id": "receipt",
+                "name": self.active,
+                "current_state": {
+                    "status": "running",
+                    "instance_status_counts": {"running_count": 1},
+                },
+            }
+        else:
+            raise AssertionError("Unexpected provider operation")
+        return Mock(status_code=200, json=Mock(return_value=data))
+
+    def execute(self, api, *, quote=None, ceiling=2):
+        terms = {
+            "startup_s": 20,
+            "load_s": 1,
+            "transfer_s": 3,
+            "idle_s": 0,
+            "seconds_per_frame": 8,
+            "retry_fraction": 0.1,
+            "fixed_usd": 0.01,
+            "bounded_extras": True,
+        }
+        approval = Approval(
+            self.key,
+            self.job.picture_hash,
+            api.provider,
+            "ANY",
+            ceiling,
+            "2026-12-17T01:00:00Z",
+        )
+        with patch("blender_batch.preflight"):
+            return run_worker(
+                api,
+                self.budget,
+                approval,
+                self.job,
+                quote or api.quotes(self.now)[0],
+                terms,
+                self.channel,
+                sleep=lambda _: None,
+            )
+
+    def test_vast(self):
+        self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")
+        self.assertIsNone(self.active)
+        self.assertEqual(self.storage.frames, [1, 2001])
+        self.assertTrue(all("/assets/" in k for k in self.storage.items))
+        self.assertEqual(self.created[0]["disk"], 30)
+        self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")
+        self.assertEqual(len(self.created), 1)
+
+    def test_salad(self):
+        self.assertEqual(self.execute(self.salad)["state"], "COMPLETED")
+        self.assertIsNone(self.active)
+        self.assertEqual(self.storage.frames, [1, 2001])
+        self.assertEqual(self.created[0]["replicas"], 1)
+        self.assertEqual(self.created[0]["container"]["priority"], "medium")
+
+    def test_failed_delete(self):
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLEANUP_REQUIRED")
+        self.assertEqual(self.db.status(self.key)["outstanding"], 0)
+        self.fail_delete = False
+        reconcile(self.vast, self.budget, row["id"], sleep=lambda _: None)
+        self.assertIsNone(self.active)
+
+    def test_uncertain_create(self):
+        self.fail_create = True
+        with self.assertRaisesRegex(CatalogError, "Unconfirmed"):
+            self.execute(self.salad)
+        with self.assertRaisesRegex(ValueError, "Reconcile"):
+            self.execute(self.vast)
+        self.assertEqual(len(self.created), 1)
+
+    def test_price_and_budget(self):
+        quote = self.vast.quotes(self.now)[0]
+        self.rate = 0.5
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.execute(self.vast, quote=quote)
+        with self.assertRaisesRegex(ValueError, "Budget"):
+            self.execute(self.salad, ceiling=0.001)
+        self.assertFalse(self.created)
+
+    def test_no_private_or_unconfigured_discovery(self):
+        with (
+            patch("blender_discovery.connect") as get,
+            patch("blender_discovery.configured", return_value=False),
+        ):
+            self.assertFalse(discover(self.args["execution"])["offers"])
+            self.assertFalse(discover(dict(self.args["execution"], sensitivity="private"))["offers"])
+            get.assert_not_called()
+
+    def test_ranking_and_fallback(self):
+        def catalog(_):
+            now = datetime.now(timezone.utc)
+            return {
+                "offers": [a.quotes(now)[0].offer for a in (self.vast, self.salad)],
+                "skipped": {},
+            }
+
+        self.args["execution"]["provision_seconds"] = 360
+        with patch("blender_discovery.discover", catalog):
+            self.assertIsNone(live_plan(self.job)["best"])
+            for strategy, provider in (("fastest", "vast"), ("cheapest", "salad")):
+                self.args["execution"]["strategy"] = strategy
+                job = RenderJob.resolve(**self.args, frames=list(range(1, 31)))
+                result = live_plan(job, scenario=True)
+                self.assertEqual(result["best"]["provider"], provider)
+                self.assertNotEqual(result["fallback"]["provider"], provider)
+                self.assertNotIn("private-key", json.dumps(result))
+            with self.assertRaises(ValueError):
+                live_plan(self.job, history={"eligible_for_prediction": False})
+
+    def test_history(self):
+        row = self.vast.quotes(self.now)[0].offer
+        runs = [
+            {
+                "provider": "vast",
+                "elapsed_s": t + 10,
+                "frames": [{"frame": 1, "render_s": t, "passes_numeric_gate": True}],
+            }
+            for t in (4, 5, 900)
+        ]
+        runs.append({"provider": "vast", "elapsed_s": 12, "frames": []})
+        report = {"gpu": "4090", "backend": "CUDA", "frames": [1], "runs": runs}
+        stats = timing(report, row)
+        self.assertEqual(stats["seconds_per_frame"], 5)
+        self.assertEqual(stats["retry_fraction"], 0.8)
+        self.assertEqual(timing(dict(report, backend="OPTIX"), row), {})
+
+    def test_controller_restart_after_commit(self):
+        for lease in self.db.claim(self.key, "interrupted"):
+            p = self.root / "stage.png"
+            p.write_bytes(self.storage.png)
+            self.channel.queue.outputs.publish(self.db, lease, p)
+        self.assertEqual(self.db.row(self.key)["state"], "RENDERING")
+        self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")
+        self.assertEqual(self.created, [])
+
+    def test_expired_last_lease(self):
+        for lease in self.db.claim(self.key, "interrupted"):
+            if lease.frame == 1:
+                p = self.root / "stage.png"
+                p.write_bytes(self.storage.png)
+                self.channel.queue.outputs.publish(self.db, lease, p)
+        self.db.clock = lambda: self.now.timestamp() + 61
+        self.assertEqual(self.execute(self.salad)["state"], "COMPLETED")
+        self.assertEqual(self.storage.frames, [2001])
+
+    def test_initialisation_failure_releases_hold(self):
+        with patch.object(self.channel.store, "stage", side_effect=OSError), self.assertRaises(OSError):
+            self.execute(self.salad)
+        self.assertFalse(self.created)
+        self.assertEqual(self.db.db.execute("SELECT reserved FROM workers").fetchone()[0], 0)
+
+    def test_provider_identity_mismatch(self):
+        with (
+            patch.object(
+                self.vast,
+                "find",
+                side_effect=[None, ("different", True, 0.42), ("different", True, 0.42)],
+            ),
+            self.assertRaisesRegex(CatalogError, "identity changed"),
+        ):
+            self.execute(self.vast)
+        self.assertEqual(
+            self.db.db.execute("SELECT state FROM workers").fetchone()[0],
+            "CLEANUP_REQUIRED",
+        )
+        self.assertFalse(any(c.args[0] == "DELETE" for c in self.session.request.call_args_list))
+
+    def test_vast_pagination_and_duplicate_identity(self):
+        row = {"label": "ours", "id": 9, "actual_status": "running", "dph_total": 0.42}
+        pages = [
+            {"instances": [], "next_token": "page"},
+            {"instances": [row]},
+            {"instances": [row, row]},
+        ]
+        with patch.object(self.vast, "_call", side_effect=pages):
+            self.assertEqual(self.vast.find("ours"), ("9", True, 0.42))
+            with self.assertRaises(CatalogError):
+                self.vast.find("ours")
+
+    def test_deadline_and_vram(self):
+        from blender_provider import plan
+
+        self.args["execution"].update(deadline="2026-12-17T00:20:30Z")
+        doc = self.job.to_dict()
+        doc.update(created="2026-12-17T00:19:00Z", execution=self.args["execution"])
+        row = dict(
+            self.vast.quotes(self.now)[0].offer,
+            startup_s=20,
+            load_s=5,
+            transfer_s=3,
+            idle_s=0,
+            retry_fraction=0,
+            seconds_per_frame=5,
+            fixed_usd=0.01,
+        )
+        self.assertIsNone(plan(RenderJob(json.dumps(doc)), [row], now=self.now)["best"])
+        self.assertIsNone(plan(self.job, [dict(row, vram_gib=8)], now=self.now)["best"])
+        self.assertIsNone(plan(self.job, [dict(row, capacity=0)], now=self.now)["best"])
+
+    def test_history_and_privacy(self):
+        from blender_provider import inventory
+
+        now = datetime.now(timezone.utc)
+        offers = inventory([self.vast.quotes(now)[0].offer])
+        history = {
+            "picture_hash": self.job.picture_hash,
+            "eligible_for_prediction": True,
+            "backend": "CUDA",
+            "gpu": "4090",
+            "frames": [1],
+            "runs": [
+                {
+                    "provider": "vast",
+                    "elapsed_s": 10,
+                    "frames": [{"frame": 1, "render_s": 5, "passes_numeric_gate": True}],
+                }
+            ],
+            "ancillary": {"vast": {"fixed_usd": 0.01, "worker_usd": 0.02, "output_usd": 0.001}},
+        }
+        with patch("blender_discovery.discover", return_value={"offers": offers, "skipped": {}}):
+            best = live_plan(self.job, history=history)["best"]
+            self.assertEqual(best["timing_source"], "matched history")
+            self.assertAlmostEqual(best["ancillary_usd"], 0.032)
+            self.assertEqual(best["seconds"], 15)
+            with self.assertRaises(ValueError):
+                live_plan(self.job, history=dict(history, picture_hash="bad"))
+        with (
+            patch("blender_discovery.connect") as get,
+            patch("blender_discovery.configured", return_value=True),
+        ):
+            self.assertFalse(discover(dict(self.args["execution"], sensitivity="private"))["offers"])
+            get.assert_not_called()
+
+    def test_worker_bootstrap(self):
+        import base64
+        import os
+        from contextlib import nullcontext
+
+        with patch.object(
+            sys,
+            "path",
+            [str(Path(__file__).resolve().parents[2] / "lib/blender"), *sys.path],
+        ):
+            import market_worker
+
+        info = {
+            "device": "CUDA configured: NVIDIA GeForce RTX 4090",
+            "build": "test",
+            "blender": "5.3.0",
+        }
+        source = b"scene"
+        spec = {
+            "blend": "scene.blend",
+            "version": "5.3.0",
+            "build": "test",
+            "files": {
+                "scene.blend": {
+                    "url": "asset",
+                    "sha": hashlib.sha256(source).hexdigest(),
+                }
+            },
+        }
+        env = {
+            "CR_INPUTS": "inputs",
+            "CR_SECONDS": "120",
+            "CR_TASK": "task",
+            "VAST_API_KEY": "private-key",
+        }
+        task = {"request": {"frame": 1}, "reply": "metadata", "token": "one"}
+        reads = [
+            io.BytesIO(json.dumps(spec).encode()),
+            io.BytesIO(source),
+            io.BytesIO(json.dumps(task).encode()),
+            io.BytesIO(b'{"token":"one","output":"put"}'),
+            TimeoutError(),
+        ]
+        proc = Mock()
+        proc.stdout = iter(
+            b"STUDIO " + json.dumps(msg).encode() + b"\n"
+            for msg in (info, {"image": base64.b64encode(self.storage.png).decode()})
+        )
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(market_worker.urllib.request, "urlopen", side_effect=reads),
+            patch.object(market_worker, "upload") as put,
+            patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
+            self.assertRaises(TimeoutError),
+        ):
+            market_worker.run()
+        self.assertNotIn("VAST_API_KEY", start.call_args.kwargs["env"])
+        self.assertEqual(put.call_count, 2)
+        self.assertEqual(put.call_args.args[:2], ("put", self.storage.png))
+        self.assertEqual(json.loads(put.call_args_list[0].args[1])["frame"], 1)
+        proc.kill.assert_called_once()

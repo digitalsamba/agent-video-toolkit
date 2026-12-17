@@ -1,6 +1,6 @@
 # Blender batch operations
 
-Run from the root with a trusted shot spec. These commands do not rent GPUs. See [optional setup](research/setup.md) for separate read-only checks. Provider capabilities describe research or the existing studio integration. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
+Run from the root with a trusted shot spec. These commands do not rent GPUs. See [optional setup](research/setup.md) for separate read-only checks. The public marketplace adapters are under evaluation. The existing studio remains available. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
 
 ```sh
 uv run tools/blender_render.py batch providers
@@ -91,3 +91,42 @@ The offline controller contract in tools/blender_queue.py expects an existing Jo
 2. Use lib/blender/frame_upload.py with a monotonic deadline. It retries transient failures twice with the same conditional write. A 412 response can follow a lost acknowledgement. Only collect on the controller can accept the stored frame. Never log the URL. Socket timeouts apply per operation. Use an external worker watchdog for a wall-clock limit, including DNS and stalled uploads.
 3. Call collect with the original lease. Acknowledge accepted deliveries. Poll pending transfers within the lease. Discard fenced results. Do not retry a create operation in response to a transfer failure.
 4. Call recover after a restart or cancellation and before claiming new work. Investigate local io_failed and remote cleanup_failed and repeat the call. A completed frame remains committed even if deletion fails. Expired work consumes the normal retry budget on the next claim. Sweep revoked objects after grant expiry as described above. Live integrations still need a service timer, authenticated message handling and provider resource reconciliation.
+## Read-only discovery and selection
+
+These commands query catalogues and print JSON. They never reserve workers or upload inputs. Replace the job path with a prepared job. The original positional offer file and offline plan commands remain available.
+
+```sh
+uv run tools/blender_render.py batch gpus --live --providers vast salad
+uv run tools/blender_render.py batch gpus --live
+uv run tools/blender_render.py batch plan scratch/demo-batch/job.json --live
+uv run tools/blender_render.py batch plan scratch/demo-batch/job.json --live --scenario fireside
+uv run tools/blender_render.py batch plan scratch/demo-batch/job.json --live --history reviewed.json
+```
+
+Set the following execution fields in the configuration above for an approved public example. Keep the existing budget, memory, CPU and time limits. Choose a strategy before preparing the job.
+
+```json
+{
+  "providers": ["salad", "vast", "runpod", "runpod-community"],
+  "regions": ["ANY"],
+  "sensitivity": "public",
+  "backends": ["CUDA", "OPTIX"],
+  "strategy": "balanced",
+  "gpu": "4090"
+}
+```
+
+* Omitting the provider filter on gpus checks all supported configured accounts. Live plans contact only the job allowlist. Missing configuration or a failed catalogue appears under skipped. Empty provider and region lists disable live queries. Keep projects private unless every included asset has public trial approval.
+* Live discovery covers desktop RTX 4090, one GPU per worker. The two marketplace pilots used CUDA. RunPod uses OptiX. ANY permits all locations for public jobs. Marketplace placement is unknown, so specific location lists exclude it. Private jobs require explicit Secure placement. Modal and other GPU models still use priced offline snapshots. See [setup](research/setup.md).
+* Compare best, fallback, choices and rejected. The fallback is the highest-ranked qualifying alternative provider. It does not create a replacement. A provider with missing timings cannot win by price alone. Cheapest minimises total USD. Fastest minimises elapsed time within limits. Balanced gives equal weight to relative cost and time. Manual pins one provider and GPU. The plan includes the busiest batch, cold starts, retry allowance, worker count and transfer estimates.
+* Bare live mode reports inventory and missing data. The explicit fireside scenario applies [benchmark](benchmarks/FINALISTS.md) timings to the selected frame count for illustration only. It also uses the three-frame Secure pilot. Community lacked usable results. The scenario includes the pilot R2 allocation per marketplace worker, and for Vast, 0.003 GB down per worker and 0.2 GB up per 30 frames. Actual mailbox transfers and polling differ. Do not treat this as a forecast or spending authority.
+* For a workload-specific model use a reviewed report with eligible_for_prediction true, the exact picture_hash, gpu (for example 4090), backend, frames and runs in the finalist format. Each complete run must provide elapsed_s and passing ordered frames with render_s and optional upload_s. Supply ancillary entries per matched provider with nonnegative USD estimates named fixed_usd, worker_usd and output_usd. The latter is per frame. Use a single backend per report. No committed pilot is eligible for automatic prediction. Do not change eligibility solely to bypass this check.
+* The timing model takes medians across full runs and within each run. Residual time includes provisioning, asset download, load, polling and teardown. It adds elapsed time from incomplete runs per valid delivery as a conservative allowance. Salad estimated billable time excludes initial allocation and download when running events are present. All estimates remain provisional. Quotes expire after two minutes. Host counts and successful placement can change.
+
+## Marketplace controller boundary
+
+The internal run_worker entry in tools/blender_market.py handles one supervised public allocation. It requires a submitted job, matching explicit approval, aggregate Budget, fresh provider quote, independently bounded ancillary total and Channel bound to a private store with the same Journal. Neither a plan nor a command line flag can start it. The controller checks placement, local preflight, quote terms and budget before creation. Only a pinned Blender 5.3 image is supported. Input assets use project-scoped content hashes. The controller distributes scoped links and immutable worker code, never account credentials.
+
+The disposable process reads a controller task object over HTTPS. It checks hashes, Blender build and CUDA device. It declares the digest and size of each result before receiving a conditional PNG upload URL. The controller validates the upload and commits it under the lease. Polling, startup and transfer consume the ten-minute channel limit. Set lease_seconds to cover a frame and initial worker loading. A longer job needs another approved worker. The runtime limit inside the container cannot terminate a rental.
+
+On interruption inspect the worker journal. Reconcile only an exact worker name and recorded provider ID. An unconfirmed create blocks retries pending ownership review. After confirmed termination use Channel.clear for its task, code and input-link objects, recover pending outputs and sweep expired grants. Keep the private input cache under project retention policy. The controller does not deploy a persistent watcher. Before any paid rollout verify real storage signatures, interruption, independent teardown and late writes. No vendor queue, unattended fleet, private workload or paid CLI is enabled by these changes.

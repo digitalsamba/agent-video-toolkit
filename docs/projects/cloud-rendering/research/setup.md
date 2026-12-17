@@ -78,3 +78,6 @@ Both preflight commands print JSON and exit with 2 on failure. Offline success o
 * Missing field names indicate what to add. Check for empty environment variables overriding the file.
 * HTTP 401 on Salad quotas happens before project lookup. Check the user key and remove any Bearer prefix. For project access errors check membership and URL names against the [API quickstart](https://docs.salad.com/container-engine/tutorials/quickstart-api).
 * For HTTP 403 check the selected key's permissions. For HTTP 429 wait before trying again. Redirects are rejected. The checks use direct HTTPS without environment proxy settings.
+## Compare configured accounts
+
+Use `uv run tools/blender_render.py batch gpus --live --providers salad vast` to check just the two marketplaces. Remove the filter for all configured catalogues. RunPod Secure and Community share RUNPOD_API_KEY through the toolkit's existing .env loader. The catalogue output omits account and offer IDs. Modal proxy credentials do not establish an available GPU or a current rate. Use an offline offer file for Modal. See [selection](../OPERATIONS.md).

@@ -111,7 +111,9 @@ class Budget:
             row = db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
             if (
                 not row
-                or row["provider"] not in ("runpod", "runpod-community")
+                or not (row["provider"] in ("runpod", "runpod-community") or
+                        (row["provider"] in ("salad", "vast") and reason == "NOT_SUBMITTED"
+                         and row["state"] == "INTENT"))
                 or row["handle"]
                 or row["billed"]
                 or row["state"] not in ("INTENT", "CLEANUP_REQUIRED")

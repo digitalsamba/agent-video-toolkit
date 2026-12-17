@@ -10,7 +10,10 @@ from dotenv import dotenv_values
 import requests
 
 CONFIG = Path(__file__).resolve().parents[1] / ".env.cloud.local"
-FIELDS = {"vast": ("VAST_API_KEY",), "salad": ("SALAD_API_KEY", "SALAD_ORGANIZATION", "SALAD_PROJECT")}
+FIELDS = {
+    "vast": ("VAST_API_KEY",),
+    "salad": ("SALAD_API_KEY", "SALAD_ORGANIZATION", "SALAD_PROJECT"),
+}
 
 
 class CatalogError(Exception):
@@ -52,7 +55,7 @@ def _rate(value):
     return rate
 
 
-def _salad(session, key, org, project):
+def _salad(session, key, org, project, *, details=False):
     base = "https://api.salad.com/api/public/organizations/" + org
     headers = {"Salad-Api-Key": key}
 
@@ -67,13 +70,17 @@ def _salad(session, key, org, project):
     # bytes that the container creation API can reject.
     shape = dict(cpu=2, memory=16384)
     counts = query(
-        "Availability", "/availability/sce-gpu-availability", dict(gpu_classes=[gpu["id"]], **shape)
+        "Availability",
+        "/availability/sce-gpu-availability",
+        dict(gpu_classes=[gpu["id"]], **shape),
     )
     prices = {p["priority"]: p["price"] for p in gpu["prices"]}
     tiers = {
         t: dict(usd_h=_rate(prices[t]), available=_count(counts["available_gpu_" + t]))
         for t in ("batch", "low", "medium", "high")
     }
+    if details:
+        return gpu["id"], tiers, quotas
     return dict(
         shape=shape,
         replicas_used=_count(quotas["container_replicas_used"]),
@@ -82,7 +89,7 @@ def _salad(session, key, org, project):
     )
 
 
-def _vast(session, key):
+def _vast(session, key, *, details=False):
     filters = dict(
         verified={"eq": True},
         rentable={"eq": True},
@@ -104,6 +111,8 @@ def _vast(session, key):
     )["offers"]
     if not isinstance(offers, list):
         raise ValueError()
+    if details:
+        return offers
     rates = [_rate(o["dph_total"]) for o in offers if o["gpu_name"] == "RTX 4090" and o["num_gpus"] == 1]
     return dict(
         sample=len(rates),
@@ -114,25 +123,32 @@ def _vast(session, key):
     )
 
 
-def check(provider, *, live=False):
+def credentials(provider):
     fields = FIELDS[provider]
+    values = {}
+    if any(k not in os.environ for k in fields) and CONFIG.exists():
+        if (
+            CONFIG.is_symlink()
+            or not CONFIG.is_file()
+            or (os.name == "posix" and CONFIG.stat().st_mode & 0o077)
+        ):
+            raise CatalogError("Use a private regular .env.cloud.local file (chmod 600)")
+        values = dotenv_values(CONFIG, interpolate=False)
+    args = [(os.environ.get(k, values.get(k)) or "").strip() for k in fields]
+    missing = [k for k, v in zip(fields, args) if not v]
+    if missing:
+        return args, missing
+    if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", v) for v in args[1:]):
+        raise CatalogError("Check Salad organisation and project URL slugs")
+    return args, []
+
+
+def check(provider, *, live=False):
     result = dict(provider=provider, live=live, ok=False)
     try:
-        values = {}
-        if any(k not in os.environ for k in fields) and CONFIG.exists():
-            if (
-                CONFIG.is_symlink()
-                or not CONFIG.is_file()
-                or (os.name == "posix" and CONFIG.stat().st_mode & 0o077)
-            ):
-                return dict(result, error="Use a private regular .env.cloud.local file (chmod 600)")
-            values = dotenv_values(CONFIG, interpolate=False)
-        args = [(os.environ.get(k, values.get(k)) or "").strip() for k in fields]
-        missing = [k for k, v in zip(fields, args) if not v]
+        args, missing = credentials(provider)
         if missing:
             return dict(result, missing=missing)
-        if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", v) for v in args[1:]):
-            return dict(result, error="Check Salad organisation and project URL slugs")
         if not live:
             return dict(result, ok=True)
         with requests.Session() as session:

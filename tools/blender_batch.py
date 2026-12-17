@@ -285,7 +285,9 @@ def add_parser(sub):
         "--live", action="store_true", help="query the selected account for RTX 4090 availability"
     )
     gpus = actions.add_parser("gpus", help="inspect a local offer snapshot")
-    gpus.add_argument("offers")
+    gpus.add_argument("offers", nargs="?")
+    gpus.add_argument("--live", action="store_true", help="read configured RTX 4090 catalogues")
+    gpus.add_argument("--providers", nargs="+", choices=list(providers()))
     build = actions.add_parser("prepare", help="compile a trusted spec without rendering the animation")
     build.add_argument("spec")
     build.add_argument("--out", required=True, help="new private job directory")
@@ -298,7 +300,12 @@ def add_parser(sub):
     pack.add_argument("--config", required=True)
     estimate = actions.add_parser("plan", help="compare a job against a local offer snapshot")
     estimate.add_argument("job")
-    estimate.add_argument("--offers")
+    source = estimate.add_mutually_exclusive_group()
+    source.add_argument("--offers")
+    source.add_argument("--live", action="store_true", help="refresh quotes without allocating")
+    profile = estimate.add_mutually_exclusive_group()
+    profile.add_argument("--history", help="eligible matching benchmark file for live estimates")
+    profile.add_argument("--scenario", choices=["fireside"], help="illustrative pilot timings for live prices")
 
 
 def main(args):
@@ -312,7 +319,15 @@ def main(args):
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
         elif args.action == "gpus":
-            result = inventory(read(args.offers))
+            if args.live and not args.offers:
+                from blender_discovery import discover
+
+                result = discover(dict(providers=args.providers or list(providers()),
+                                       sensitivity="public", cpu_cores=2, ram_gib=16))
+            elif args.offers and not args.live and not args.providers:
+                result = inventory(read(args.offers))
+            else:
+                raise ValueError("Choose an offer file or --live with optional --providers")
         elif args.action == "benchmark":
             from blender_benchmark import benchmark
 
@@ -325,7 +340,16 @@ def main(args):
             job = prepare(args.spec, args.out, read(args.config), engine=args.engine, res=args.res)
             result = dict(job=str(Path(args.out) / "job.json"), picture_hash=job.picture_hash)
         elif args.action == "plan":
-            result = plan(RenderJob(Path(args.job).read_text()), read(args.offers) if args.offers else [])
+            job = RenderJob(Path(args.job).read_text())
+            if args.live:
+                from blender_discovery import live_plan
+
+                result = live_plan(job, history=read(args.history) if args.history else None,
+                                   scenario=args.scenario == "fireside")
+            elif args.history or args.scenario:
+                raise ValueError("Use --live with history or scenario")
+            else:
+                result = plan(job, read(args.offers) if args.offers else [])
         else:
             from contextlib import closing
             from blender_state import Journal

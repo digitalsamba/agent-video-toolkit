@@ -1,0 +1,407 @@
+"""Public Blender marketplace trials. No paid CLI or account credentials on workers."""
+
+import json
+import re
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+import requests
+from blender_preflight import CatalogError, _count, _salad, _vast, credentials
+from blender_provider import _positive
+
+
+@dataclass(frozen=True)
+class Quote:
+    offer: dict
+    address: str = field(repr=False)
+
+
+def _offer(provider, now, rate, capacity, cpu, ram, vram, source, **terms):
+    return dict(
+        provider=provider,
+        gpu="4090",
+        backend="CUDA",
+        region="ANY",
+        gpu_usd_h=rate,
+        extra_usd_h=0,
+        currency="USD",
+        source=source,
+        retrieved=now.isoformat().replace("+00:00", "Z"),
+        expires=(now + timedelta(seconds=120)).isoformat().replace("+00:00", "Z"),
+        capacity=capacity,
+        cpu_cores=cpu,
+        ram_gib=ram,
+        vram_gib=vram,
+        **terms,
+    )
+
+
+class Marketplace:
+    def __init__(self, session, args):
+        self.session = session
+        self.args = args
+
+    def _call(self, method, path, *, body=None, params=None, missing=False):
+        try:
+            response = self.session.request(
+                method,
+                self.base + path,
+                headers=self.headers,
+                json=body,
+                params=params,
+                timeout=(4, 10),
+                allow_redirects=False,
+            )
+            if missing and response.status_code == 404:
+                return None
+            if response.status_code not in (200, 201, 202, 204):
+                raise CatalogError(f"Marketplace {method} returned HTTP {response.status_code}")
+            if method == "DELETE":
+                return {}
+            data = response.json()
+            if isinstance(data, dict):
+                return data
+        except (requests.RequestException, ValueError):
+            pass
+        raise CatalogError("Marketplace request failed or returned invalid data")
+
+    def destroy(self, name, handle, *, sleep=time.sleep):
+        """Never delete by fuzzy label or after an ownership mismatch."""
+        current = self.find(name)
+        if current:
+            if current[0] != handle:
+                raise CatalogError("Worker identity changed")
+            self._delete(name, handle)
+        for _ in range(10):
+            if self.find(name) is None:
+                sleep(1)
+                if self.find(name) is None:
+                    return
+            sleep(2)
+        raise CatalogError("Worker removal unconfirmed")
+
+
+class Salad(Marketplace):
+    provider = "salad"
+
+    def __init__(self, session, args):
+        super().__init__(session, args)
+        key, org, project = args
+        self.headers = {"Salad-Api-Key": key}
+        self.base = f"https://api.salad.com/api/public/organizations/{org}/projects/{project}/containers"
+
+    def quotes(self, now):
+        gpu, tiers, quotas = _salad(self.session, *self.args, details=True)
+        free = max(
+            0,
+            _count(quotas["container_replicas_quota"]) - _count(quotas["container_replicas_used"]),
+        )
+        tier = tiers["medium"]
+        return [
+            Quote(
+                _offer(
+                    "salad",
+                    now,
+                    tier["usd_h"],
+                    min(tier["available"], free),
+                    2,
+                    16,
+                    24,
+                    "SaladCloud GPU classes medium",
+                    reported_stock=tier["available"],
+                ),
+                gpu,
+            )
+        ]
+
+    def _create(self, quote, name, image, command, env):
+        resources = {"cpu": 2, "memory": 16384, "gpu_classes": [quote.address]}
+        container = {
+            "image": image,
+            "command": command,
+            "environment_variables": env,
+            "resources": resources,
+            "priority": "medium",
+        }
+        result = self._call(
+            "POST",
+            "",
+            body={
+                "name": name,
+                "autostart_policy": True,
+                "restart_policy": "never",
+                "replicas": 1,
+                "container": container,
+            },
+        )
+        return result.get("id")
+
+    def find(self, name):
+        data = self._call("GET", "/" + name, missing=True)
+        if data is None:
+            return None
+        if data.get("name") != name or not data.get("id"):
+            raise CatalogError("Invalid group identity")
+        state = data["current_state"]
+        ready = state["status"] == "running" and state["instance_status_counts"]["running_count"] == 1
+        return data["id"], ready, None
+
+    def _delete(self, name, handle):
+        # Do not let a failed stop prevent the delete, but recheck name and ID.
+        try:
+            self._call("POST", "/" + name + "/stop", missing=True)
+        except CatalogError:
+            pass
+        current = self.find(name)
+        if current and current[0] == handle:
+            self._call("DELETE", "/" + name, missing=True)
+        elif current:
+            raise CatalogError("Group identity changed")
+
+
+class Vast(Marketplace):
+    provider = "vast"
+    base = "https://console.vast.ai/api"
+
+    def __init__(self, session, args):
+        super().__init__(session, args)
+        self.headers = {"Authorization": "Bearer " + args[0]}
+
+    def quotes(self, now):
+        result = []
+        for row in _vast(self.session, *self.args, details=True):
+            try:
+                if not (
+                    row["gpu_name"] == "RTX 4090"
+                    and row["num_gpus"] == 1
+                    and row["verification"] == "verified"
+                    and row["gpu_frac"] == 1
+                    and row["reliability"] >= 0.99
+                    and row["gpu_max_power"] >= 400
+                    and row["cuda_max_good"] >= 12.8
+                    and row["gpu_ram"] >= 23000
+                    and row["cpu_cores_effective"] >= 2
+                    and row["cpu_ram"] >= 17000
+                    and row["disk_space"] >= 30
+                    and row["disk_bw"] > 300
+                    and row["inet_down"] >= 300
+                    and row["inet_up"] >= 100
+                    and 0 <= row["inet_down_cost"] <= 0.02
+                    and 0 <= row["inet_up_cost"] <= 0.02
+                    and _positive(row["dph_total"])
+                    and _count(row["id"])
+                    and row["duration"] >= 1200
+                ):
+                    continue
+                offer = _offer(
+                    "vast",
+                    now,
+                    row["dph_total"],
+                    1,
+                    row["cpu_cores_effective"],
+                    row["cpu_ram"] / 1024,
+                    row["gpu_ram"] / 1024,
+                    "Vast.ai on-demand 30 GB",
+                    reliability=row["reliability"],
+                    power_w=row["gpu_max_power"],
+                    down_usd_gb=row["inet_down_cost"],
+                    up_usd_gb=row["inet_up_cost"],
+                    available_s=int(row["duration"]),
+                )
+                result.append(Quote(offer, str(row["id"])))
+            except (TypeError, KeyError, ValueError, OverflowError):
+                continue
+        return result
+
+    def _create(self, quote, name, image, command, env):
+        flags = " ".join("-e " + k + "=" + v for k, v in env.items())
+        data = self._call(
+            "PUT",
+            f"/v0/asks/{int(quote.address)}/",
+            body={
+                "image": image,
+                "disk": 30,
+                "label": name,
+                "runtype": "args",
+                "args": command,
+                "env": flags,
+                "cancel_unavail": True,
+                "target_state": "running",
+            },
+        )
+        if _count(data.get("new_contract")):
+            return str(data["new_contract"])
+
+    def find(self, name):
+        params = {"select_cols": json.dumps(["id", "label", "actual_status", "dph_total"])}
+        matches = []
+        for _ in range(50):
+            data = self._call("GET", "/v1/instances/", params=params)
+            matches.extend(i for i in data["instances"] if i.get("label") == name)
+            if not data.get("next_token"):
+                break
+            params["after_token"] = data["next_token"]
+        else:
+            raise CatalogError("Incomplete Vast inventory")
+        if not matches:
+            return None
+        if len(matches) != 1 or not _count(matches[0]["id"]):
+            raise CatalogError("Ambiguous Vast instance")
+        row = matches[0]
+        return (
+            str(row["id"]),
+            row.get("actual_status") == "running",
+            row.get("dph_total"),
+        )
+
+    def _delete(self, name, handle):
+        self._call("DELETE", f"/v0/instances/{int(handle)}/", missing=True)
+
+
+@contextmanager
+def connect(provider):
+    args, missing = credentials(provider)
+    if missing:
+        raise CatalogError("Provider not configured")
+    with requests.Session() as session:
+        session.trust_env = False
+        yield {"vast": Vast, "salad": Salad}[provider](session, args)
+
+
+def reconcile(api, budget, name, *, sleep=time.sleep):
+    row = budget.journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
+    if not row or row["provider"] != api.provider or not re.fullmatch("studio-[a-f0-9]{16}", name):
+        raise ValueError("Unknown worker")
+    if row["state"] == "CLOSED":
+        return
+    budget.record(name, "CLEANUP_REQUIRED")
+    if not row["handle"]:
+        raise CatalogError("Unconfirmed create. Reconcile exact identity before retrying")
+    api.destroy(name, row["handle"], sleep=sleep)
+    budget.record(name, "CLOSED")
+
+
+@contextmanager
+def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep):
+    """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
+    from blender_batch import preflight
+
+    doc = job.to_dict()
+    key = doc["id"]
+    db = budget.journal
+    if (
+        api.provider != approval.provider
+        or quote.offer["provider"] != api.provider
+        or doc["execution"]["sensitivity"] != "public"
+        or db.load(key) != job
+    ):
+        raise ValueError("Unapproved marketplace job")
+    preflight(job, launch.root, launch.folder)
+    # Bind the actual reserved offer to a fresh authenticated lookup.
+    now = datetime.fromtimestamp(db.clock(), timezone.utc)
+    fresh = next((q for q in api.quotes(now) if q.address == quote.address), None)
+    if fresh is None or any(
+        fresh.offer.get(k) != quote.offer.get(k)
+        for k in ("gpu_usd_h", "down_usd_gb", "up_usd_gb", "backend", "gpu", "region")
+    ):
+        raise ValueError("Offer disappeared or changed")
+    if fresh.offer.get("available_s", float("inf")) < doc["execution"]["max_seconds"]:
+        raise ValueError("Host duration too short")
+    offer = {**terms, **fresh.offer}
+    if "worker_usd" in terms or "output_usd" in terms:
+        raise ValueError("Supply a single bounded ancillary total for this worker")
+    image = launch.image
+    if (
+        not image.endswith("@sha256:" + doc["inputs"]["image_sha256"])
+        or doc["inputs"]["image_sha256"] == "0" * 64
+    ):
+        raise ValueError("Unpinned worker")
+    name = budget.reserve(key, offer, approval)
+    submitted = False
+    try:
+        if api.find(name) is not None:
+            raise CatalogError("Worker name occupied")
+        row = db.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
+        with launch.prepare(job, row) as worker:
+            if budget.due(row, db.clock()) or db.clock() >= now.timestamp() + 120:
+                raise TimeoutError("Worker preparation expired")
+            submitted = True
+            handle = api._create(fresh, name, image, worker.command, worker.env)
+            if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
+                raise CatalogError("Invalid creation receipt")
+            budget.record(name, "PROVISIONING", handle=handle)
+            while db.clock() < worker.end and not budget.due(row, db.clock()):
+                current = api.find(name)
+                if current:
+                    if current[0] != handle:
+                        raise CatalogError("Worker identity changed")
+                    rate = current[2]
+                    if (
+                        api.provider == "vast"
+                        and (current[1] or rate is not None)
+                        and (not _positive(rate) or rate > offer["gpu_usd_h"])
+                    ):
+                        raise CatalogError("Allocated rate changed")
+                    if current[1]:
+                        budget.record(name, "READY")
+                        budget.record(name, "BUSY")
+                        yield worker
+                        return
+                sleep(2)
+            raise TimeoutError("Worker provisioning expired")
+    finally:
+        if submitted:
+            reconcile(api, budget, name, sleep=sleep)
+        else:
+            budget._release_unallocated(name, "NOT_SUBMITTED")
+
+
+def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.sleep):
+    """Run one bounded public worker. Replan for another start, never silently rent a replacement."""
+    from blender_state import StaleLease
+
+    db = budget.journal
+    key = job.to_dict()["id"]
+    if channel.db is not db or channel.job != job:
+        raise ValueError("Mismatched worker journal")
+    recovery = channel.queue.recover()
+    if any(recovery[k] for k in ("cleanup_failed", "io_failed", "pending")):
+        raise RuntimeError("Reconcile pending outputs before provisioning")
+    channel.queue.outputs.inspect(db)
+    db.refresh(key)
+    if db.row(key)["state"] == "FINALISING":
+        db.complete(key)
+    if (
+        db.row(key)["state"] not in ("QUEUED", "RENDERING")
+        or not db.db.execute(
+            "SELECT 1 FROM frames WHERE job=? AND state IN ('PENDING','RETRY_PENDING')",
+            (key,),
+        ).fetchone()
+    ):
+        return db.status(key)
+    with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep) as worker:
+        while db.clock() < worker.end:
+            batch = db.claim(key, worker.name)
+            if not batch:
+                break
+            try:
+                while batch:
+                    lease = batch.pop(0)
+                    try:
+                        if worker.render(lease, batch, sleep=sleep) != "accepted":
+                            raise RuntimeError("Invalid worker output")
+                    except (Exception, KeyboardInterrupt):
+                        try:
+                            db.finish(lease, error="TRANSFER")
+                        except StaleLease:
+                            pass
+                        raise
+                    budget.record(worker.name, "BUSY")
+            finally:
+                db.release(batch)
+    db.refresh(key)
+    if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):
+        db.complete(key)
+    return db.status(key)

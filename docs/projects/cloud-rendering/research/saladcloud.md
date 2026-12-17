@@ -40,3 +40,6 @@ The [marketplace pilot](../benchmarks/MARKETPLACE.md) returned three validated C
 ## Offline recovery trial
 
 CR-SAL-002 simulated the four-delivery envelope. See [queue recovery](../OPERATIONS.md). Persisted declaration limits survived a controller restart. Duplicate completion, interrupted transfers and failed cleanup preserved committed frames. This tests the controller contract. No live queue or group was created. Verify actual delivery timing, authentication and termination separately before adoption.
+## Controller trial
+
+CR-ARCH-003 uses a desktop 4090 at medium priority, 2 vCPU and 16384 MiB. Live checks on 2026-12-17 included remaining replica quota and availability. HTTP doubles covered [create](https://docs.salad.com/reference/saladcloud-api/container-groups/create-container-group), readiness, stop and [delete](https://docs.salad.com/reference/saladcloud-api/container-groups/delete-container-group). One replica reads tasks over outbound HTTPS. This does not depend on the hosted queue. Keep CR-SAL-003 separate.

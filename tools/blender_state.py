@@ -135,6 +135,24 @@ class Journal:
         end = started + opts["max_seconds"]
         return min(end, _utc(opts["deadline"]).timestamp()) if "deadline" in opts else end
 
+    def _expire(self, db, key, now, options):
+        for old in db.execute("SELECT * FROM attempts WHERE job=? AND ended IS NULL AND expires<=?",
+                              (key, now)).fetchall():
+            self._end_attempt(old, "EXPIRED", options)
+
+    def refresh(self, key):
+        """Reap expired work and finalise an interrupted job without claiming another frame."""
+        with self.transaction() as db:
+            if self.row(key)["state"] == "RENDERING":
+                self._expire(db, key, self.clock(), self.load(key).to_dict()["execution"])
+                counts = self.status(key)["counts"]
+                if not any(counts.get(k) for k in ("PENDING", "LEASED", "RETRY_PENDING")):
+                    if counts.get("FAILED"):
+                        self._stop(key, "FAILED")
+                    else:
+                        db.execute("UPDATE jobs SET state='FINALISING' WHERE id=?", (key,))
+                        self.event(key, "FINALISING")
+
     def claim(self, key, owner):
         with self.transaction() as db:
             row = self.row(key)
@@ -149,9 +167,7 @@ class Journal:
             if now >= cutoff:
                 self._stop(key, "FAILED")
                 return []
-            for old in db.execute("SELECT * FROM attempts WHERE job=? AND ended IS NULL AND expires<=?",
-                                  (key, now)).fetchall():
-                self._end_attempt(old, "EXPIRED", options)
+            self._expire(db, key, now, options)
             active = {r[0] for r in db.execute("SELECT DISTINCT owner FROM attempts WHERE job=? AND ended IS NULL", (key,))}
             if owner in active or len(active) >= options["max_workers"]:
                 return []

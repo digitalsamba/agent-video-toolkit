@@ -15,3 +15,6 @@ At 2026-12-17 11:32:38 UTC the [offers search](https://docs.vast.ai/api-referenc
 ## Blender result
 
 The [marketplace pilot](../benchmarks/MARKETPLACE.md) returned three validated OptiX frames on a verified 450 W desktop 4090. Reconcile via the paginated [v1 inventory](https://docs.vast.ai/api-reference/instances/show-instances) using next_token and after_token. The old v0 collection returned HTTP 410. Use the individual [destroy endpoint](https://docs.vast.ai/api-reference/instances/destroy-instance) and verify absence. Recheck object storage after signed transfers expire. Keep this provider eligible for time-sensitive comparisons.
+## Controller trial
+
+CR-ARCH-003 uses verified single desktop 4090 offers, 30 GB disk, at least 0.99 reliability and a 400 W advertised power limit. Checked live search on 2026-12-17. [Create by offer](https://docs.vast.ai/api-reference/instances/create-instance), paginated v1 label lookup and [destroy by ID](https://docs.vast.ai/api-reference/instances/destroy-instance) were exercised with HTTP doubles. Recheck terms before creation. No bid instances or paid command. Validate the new transfer path on live hardware separately.
