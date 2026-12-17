@@ -21,7 +21,7 @@ The 16 requests repeat frame 1. The M4 CPU took 1359.92 seconds. The portrait fa
 
 ## Freeze the workload before renting
 
-Use the public Christmas fireside animation in [test_blender_spec.py](../../../../tests/python/test_blender_spec.py), method `test_a_fireside_at_christmas_is_come_into_from_the_dark`. Its literal spec needs no private Christmas project. The 11.6 second camera move at 30 fps spans 1 through 348. Start with **49, 181, 334**. Screen these 30 candidates against actual event times and stills before freezing.
+Use the public Christmas fireside animation in [test_blender_spec.py](../../../../tests/python/test_blender_spec.py), method `test_a_fireside_at_christmas_is_come_into_from_the_dark`. Its literal spec needs no private Christmas project. The 11.6 second camera move at 30 fps spans 1 through 348. Start with **49, 181, 334**. The [finalist trials](FINALISTS.md) used these 30 frames. Resolve the animated exposure on frames 1 and 45 before allocation.
 
 | Coverage | Absolute frames |
 |---|---|

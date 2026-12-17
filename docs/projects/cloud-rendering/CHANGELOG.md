@@ -23,3 +23,5 @@
 * CR-STOR-003 and D14 add durable revocation and repeatable private attempt cleanup after observing late writes. Replayed deletion, reconstruction and access denial in a fake store.
 
 * PR 400 review extended CR-STOR-003 to continue sweeping after a failed deletion and report separate counts for transfer errors and surviving objects. A timeout with a null response also leaves later rows eligible for cleanup.
+
+* CR-BENCH-003 compared RTX 4090 CUDA across six public marketplace attempts under D15 and D16. Two full batches each, one controller cancellation and one partial upload failure. All 140 deliveries passed numeric checks. Repeated economics and manifest replay passed in 102 focused tests. See [finalists](benchmarks/FINALISTS.md). CR-CORE-004 tracks animated settings.

@@ -18,6 +18,8 @@ Initial qualitative ratings on 2026-12-17. All remain open until mitigations hav
 | R12 | Duplicate or malicious result | Medium | High | Bound decoding, controller-only publication, trusted spot checks | CR-CORE-003 |
 | R13 | Unbaked dynamics | Medium | High | Reject sequential inputs and check shuffled renders | CR-STOR-001 |
 | R14 | Existing tests depend on local GPU access | High | Medium | Separate host contracts from clean Blender integration tests | CR-TEST-001 |
+| R15 | Animated exposure fails static final checks after allocation | Observed | High | Verify resolved frame settings before dispatch and bind them to cache identity | CR-CORE-004 |
+| R16 | TLS upload interruption loses the rest of a batch | Observed | High | Bounded conditional retries, keep prior outputs and test requeue of outstanding frames | CR-SAL-002 |
 
 ## Live transfer observation
 

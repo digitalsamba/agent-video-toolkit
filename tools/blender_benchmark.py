@@ -149,16 +149,23 @@ def compare_png(first, second):
     return dict(ssim=score, mae=means, peak=peak, passes_numeric_gate=score >= 0.999 and max(means) <= 1)
 
 
-def economics(runs):
-    """Summarise one matched cohort. Charge all attempts and count each passing frame once."""
+def economics(runs, *, repeated=False):
+    """Charge every attempt and count each passing frame once per independent repetition.
+
+    In repeated benchmarks give all retries of the same trial the same positive
+    repetition number. The default treats all attempts as a single trial.
+    """
     import math
 
     by_provider = {}
     for run in runs:
+        repetition = run.get("repetition") if repeated else 1
+        if type(repetition) is not int or repetition < 1:
+            raise ValueError("Expected a positive repetition number")
         group = by_provider.setdefault(run["provider"], {"frames": set(), "cost": 0.0, "estimated": False})
         for item in run.get("attempts", run.get("frames", [])):
             if item.get("passes_numeric_gate") is True:
-                group["frames"].add(item["frame"])
+                group["frames"].add((repetition, item["frame"]))
         price = run.get("posted_usd")
         if price is None:
             price = run.get("estimated_usd")

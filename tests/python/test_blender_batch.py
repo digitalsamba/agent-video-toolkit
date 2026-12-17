@@ -282,6 +282,73 @@ class FrameQualityTests(unittest.TestCase):
         self.assertTrue(result["provisional"])
         self.assertIsNone(economics([good, dict(provider="p")])["p"]["usd"])
 
+    def test_repeated_economics(self):
+        from blender_benchmark import economics
+
+        trial = {
+            "provider": "p",
+            "repetition": 1,
+            "estimated_usd": 0.1,
+            "frames": [{"frame": 1, "passes_numeric_gate": True}],
+        }
+        failed = dict(trial, repetition=2, frames=[])
+        runs = [trial, trial, failed, dict(trial, repetition=3)]
+        self.assertEqual(economics(runs)["p"]["valid"], 1)
+        summary = economics(runs, repeated=True)["p"]
+        self.assertEqual(summary["valid"], 2)
+        self.assertAlmostEqual(summary["usd_per_valid"], 0.2)
+        for invalid in (None, True, 0, -1, "1"):
+            with self.assertRaises(ValueError):
+                economics([dict(trial, repetition=invalid)], repeated=True)
+
+    def test_marketplace_finalists(self):
+        import hashlib
+
+        from blender_benchmark import economics
+
+        folder = Path(__file__).resolve().parents[2] / "docs/projects/cloud-rendering/benchmarks/results"
+        report = json.loads((folder / "finalists-1080.json").read_text())
+        pilot = json.loads((folder / report["reference"]).read_text())
+        self.assertFalse(report["eligible_for_prediction"])
+        self.assertEqual(len(set(report["frames"])), 30)
+        self.assertEqual([r["frame"] for r in report["references"]], report["frames"])
+        self.assertEqual(report["picture_hash"], pilot["picture_hash"])
+        args = RenderJob.resolve(**fixture(), frames=[2001]).to_dict()
+        args.update(inputs=report["inputs"], picture=report["picture"], frames=report["frames"])
+        job = RenderJob(json.dumps(args))
+        self.assertEqual(job.picture_hash, report["picture_hash"])
+        requests = [request(job, n) for n in report["frames"]]
+        for msg in requests:
+            key = str(msg["frame"])
+            if key in report["exposure_by_frame"]:
+                msg["settings"]["exposure"] = report["exposure_by_frame"][key]
+        raw = json.dumps(requests, sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), report["requests_sha256"])
+        runs = report["runs"]
+        self.assertEqual(len(runs), 6)
+        for run in runs:
+            self.assertTrue(run["removed"])
+            self.assertAlmostEqual(run["compute_usd"], run["estimated_charge_s"] * run["usd_h"] / 3600)
+            self.assertAlmostEqual(
+                run["estimated_usd"], run["compute_usd"] + run.get("transfer_usd", 0) + run["r2_usd"]
+            )
+            frames = run["frames"]
+            if frames:
+                self.assertEqual(run["requests_sha256"], report["requests_sha256"])
+            self.assertEqual([f["frame"] for f in frames], report["frames"][:len(frames)])
+            if run["outcome"] == "completed":
+                self.assertEqual(len(frames), 30)
+            self.assertEqual(run["valid"], sum(f["passes_numeric_gate"] for f in frames))
+            for f in frames:
+                self.assertEqual(f["passes_numeric_gate"], f["ssim"] >= 0.999 and max(f["mae"]) <= 1)
+        comparison = economics(runs, repeated=True)
+        self.assertEqual(set(comparison), {"salad", "vast"})
+        for provider, summary in comparison.items():
+            group = [r for r in runs if r["provider"] == provider]
+            self.assertEqual([r["repetition"] for r in group], [1, 2, 3])
+            for key, value in summary.items():
+                self.assertEqual(report["comparison"][provider][key], value)
+
     def test_marketplace_pilot(self):
         from blender_benchmark import economics
 

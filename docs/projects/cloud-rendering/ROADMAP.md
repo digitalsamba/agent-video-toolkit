@@ -1,6 +1,6 @@
 # Delivery gates
 
-Phase 0 complete. Phase 1 passed offline. Phase 2 recovery tested locally. Phase 3 public pilots ran early for a self-contained fixture under D10 and D11. D12 permits optional in-tree provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) delivered three valid frames on each provider. General asset support, queue recovery and production transfer gates remain open. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
+Phase 0 complete. Phase 1 passed offline. Phase 2 recovery tested locally. Phase 3 public pilots ran early for a self-contained fixture under D10 and D11. D12 permits optional in-tree provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) delivered three valid frames on each provider. Phase 4 [matched trials](benchmarks/FINALISTS.md) ran early on this public fixture under D15. General asset support, queue recovery and production transfer gates remain open. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
 
 | Phase | Requires | Exit evidence |
 |---|---|---|
