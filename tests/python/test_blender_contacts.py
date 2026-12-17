@@ -326,6 +326,9 @@ bpy.ops.object.empty_add(location=(4, -2, 1))
 root = bpy.context.object
 root.rotation_euler.z = pi / 2
 root.scale = (2, 1, .5)
+root.keyframe_insert("location", frame=1)
+root.location.y += 3
+root.keyframe_insert("location", frame=2)
 cube = bpy.data.objects["Cube"]
 cube.parent = root
 cube.scale = (.25, .5, .25)
@@ -344,12 +347,13 @@ def check(parts, lo=(-1, -1, -1), hi=(1, 1, 1)):
 bpy.context.scene.frame_set(1)
 for face, expected in zip(check([cube])["x"], (.5, 1.0)):
     case.assertAlmostEqual(face, expected, places=5)
+case.assertAlmostEqual(check([cube])["y"][0], .5, places=5)
 case.assertAlmostEqual(check([cube, ring])["y"][0], .375, places=4)
 bpy.context.scene.frame_set(2)
 case.assertAlmostEqual(check([cube])["x"][1], -1.25, places=5)
 for bounds in [(1, 0, 0), (0, 0), (0, float("nan"), 0)]:
-    case.assertRaises(ValueError, check, [cube], bounds)
-case.assertRaises(ValueError, check, [])
+    case.assertRaisesRegex(ValueError, "increasing 3D bounds", check, [cube], bounds)
+case.assertRaisesRegex(ValueError, "at least one part", check, [])
 root.scale.x = 0
 dg.update()
 case.assertRaises(ValueError, check, [cube])
