@@ -2,7 +2,7 @@
 
 Read AGENTS.md, CLAUDE.md, STATUS.md, BACKLOG.md, D32 through D43 and [RELEASE](RELEASE.md). Inspect git status and check the PR for docs/blender-release-review based on aca8b51. PR 412 merged. CR-TEST-007 completed the review. CR-TEST-002 remains open. Next implement CR-CORE-007 read-only resource audit with provider doubles, then CR-COST-005. No paid starts, private uploads, account changes or releases of holds. Require Opus CLI review and merge.
 
-Validate with `uv run python -m unittest discover -s tests/python -p test_blender_release.py -v`. Check for skipped Blender tests. 205 focused Blender and 17 Modal tests passed. Storage audit showed no warnings. [Operations](OPERATIONS.md) covers snapshots, retention and scoped cleanup. Local film at scratch/cr43-film/Fireside.mp4. Full decode and all 348 PNGs verified. Preserve the benchmark despite two audio warnings.
+Use the clean environment and offline commands in [Film and fault checks](RELEASE.md#film-and-fault-checks). Check for skipped Blender tests. 205 focused Blender and 17 Modal tests passed. Storage audit showed no warnings. [Operations](OPERATIONS.md) covers snapshots, retention and scoped cleanup. Local film at scratch/cr43-film/Fireside.mp4. Full decode and all 348 PNGs verified. Preserve the benchmark despite two audio warnings.
 
 The 22:08 UTC read-only check on 17 December found all 43 trial rows closed and 15 prefixes empty. Earlier expiry sweep verified 709 keys absent. No rentals to restart. Separate cumulative USD 10 ceilings on Salad and Vast. Preserve USD 7.730068 and USD 6.142720 respectively in scratch/cr33/{salad,vast}/state.db. Four Vast charges total USD 0.226. A partial launch lacks a charge, a separate request lacks a receipt and final billing is unresolved. Private evidence and read-only review scripts under scratch/cr57-* on the original machine. Never rerun paid scripts.
 
@@ -19,7 +19,7 @@ export UV_CACHE_DIR="$PWD/scratch/uv-cache"
 export BLENDER_USER_CONFIG="$PWD/scratch/cr-clean-config"
 mkdir -p "$BLENDER_USER_CONFIG"
 uv run --offline --no-sync docs/blender/benchmarks/costs.py
-uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_blender*.py' -k test_blender_preflight -k test_blender_budget -k test_blender_storage -k test_blender_market -k test_blender_batch -k test_blender_package -k test_blender_queue -k test_blender_plan -k test_blender_state -k test_blender_job -k test_blender_session -k test_blender_costs -k TimelineTests -k HostSideTests -k test_blender_diagnostics -k test_the_product_shot_example
+uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_blender*.py' -k test_blender_release -k test_blender_preflight -k test_blender_budget -k test_blender_storage -k test_blender_market -k test_blender_batch -k test_blender_package -k test_blender_queue -k test_blender_plan -k test_blender_state -k test_blender_job -k test_blender_session -k test_blender_costs -k TimelineTests -k HostSideTests -k test_blender_diagnostics -k test_the_product_shot_example
 uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_modal*.py'
 uv run --offline --no-sync tools/copy_lint.py docs/projects/cloud-rendering/*.md docs/projects/cloud-rendering/*/*.md
 ```

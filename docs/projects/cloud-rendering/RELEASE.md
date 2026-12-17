@@ -19,17 +19,22 @@
 
 ## Film and fault checks
 
-The retained MP4 decoded with H.264 and AAC, 1920 by 1080 at 30 fps, 348 video frames and 11.6 seconds on each stream. The benchmark records deliveries in attempt order. To verify assembly, index by absolute frame number. Frame 278 followed 283 in the record. Comparing all decoded video frames to the numbered PNGs at 160 by 90 gave a worst mean channel difference of 2.496 on an 8-bit scale. This reduced-size check supplements the PNG checks.
+The retained MP4 decoded with H.264 and AAC, 1920 by 1080 at 30 fps, 348 video frames and 11.6 seconds on each stream. The benchmark records deliveries in attempt order. To verify assembly, index by absolute frame number. Frame 278 followed 283 in the record. A separate local check comparing all decoded video frames to the numbered PNGs at 160 by 90 gave a worst mean channel difference of 2.496 on an 8-bit scale. This reduced-size check supplements the PNG checks.
 
 Toolkit QC reported zero errors and two warnings. Integrated loudness was -26.8 LUFS against the -14 target. True peak was -0.99 dBTP against the -1 limit. The opening frame is background only. Keep the original benchmark unchanged. Review the mix and opening before publishing a delivery copy.
 
-The [release tests](../../../tests/python/test_blender_release.py) recompute coverage, overlap, sampled image gates and compute totals from committed records. A second test runs an independent six-frame CPU animation with audio. It injects worker loss, memory exhaustion, timeout and transfer failure at the worker interface, reopens SQLite between restarts, removes a completed blob and verifies selective repair. Unchanged frames keep their hashes. Repaired PNG bytes varied across sessions while decoded RGB pixels matched exactly. The drill checks zero active workers and unfinished attempts, rejects a cancelled lease and decodes both streams. No rentals are involved. Live inventory evidence is separate.
+The [release tests](../../../tests/python/test_blender_release.py) recompute coverage, overlap, sampled image gates and compute totals from committed records. A second test runs an independent six-frame CPU animation with audio. It injects worker loss, memory exhaustion, timeout and transfer failure at the worker interface, reopens SQLite between restarts, removes a completed blob and verifies selective repair. Unchanged frames keep their hashes. Repaired PNG bytes varied across sessions while decoded RGB pixels matched exactly. The drill checks zero active workers and unfinished attempts, decodes both streams and runs toolkit QC on the repaired one-second film. A separate cancellation journal for the same fixture rejects a stale lease and starts no further render. No rentals are involved. Live inventory evidence is separate.
 
 ```sh
-uv run python -m unittest discover -s tests/python -p test_blender_release.py -v
-uv run tools/blender_render.py batch providers
-uv run tools/studio_storage.py audit
+export UV_CACHE_DIR="$PWD/scratch/uv-cache"
+export BLENDER_USER_CONFIG="$PWD/scratch/cr-clean-config"
+mkdir -p "$BLENDER_USER_CONFIG"
+uv run --offline --no-sync python -m unittest discover -s tests/python -p test_blender_release.py -v
+uv run --offline --no-sync tools/blender_render.py batch providers
+uv run --offline --no-sync tools/studio_storage.py audit
 ```
+
+Local test revision 080e2d9 on 17 December 2026 used Blender 5.3.0 and a clean configuration. Both named release tests passed, two run and zero skipped. The repaired film passed toolkit QC with zero errors, measured loudness and sampled frames. Warnings are advisory. The separate Fireside warnings above refer to the full trial film. The providers command reads the static capability catalogue offline.
 
 Check for skipped tests. The local animation requires Blender, FFmpeg and FFprobe. Private trial files are outside Git. Only rerun QC against a retained local film. The [handoff](HANDOFF.md) records its location.
 
