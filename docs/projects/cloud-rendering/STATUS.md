@@ -4,17 +4,19 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 20 | 1 | 0 | 6 | 2 | 1 | 2 |
+| 21 | 1 | 2 | 6 | 0 | 1 | 2 |
 
 Next is CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
-The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. CR-SAL-001 and CR-VAST-001 also need a maintainer discussion and completed safety gates. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
+The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. CR-SAL-001 and CR-VAST-001 require bounded shutdown and public transfer checks. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
 ## Spend
 
 Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Provisional $0.117921 including failures. Retain $0.206488 in RunPod reservations plus $0.062709 reported by Modal. No live pilot resources. No finalist use. Keep each stage separate. Requote and record commitments before rental.
 
 ## Evidence
+
+* 92 focused Blender tests passed. [Setup](research/setup.md) covers local-only use and all four optional vendors. Both marketplace preflight commands passed live without provisioning.
 
 * 87 focused Blender tests passed after freeing the studio lock. Ten simulated workers completed 30 frames despite two failures. Six real local frames recovered a missing output and assembled with audio. Two live GPUs each passed three frames in separate trials. No live fleet tested.
 

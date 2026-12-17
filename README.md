@@ -89,6 +89,7 @@ The full list, with every command, tool and example, is in [docs/features.md](do
 
 - [Everything in the toolkit](docs/features.md): skills, commands, templates, tools, the showcase table and the project layout
 - [Getting Started](docs/getting-started.md)
+- [Optional Blender cloud providers](docs/projects/cloud-rendering/research/setup.md) for RunPod, Modal, Vast.ai and SaladCloud
 - [Modal Setup](docs/modal-setup.md) — Cloud GPU with Modal (recommended)
 - [RunPod Setup](docs/runpod-setup.md) — Cloud GPU with RunPod (alternative)
 - [Creating Templates](docs/creating-templates.md)

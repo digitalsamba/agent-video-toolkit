@@ -185,7 +185,7 @@ class PodRental:
 
 
 def add_parser(sub):
-    batch = sub.add_parser("batch", help="prepare and plan Cycles frames offline")
+    batch = sub.add_parser("batch", help="prepare, plan and check Cycles jobs")
     actions = batch.add_subparsers(dest="action", required=True)
     for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
         parser = actions.add_parser(op, help="Local CPU reference job: " + op)
@@ -196,6 +196,11 @@ def add_parser(sub):
         "job"
     )
     actions.add_parser("providers", help="list known provider capabilities")
+    check = actions.add_parser("preflight", help="check optional marketplace setup without renting")
+    check.add_argument("provider", choices=("salad", "vast"))
+    check.add_argument(
+        "--live", action="store_true", help="query the selected account for RTX 4090 availability"
+    )
     gpus = actions.add_parser("gpus", help="inspect a local offer snapshot")
     gpus.add_argument("offers")
     build = actions.add_parser("prepare", help="compile a trusted spec without rendering the animation")
@@ -213,6 +218,12 @@ def main(args):
     try:
         if args.action == "providers":
             result = providers()
+        elif args.action == "preflight":
+            from blender_preflight import check
+
+            result = check(args.provider, live=args.live)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["ok"] else 2
         elif args.action == "gpus":
             result = inventory(read(args.offers))
         elif args.action == "benchmark":

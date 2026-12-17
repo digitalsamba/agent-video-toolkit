@@ -206,7 +206,11 @@ def plan(job, offers, now=None):
         best=choices[0] if choices else None,
         choices=choices,
         rejected=rejected,
-        note="Offline estimates only" if offers else "No offers supplied. Prices and capacity unknown.",
+        note="Local only. Cloud disabled."
+        if not opts["providers"]
+        else "Offline estimates only"
+        if offers
+        else "No offers supplied. Prices and capacity unknown.",
     )
 
 

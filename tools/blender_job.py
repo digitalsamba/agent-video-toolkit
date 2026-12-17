@@ -129,7 +129,10 @@ def _execution(options, created):
     _require(_text(options["destination"]), "destination")
     _require(options["sensitivity"] in ("public", "private"), "sensitivity")
     _require(options["strategy"] in ("manual", "balanced", "cheapest", "fastest"), "strategy")
+    local = options["providers"] == [] and options["regions"] == []
     for key in ("providers", "regions", "backends"):
+        if local and key != "backends":
+            continue
         items = options[key]
         _require(isinstance(items, list) and items and all(map(_text, items))
                  and len(set(items)) == len(items), key)
@@ -142,7 +145,11 @@ def _execution(options, created):
         _integer(options[key], key)
     _integer(options["max_retries"], "max_retries", 0)
     for key in ("vram_gib", "cpu_cores", "ram_gib", "max_hourly_usd", "budget_usd", "project_budget_usd"):
-        _number(options[key], key)
+        if local and key.endswith("_usd"):
+            _number(options[key], key, allow_zero=True)
+            _require(options[key] == 0, "local spending limit")
+        else:
+            _number(options[key], key)
     _require(options["budget_usd"] <= options["project_budget_usd"], "project budget")
     if "deadline" in options:
         _require(_utc(options["deadline"]) > created, "deadline")

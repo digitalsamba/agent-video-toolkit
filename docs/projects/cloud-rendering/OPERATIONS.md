@@ -1,6 +1,6 @@
 # Blender batch operations
 
-Run from the root with a trusted shot spec. These commands do not rent GPUs. Provider capabilities describe research or the existing studio integration. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
+Run from the root with a trusted shot spec. These commands do not rent GPUs. See [optional setup](research/setup.md) for separate read-only checks. Provider capabilities describe research or the existing studio integration. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
 
 ```sh
 uv run tools/blender_render.py batch providers
@@ -28,6 +28,8 @@ Preparation uses the final compiler settings, stores the blend, checks, still po
   }
 }
 ```
+
+For **local only**, change the example to `"providers": [], "regions": []` and set max_hourly_usd, budget_usd and project_budget_usd to 0. Keep the placeholder digest and the other fields. This rules out every cloud offer. No account, vendor SDK or uploaded image is needed.
 
 Offers are a local JSON array. Use sanitised snapshots without credentials. The example uses synthetic USD rates and a short validity interval. An expired example will be rejected. Use a fresh measured snapshot for a real estimate. The extra hourly rate includes CPU, memory and disk. Fixed costs cover the entire job. Transfer seconds are per worker. The retry fraction estimates wasted frame time. Worker estimates conservatively include idle time through the slowest batch.
 

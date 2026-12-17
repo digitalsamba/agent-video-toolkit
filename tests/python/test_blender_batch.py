@@ -221,7 +221,11 @@ class AssemblyTests(unittest.TestCase):
             spec["score"] = [{"from": 0, "to": 0.25, "mood": "calm"}]
             src.write_text(json.dumps(spec))
             root = Path(tmp) / "job"
-            job = prepare(src, root, config())
+            local = config()
+            local["execution"].update(
+                providers=[], regions=[], max_hourly_usd=0, budget_usd=0, project_budget_usd=0
+            )
+            job = prepare(src, root, local)
             with closing(Journal(root / "reference.sqlite")) as db:
                 report = reference_run(job, root, db)
                 self.assertEqual(report["valid"], 6)
