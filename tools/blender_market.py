@@ -69,16 +69,23 @@ class Marketplace:
 
     def destroy(self, name, handle, *, sleep=time.sleep):
         """Never delete by fuzzy label or after an ownership mismatch."""
-        current = self.find(name)
-        if current:
-            if current[0] != handle:
+        absent = 0
+        deleted = False
+        for _ in range(15):
+            current = self.find(name, expected=handle)
+            if current and current[0] != handle:
                 raise CatalogError("Worker identity changed")
-            self._delete(name, handle)
-        for _ in range(10):
-            if self.find(name) is None:
-                sleep(1)
-                if self.find(name) is None:
+            if not deleted and (current or self.provider == "vast"):
+                # Vast deletes by immutable receipt ID even on a lagging list.
+                # A Salad name is reusable and must first resolve to our receipt.
+                self._delete(name, handle)
+                deleted = True
+            elif not current and deleted:
+                absent += 1
+                if absent >= 5:
                     return
+            else:
+                absent = 0
             sleep(2)
         raise CatalogError("Worker removal unconfirmed")
 
@@ -138,7 +145,7 @@ class Salad(Marketplace):
         )
         return result.get("id")
 
-    def find(self, name):
+    def find(self, name, *, expected=None):
         data = self._call("GET", "/" + name, missing=True)
         if data is None:
             return None
@@ -234,12 +241,16 @@ class Vast(Marketplace):
         if _count(data.get("new_contract")):
             return str(data["new_contract"])
 
-    def find(self, name):
+    def find(self, name, *, expected=None):
         params = {"select_cols": json.dumps(["id", "label", "actual_status", "dph_total"])}
         matches = []
         for _ in range(50):
             data = self._call("GET", "/v1/instances/", params=params)
-            matches.extend(i for i in data["instances"] if i.get("label") == name)
+            for item in data["instances"]:
+                if expected is not None and str(item["id"]) == expected and item.get("label") != name:
+                    raise CatalogError("Worker identity changed")
+                if item.get("label") == name:
+                    matches.append(item)
             if not data.get("next_token"):
                 break
             params["after_token"] = data["next_token"]

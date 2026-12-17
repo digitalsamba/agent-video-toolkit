@@ -11,6 +11,7 @@ import ssl
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -24,8 +25,22 @@ def run():
     deadline = time.monotonic() + int(os.environ["CR_SECONDS"])
 
     def read(url):
-        with urllib.request.urlopen(url, context=context, timeout=15) as response:
-            return json.loads(response.read(4 * 1024**2))
+        for attempt in range(3):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                with urllib.request.urlopen(url, context=context, timeout=min(remaining, 15)) as response:
+                    return json.loads(response.read(4 * 1024**2))
+            except urllib.error.HTTPError as error:
+                if error.code not in (408, 429, 500, 502, 503, 504):
+                    raise OSError("Task read rejected") from None
+            except (OSError, http.client.HTTPException) as error:
+                if isinstance(getattr(error, "reason", error), ssl.SSLCertVerificationError):
+                    raise OSError("Task TLS verification failed") from None
+            if attempt < 2:
+                time.sleep(min(2**attempt, max(0, deadline - time.monotonic())))
+        raise TimeoutError("Task read unavailable")
 
     def wait_for(predicate):
         while time.monotonic() < deadline:

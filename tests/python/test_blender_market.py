@@ -439,6 +439,36 @@ class MarketplaceTests(unittest.TestCase):
             self.assertFalse(discover(dict(self.args["execution"], sensitivity="private"))["offers"])
             get.assert_not_called()
 
+    def test_inventory_lag(self):
+        for api in (self.vast, self.salad):
+            with (
+                patch.object(api, "find", side_effect=[None, None, ("42", True, 0.4)] + [None] * 5),
+                patch.object(api, "_delete") as delete,
+            ):
+                api.destroy("ours", "42", sleep=lambda _: None)
+                delete.assert_called_once_with("ours", "42")
+        with patch.object(self.salad, "find", return_value=None), self.assertRaises(CatalogError):
+            self.salad.destroy("ours", "42", sleep=lambda _: None)
+
+    def test_receipt_absent_or_renamed(self):
+        with patch.object(self.vast, "find", return_value=None), patch.object(self.vast, "_delete") as delete:
+            self.vast.destroy("ours", "42", sleep=lambda _: None)
+            delete.assert_called_once_with("ours", "42")
+        data = {"instances": [{"id": 42, "label": "renamed"}]}
+        with patch.object(self.vast, "_call", return_value=data), self.assertRaises(CatalogError):
+            self.vast.destroy("ours", "42", sleep=lambda _: None)
+
+    def test_wait_for_missing_task(self):
+        for code in ("NoSuchKey", "404", "AccessDenied"):
+            error = OSError()
+            error.response = {"Error": {"Code": code}}
+            with patch.object(self.storage, "get_object", side_effect=error):
+                if code == "AccessDenied":
+                    with self.assertRaises(OSError):
+                        self.channel._read("missing")
+                else:
+                    self.assertIsNone(self.channel._read("missing"))
+
     def test_worker_bootstrap(self):
         import base64
         import os
@@ -478,8 +508,11 @@ class MarketplaceTests(unittest.TestCase):
         reads = [
             io.BytesIO(json.dumps(spec).encode()),
             io.BytesIO(source),
+            ConnectionResetError(),
             io.BytesIO(json.dumps(task).encode()),
             io.BytesIO(b'{"token":"one","output":"put"}'),
+            TimeoutError(),
+            TimeoutError(),
             TimeoutError(),
         ]
         proc = Mock()
@@ -491,6 +524,7 @@ class MarketplaceTests(unittest.TestCase):
             patch.dict(os.environ, env, clear=True),
             patch.object(market_worker.urllib.request, "urlopen", side_effect=reads),
             patch.object(market_worker, "upload") as put,
+            patch.object(market_worker.time, "sleep"),
             patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
             self.assertRaises(TimeoutError),
         ):

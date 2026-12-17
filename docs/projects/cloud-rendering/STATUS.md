@@ -40,4 +40,4 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 
 * CR-BENCH-003 passed 102 focused tests including repeated accounting and offline request replay. Two full trials per provider. The controller cancelled one allocation and one upload failed. All six rentals confirmed absent.
 * 116 focused tests passed for CR-CORE-004, CR-STOR-001 and CR-SAL-002. Replayed all 30 finalist requests offline. Generated a linked texture fixture and assembled a three-frame cloth bake. Simulated interrupted delivery, late acknowledgement, restart, cancellation and deletion failure. No new cloud use.
-* 132 focused tests passed. Live catalogue comparison returned both RunPod tiers, Vast and Salad. Modal requires a snapshot. The explicit example ranked Vast first in balanced mode at the observed prices. No rentals, input uploads or additional spend.
+* 135 focused tests passed. Live catalogue comparison returned both RunPod tiers, Vast and Salad. Modal requires a snapshot. The explicit example ranked Vast first in balanced mode at the observed prices. No rentals, input uploads or additional spend.
