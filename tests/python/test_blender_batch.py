@@ -303,6 +303,7 @@ class FrameQualityTests(unittest.TestCase):
 
     def test_marketplace_finalists(self):
         import hashlib
+        from statistics import median
 
         from blender_benchmark import economics
 
@@ -346,8 +347,13 @@ class FrameQualityTests(unittest.TestCase):
         for provider, summary in comparison.items():
             group = [r for r in runs if r["provider"] == provider]
             self.assertEqual([r["repetition"] for r in group], [1, 2, 3])
+            published = report["comparison"][provider]
+            self.assertAlmostEqual(published["attempt_seconds"], sum(r["elapsed_s"] for r in group))
+            durations = [r["elapsed_s"] for r in group if r["valid"] == len(report["frames"])]
+            self.assertEqual(len(durations), 2)
+            self.assertAlmostEqual(published["median_complete_s"], median(durations))
             for key, value in summary.items():
-                self.assertEqual(report["comparison"][provider][key], value)
+                self.assertEqual(published[key], value)
 
     def test_marketplace_pilot(self):
         from blender_benchmark import economics
