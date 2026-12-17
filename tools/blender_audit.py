@@ -20,7 +20,8 @@ HANDLE = {"vast": re.compile(r"[1-9][0-9]*"), "salad": re.compile(r"[A-Za-z0-9-]
 def _snapshot(path, provider):
     data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique)
     if (
-        data["provider"] != provider or data["complete"] is not True
+        set(data) != {"provider", "captured", "complete", "total", "resources"}
+        or data["provider"] != provider or data["complete"] is not True
         or type(data["total"]) is not int or data["total"] != len(data["resources"])
     ):
         raise ValueError("Invalid inventory")
@@ -67,7 +68,7 @@ def _compare(journal, provider, resources, captured):
         if len(matches) > 1 or (handle and known[handle] > 1):
             status = "AMBIGUOUS"
         elif not handle:
-            if not matches and closed and row["reserved"] == 0:
+            if not matches and closed and row["reserved"] == 0 and row["billed"] == 0:
                 continue
             status = "UNCONFIRMED"
         elif not matches and handle not in by_id:
@@ -118,3 +119,91 @@ def audit(provider, path, inventory):
     except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError):
         result["error"] = "Invalid journal or incomplete inventory"
     return result
+
+
+def _charges(statement, provider):
+    from decimal import Decimal
+
+    from blender_budget import units
+
+    data = json.loads(Path(statement).read_text(encoding="utf-8"), object_pairs_hook=_unique)
+    if (
+        set(data) != {"provider", "currency", "captured", "charges"}
+        or data["provider"] != provider or data["currency"] != "USD"
+        or not isinstance(data["charges"], list) or _utc(data["captured"]) > datetime.now(timezone.utc)
+    ):
+        raise ValueError("Invalid statement")
+    charges = {}
+    for entry in data["charges"]:
+        handle = entry["id"]
+        if (
+            set(entry) != {"id", "name", "amount_usd", "final"}
+            or not HANDLE[provider].fullmatch(handle) or handle in charges
+            or not NAME.fullmatch(entry["name"]) or type(entry["final"]) is not bool
+            or not re.fullmatch(r"(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?", entry["amount_usd"])
+        ):
+            raise ValueError("Invalid or repeated receipt")
+        charges[handle] = (entry["name"], units(Decimal(entry["amount_usd"])), entry["final"])
+    return charges, data["captured"]
+
+
+def billing(provider, path, statement):
+    """Match one cumulative amount per worker. Never settle, mutate or combine snapshots."""
+    from blender_budget import exposure
+
+    try:
+        charges, captured = _charges(statement, provider)
+        with closing(Journal(path, readonly=True)) as journal:
+            rows = journal.db.execute(
+                """SELECT w.rowid AS ordinal,w.*,p.settled FROM workers w
+                   LEFT JOIN worker_prices p ON p.worker=w.id ORDER BY w.rowid"""
+            ).fetchall()
+        if not rows or any(w["provider"] != provider for w in rows):
+            raise ValueError("Expected one matching provider")
+        handles = Counter(w["handle"] for w in rows if w["handle"])
+        observed = _utc(captured).timestamp()
+        matched = 0
+        findings = []
+        final_count = 0
+        over_hold = 0
+        for row in rows:
+            handle = row["handle"]
+            entry = charges.get(handle)
+            if not handle:
+                if row["state"] == "CLOSED" and row["reserved"] == 0 and row["billed"] == 0:
+                    continue
+                status = "UNCONFIRMED"
+            elif handles[handle] > 1:
+                status = "AMBIGUOUS"
+            elif entry is None:
+                status = "MISSING"
+            elif entry[0] != row["id"]:
+                status = "MISMATCH"
+            else:
+                _, amount, final = charges.pop(handle)
+                matched += amount
+                over_hold += max(0, amount - row["reserved"])
+                if row["state"] != "CLOSED":
+                    status = "OPEN"
+                elif row["ended"] is None or row["ended"] > observed:
+                    status = "STALE"
+                elif amount < (row["billed"] or 0) or (row["settled"] is not None and amount != row["settled"]):
+                    status = "CONFLICT"
+                elif amount > row["reserved"]:
+                    status = "OVER_HOLD"
+                elif not final:
+                    status = "PARTIAL"
+                else:
+                    final_count += 1
+                    continue
+            findings.append({"worker_row": row["ordinal"], "status": status})
+        return {
+            "provider": provider, "captured": captured, "currency": "USD",
+            "ok": not findings and not charges,
+            "committed_usd": sum(map(exposure, rows)) / 1e6,
+            "matched_statement_usd": matched / 1e6,
+            "over_hold_usd": over_hold / 1e6,
+            "final_matches": final_count, "unmatched_charges": len(charges), "findings": findings,
+        }
+    except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError):
+        return {"provider": provider, "ok": False, "error": "Invalid journal or USD statement"}

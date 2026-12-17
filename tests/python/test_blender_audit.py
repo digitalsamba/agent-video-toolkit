@@ -168,3 +168,79 @@ class ResourceAuditTests(unittest.TestCase):
             self.assertEqual(main(args), 2)
         self.assertFalse(self.path.exists())
         self.http.assert_not_called()
+
+    def statement(self, charges, *, ok=False, **changes):
+        path = self.root / "private-bill.json"
+        path.write_text(json.dumps({
+            "provider": "vast", "captured": "2025-01-01T00:00:00Z", "currency": "USD",
+            "charges": charges, **changes,
+        }))
+        args = self.parser.parse_args(["batch", "billing", "--provider", "vast",
+                                      "--journal", str(self.path), "--statement", str(path)])
+        before = self.path.read_bytes()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(args)
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, 0 if ok else 2, result)
+        self.assertIs(result["ok"], ok)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.creds.assert_not_called()
+        self.http.assert_not_called()
+        for value in ("studio-", "987654321", "private", str(self.root)):
+            self.assertNotIn(value, out.getvalue())
+        return result
+
+    def test_partial_delayed_and_final_statement(self):
+        name = self.worker(1, "987654321")
+        self.db.db.execute("UPDATE workers SET ended=12,billed=30000")
+        item = {"id": "987654321", "name": name, "amount_usd": "0.030", "final": False}
+        self.assertEqual(self.statement([])["findings"][0]["status"], "MISSING")
+        self.assertEqual(self.statement([item])["findings"][0]["status"], "PARTIAL")
+        item.update(amount_usd="0.051234", final=True)
+        for _ in range(2):
+            result = self.statement([item], ok=True)
+            self.assertEqual(result["final_matches"], 1)
+            self.assertEqual(result["matched_statement_usd"], 0.051234)
+            self.assertEqual(result["committed_usd"], 0.1)
+        self.assertIn("error", self.statement([item, item]))
+        for amount in ("-1", "NaN", "1.0000001", 0.1, True):
+            self.assertIn("error", self.statement([{**item, "amount_usd": amount}]))
+        for changes in ({"currency": "EUR"}, {"provider": "salad"}, {"captured": "invalid"}):
+            self.assertIn("error", self.statement([item], **changes))
+
+    def test_statement_identity_and_outstanding_commitments(self):
+        name = self.worker(1, "987654321")
+        self.worker(2, None)
+        self.db.db.execute("UPDATE workers SET ended=12,billed=30000")
+        item = {"id": "987654321", "name": name, "amount_usd": "0.11", "final": True}
+        result = self.statement([item])
+        self.assertEqual(result["over_hold_usd"], 0.01)
+        self.assertEqual(result["committed_usd"], 0.2)
+        self.assertEqual([x["status"] for x in result["findings"]], ["OVER_HOLD", "UNCONFIRMED"])
+        result = self.statement([{**item, "name": "studio-aaaaaaaaaaaaaaaa"}])
+        self.assertEqual(result["unmatched_charges"], 1)
+        self.assertEqual(result["matched_statement_usd"], 0)
+        self.assertEqual(result["findings"][0]["status"], "MISMATCH")
+        self.assertEqual(self.statement([{**item, "amount_usd": "0.01"}])["findings"][0]["status"], "CONFLICT")
+        result = self.statement([item], captured="1970-01-01T00:00:11Z")
+        self.assertEqual(result["findings"][0]["status"], "STALE")
+
+    def test_snapshot_with_cursor_or_invalid_id_is_incomplete(self):
+        snapshot = {
+            "provider": "vast", "resources": [], "total": 0, "complete": True, "captured": "2025-01-01T00:00:00Z",
+        }
+        self.assertIn("error", self.check(snapshot={**snapshot, "next_token": "private"}))
+        self.assertIn("error", self.check(snapshot={
+            **snapshot, "resources": [{"id": "0", "name": None}], "total": 1,
+        }))
+
+    def test_duplicate_handle_and_open_worker_block_final_match(self):
+        name = self.worker(1, "987654321", "BUSY")
+        item = {"id": "987654321", "name": name, "amount_usd": "0.02", "final": True}
+        self.assertEqual(self.statement([item])["findings"][0]["status"], "OPEN")
+        self.worker(2, "987654321")
+        result = self.statement([item])
+        self.assertEqual(result["unmatched_charges"], 1)
+        self.assertEqual(result["matched_statement_usd"], 0)
+        self.assertEqual([x["status"] for x in result["findings"]], ["AMBIGUOUS", "AMBIGUOUS"])

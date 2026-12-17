@@ -308,6 +308,10 @@ def add_parser(sub):
     inventory_source = audit.add_mutually_exclusive_group(required=True)
     inventory_source.add_argument("--live", action="store_true", help="read the configured account")
     inventory_source.add_argument("--inventory", help="private offline inventory snapshot")
+    billing = actions.add_parser("billing", help="compare a private USD statement with recorded holds offline")
+    billing.add_argument("--provider", choices=("salad", "vast"), required=True)
+    billing.add_argument("--journal", required=True)
+    billing.add_argument("--statement", required=True)
     retention = actions.add_parser("retention", help="review shared input references offline without deletion")
     retention.add_argument("--journal", required=True, action="append", help="repeat for each controller journal")
     retention.add_argument("--retain-days", required=True, type=int)
@@ -398,10 +402,13 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
-        if args.action == "audit":
-            from blender_audit import audit
+        if args.action in ("audit", "billing"):
+            from blender_audit import audit, billing
 
-            result = audit(args.provider, args.journal, args.inventory)
+            if args.action == "audit":
+                result = audit(args.provider, args.journal, args.inventory)
+            else:
+                result = billing(args.provider, args.journal, args.statement)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
         if args.action == "retention":
