@@ -168,6 +168,18 @@ The hourly argument includes all hourly extras. Fixed USD covers one worker's bo
 
 The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller accepts two or four live workers.
 
+## Save a recovery copy before a host outage
+
+Use a private local directory on a filesystem that supports hard links. For a trusted current journal, capture a new copy after worker receipts arrive and again after cleanup. Choose a fresh name each time.
+
+```sh
+uv run tools/blender_render.py batch snapshot --journal "$JOURNAL" --out "$PRIVATE_DIR/wave-01.sqlite"
+```
+
+This offline command saves the whole project journal, including worker handles, jobs, budget holds and transfer records. Treat the unencrypted file as confidential. It excludes external frame files, project inputs and provider configuration. Use separate backups for those. The command creates a private temporary file, checks SQLite integrity, foreign keys and required columns, then publishes without overwriting. A missing table, stale destination sidecar, timeout or unsupported filesystem requires investigation. Use another clean filename after correcting the problem.
+
+Keep the JSON report separately in a trusted location. Compare sha256 before opening a transferred copy. Record the capture time separately. last_event is the highest event sequence at capture and cannot prove freshness. open_workers counts journal rows still open. missing_receipts counts those without a handle. Check missing receipts manually. Even zero open rows cannot rule out a later rental. Arrange authorised secure off-host storage before relying on this procedure. The command does no replication, monitoring, cleanup or billing reconciliation. Retire obsolete copies under the project's retention rules.
+
 ## If the controller host is lost
 
 The watchdog runs separately on the same host. It cannot cover a power loss, a network outage or unavailable credentials. The following is an operator procedure for a supervised incident. Only simulations have exercised the separate recovery copy.

@@ -302,6 +302,9 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    snapshot = actions.add_parser("snapshot", help="save a private controller journal for recovery")
+    snapshot.add_argument("--journal", required=True)
+    snapshot.add_argument("--out", required=True, help="new .sqlite file in a private directory")
     funds = actions.add_parser("headroom", help="compare proposed holds with one provider journal offline")
     funds.add_argument("--journal", required=True)
     funds.add_argument("--provider", choices=("vast", "salad"), required=True)
@@ -320,9 +323,71 @@ def add_parser(sub):
     profile.add_argument("--scenario", choices=["fireside"], help="illustrative pilot timings for live prices")
 
 
+def recovery_snapshot(source, destination: Path):
+    """Publish a checked standalone copy once."""
+    from contextlib import closing
+    import os
+    import sqlite3
+    import tempfile
+
+    from blender_state import Journal
+
+    if destination.suffix != ".sqlite":
+        raise ValueError("Choose a new .sqlite destination")
+    try:
+        with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+            path = Path(tmp) / "journal.sqlite"
+            path.touch(mode=0o600)
+            with closing(sqlite3.connect(path)) as copy:
+                deadline = time.monotonic() + 30
+
+                def progress(status, remaining, total):
+                    if status != sqlite3.SQLITE_DONE and time.monotonic() >= deadline:
+                        raise TimeoutError("Snapshot timed out")
+
+                with closing(Journal(source, readonly=True)) as reader:
+                    reader.db.backup(copy, pages=256, progress=progress)
+                if copy.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
+                    raise ValueError("Cannot make standalone journal")
+                if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)] or copy.execute(
+                    "PRAGMA foreign_key_check"
+                ).fetchone():
+                    raise ValueError("Invalid controller journal")
+                # Opening as a writable Journal would silently create missing tables.
+                with closing(Journal(":memory:")) as reference:
+                    for (table,) in reference.db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                    ):
+                        columns = "SELECT name FROM pragma_table_info(?)"
+                        required = {row[0] for row in reference.db.execute(columns, (table,))}
+                        if not required.issubset(row[0] for row in copy.execute(columns, (table,))):
+                            raise ValueError("Incomplete controller schema")
+                workers, missing = copy.execute(
+                    "SELECT COUNT(*), COUNT(*) - COUNT(NULLIF(handle,'')) FROM workers WHERE state!='CLOSED'"
+                ).fetchone()
+                result = dict(
+                    open_workers=workers,
+                    missing_receipts=missing,
+                    last_event=copy.execute("SELECT MAX(seq) FROM events").fetchone()[0],
+                )
+            result["sha256"] = digest(path)
+            if any(os.path.lexists(str(destination) + suffix) for suffix in ("-wal", "-shm", "-journal")):
+                raise ValueError("Choose a clean snapshot destination")
+            os.link(path, destination)
+            return result
+    except TimeoutError:
+        raise ValueError("Snapshot timed out") from None
+    except sqlite3.Error:
+        raise ValueError("Cannot copy controller journal. Check the source and local storage") from None
+    except OSError:
+        raise ValueError("Cannot save snapshot. Choose a new file in a private local directory") from None
+
+
 def main(args):
     try:
-        if getattr(args, "journal", None):
+        if args.action == "snapshot":
+            result = recovery_snapshot(args.journal, Path(args.out))
+        elif getattr(args, "journal", None):
             from contextlib import closing
             import sqlite3
             from blender_state import Journal

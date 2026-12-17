@@ -1159,9 +1159,11 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             self.execute(self.salad)
         name = self.active
         remote = self.root / "recovery.sqlite"
-        snapshot = Journal(remote)
-        self.db.db.backup(snapshot.db)
-        snapshot.close()
+        report = self.snapshot(remote)
+        self.assertEqual(report["open_workers"], 1)
+        self.assertEqual(report["missing_receipts"], 0)
+        self.assertEqual(report["sha256"], digest(remote))
+        self.assertNotIn(name, json.dumps(report))
         self.db.close()
 
         # An independently opened copy can reconcile the exact receipt without
@@ -1206,12 +1208,13 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.fail_delete = True
         with self.assertRaises(CatalogError):
             self.execute(self.vast)
-        recovery = Journal(self.root / "early.sqlite")
-        self.addCleanup(recovery.close)
-        self.db.db.backup(recovery.db)
-        self.db.close()
         # Simulate the last snapshot preceding the successful create response.
-        recovery.db.execute("UPDATE workers SET handle=NULL")
+        self.db.db.execute("UPDATE workers SET handle=NULL")
+        path = self.root / "early.sqlite"
+        self.assertEqual(self.snapshot(path)["missing_receipts"], 1)
+        self.db.close()
+        recovery = Journal(path)
+        self.addCleanup(recovery.close)
         with (
             patch.object(self.vast, "find") as find,
             patch.object(self.vast, "_delete") as delete,
@@ -1221,3 +1224,75 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         find.assert_not_called()
         delete.assert_not_called()
         self.assertEqual(recovery.db.execute("SELECT state FROM workers").fetchone()[0], "CLEANUP_REQUIRED")
+
+    def snapshot(self, path, *, status=0, source=None):
+        import argparse
+        from contextlib import redirect_stdout
+
+        from blender_batch import add_parser, main
+
+        parser = argparse.ArgumentParser()
+        add_parser(parser.add_subparsers())
+        args = parser.parse_args([
+            "batch", "snapshot", "--journal", str(source or self.root / "state"), "--out", str(path),
+        ])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(args), status, out.getvalue())
+        self.assertNotIn(str(self.root), out.getvalue())
+        return json.loads(out.getvalue())
+
+    def test_snapshot_live_wal_and_no_overwrite(self):
+        import os
+
+        self.db.db.execute("PRAGMA journal_mode=WAL")
+        self.db.event(self.key, "COMMITTED")
+        path = self.root / "live.sqlite"
+        with self.db.transaction():
+            self.db.event(self.key, "IN_FLIGHT")
+            report = self.snapshot(path)
+        if os.name == "posix":
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(set(report), {"open_workers", "missing_receipts", "last_event", "sha256"})
+        self.snapshot(path, status=2)
+        self.assertEqual(digest(path), report["sha256"])
+        copy = Journal(path, readonly=True)
+        self.addCleanup(copy.close)
+        seq, kind = copy.db.execute("SELECT seq,kind FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+        self.assertEqual((seq, kind), (report["last_event"], "COMMITTED"))
+        self.assertEqual(copy.db.execute("PRAGMA journal_mode").fetchone()[0], "delete")
+
+    def test_snapshot_invalid_sources_and_stale_sidecars(self):
+        path = self.root / "backup.sqlite"
+        source = self.root / "other.sqlite"
+        self.snapshot(path, source=source, status=2)
+        self.assertFalse(source.exists())
+        for data in (b"", b"corrupt"):
+            source.write_bytes(data)
+            self.snapshot(path, source=source, status=2)
+            self.assertFalse(path.exists())
+        Path(str(path) + "-wal").touch()
+        self.snapshot(path, status=2)
+        self.assertFalse(path.exists())
+
+    def test_snapshot_after_failed_deletion_marker_requires_manual_review(self):
+        import sqlite3
+
+        self.db.db.execute("""
+            CREATE TRIGGER reject_marker BEFORE INSERT ON market_deletions
+            BEGIN SELECT RAISE(ABORT, 'marker failed'); END
+        """)
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "marker failed"):
+            self.execute(self.salad)
+        self.assertIsNone(self.active)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        path = self.root / "interrupted.sqlite"
+        self.assertEqual(self.snapshot(path)["open_workers"], 1)
+        recovery = Journal(path)
+        self.addCleanup(recovery.close)
+        with patch.object(self.salad, "_delete") as delete, self.assertRaisesRegex(CatalogError, "unavailable"):
+            reconcile(self.salad, Budget(recovery), row["id"], sleep=lambda _: None, require_receipt=True)
+        delete.assert_not_called()
+        after = recovery.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual((after["state"], after["reserved"]), ("CLEANUP_REQUIRED", row["reserved"]))
+        self.assertGreater(after["reserved"], 0)
