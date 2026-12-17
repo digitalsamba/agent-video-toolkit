@@ -180,6 +180,8 @@ This offline command saves the whole project journal, including worker handles, 
 
 Keep the JSON report separately in a trusted location. Compare sha256 before opening a transferred copy. Record the capture time separately. last_event is the highest event sequence at capture and cannot prove freshness. open_workers counts journal rows still open. missing_receipts counts those without a handle. Check missing receipts manually. Even zero open rows cannot rule out a later rental. Arrange authorised secure off-host storage before relying on this procedure. The command does no replication, monitoring, cleanup or billing reconciliation. Retire obsolete copies under the project's retention rules.
 
+A crash can leave a private temporary directory behind. Cleanup can also fail after the destination appears. Treat both as sensitive and verify a fresh export after any error. The command does not flush the parent directory after publication. A power loss can lose the new filename. For host loss, rely only on a copy already transferred to independent storage and verified against the trusted digest.
+
 ## If the controller host is lost
 
 The watchdog runs separately on the same host. It cannot cover a power loss, a network outage or unavailable credentials. The following is an operator procedure for a supervised incident. Only simulations have exercised the separate recovery copy.

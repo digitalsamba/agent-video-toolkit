@@ -39,4 +39,4 @@
 * CR-SCHED-007 applied PR 408 feedback to reserve checks for spare listings, the review lock and assembly tests. 174 focused Blender tests and 17 Modal tests passed. No further rentals.
 * CR-VAST-003, CR-SCHED-006 and CR-SCHED-008 reached four Vast workers and ten Salad workers. CR-TEST-006 delivered the full [Fireside film](benchmarks/SCALE.md) across two waves with all 281 earlier frames preserved. D32 through D37. 183 focused tests passed. All 709 film keys verified absent after expiry. All 17 Modal tests passed.
 * CR-SCHED-011 applies D38 to skip surplus staggered rentals during teardown. The five staggered tests passed 15 consecutive runs and all 184 focused Blender tests passed.
-* CR-SCHED-011 passed CI in PR 409. CR-STOR-005 added a checked offline journal snapshot under D39. Both trial journals passed temporary export and digest checks. 187 focused Blender and 17 Modal tests passed. CR-TEST-002 remains open.
+* CR-SCHED-011 passed CI in PR 409. CR-STOR-005 added a checked offline journal snapshot under D39. Both trial journals passed temporary export and digest checks. 189 focused Blender and 17 Modal tests passed. CR-TEST-002 remains open.

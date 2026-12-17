@@ -1271,9 +1271,11 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             source.write_bytes(data)
             self.snapshot(path, source=source, status=2)
             self.assertFalse(path.exists())
-        Path(str(path) + "-wal").touch()
-        self.snapshot(path, status=2)
-        self.assertFalse(path.exists())
+        for suffix in ("-wal", "-shm", "-journal"):
+            target = self.root / (suffix + ".sqlite")
+            Path(str(target) + suffix).touch()
+            self.snapshot(target, status=2)
+            self.assertFalse(target.exists())
 
     def test_snapshot_after_failed_deletion_marker_requires_manual_review(self):
         import sqlite3
@@ -1296,3 +1298,34 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         after = recovery.db.execute("SELECT * FROM workers").fetchone()
         self.assertEqual((after["state"], after["reserved"]), ("CLEANUP_REQUIRED", row["reserved"]))
         self.assertGreater(after["reserved"], 0)
+
+    def test_snapshot_rejects_missing_schema_and_foreign_key_damage(self):
+        path = self.root / "backup.sqlite"
+        self.db.db.execute("PRAGMA foreign_keys=OFF")
+        self.db.db.execute("INSERT INTO market_submissions VALUES('unknown')")
+        self.assertIn("Invalid controller", self.snapshot(path, status=2)["error"])
+        self.assertFalse(path.exists())
+        self.db.db.execute("DELETE FROM market_submissions")
+        self.db.db.execute("DROP TABLE market_deletions")
+        self.assertIn("Incomplete", self.snapshot(path, status=2)["error"])
+        self.db.db.execute("CREATE TABLE market_deletions(worker TEXT)")
+        self.assertIn("Incomplete", self.snapshot(path, status=2)["error"])
+        self.assertFalse(path.exists())
+
+    def test_snapshot_timeout_and_publication_failure(self):
+        import sqlite3
+
+        path = self.root / "backup.sqlite"
+
+        def busy(copy, *, pages, progress):
+            with patch("time.monotonic", return_value=float("inf")):
+                progress(sqlite3.SQLITE_BUSY, 0, 0)
+
+        with patch("blender_state.Journal") as reader:
+            reader.return_value.db.backup.side_effect = busy
+            self.assertIn("timed out", self.snapshot(path, status=2)["error"])
+        self.assertFalse(path.exists())
+        before = set(self.root.iterdir())
+        with patch("os.link", side_effect=OSError("private failure")):
+            self.assertNotIn("private failure", self.snapshot(path, status=2)["error"])
+        self.assertEqual(set(self.root.iterdir()), before)
