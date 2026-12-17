@@ -94,6 +94,10 @@ class Channel:
         """Under the dispatch lock, retry cleanup before any new reservation."""
         if self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
             raise ValueError("Reconcile open workers before recovery")
+        if self.db.readonly or self.db.db.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('channel_cleanup','sweep_checks')"
+        ).fetchone()[0] != 2:
+            raise ValueError("Recovery requires a current writable journal")
         bucket = self.store.bucket_hash
         outstanding = self._outstanding_buckets()
         if bucket_only:

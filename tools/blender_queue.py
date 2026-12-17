@@ -129,7 +129,7 @@ class QueueTransfers:
         return "accepted"
 
     def recover(self):
-        """Poll before claiming more work and after cancellation or a restart."""
+        """Poll only this job and bucket. Other buckets need their own authenticated client."""
         rows = self.db.db.execute(
             """SELECT job,number,shot,token FROM queue_outputs JOIN attempts USING(token)
             JOIN frames USING(job,number) WHERE job=? AND bucket_hash=? AND cleaned=0

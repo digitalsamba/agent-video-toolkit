@@ -268,6 +268,12 @@ class StorageTests(unittest.TestCase):
         report = retention_report(paths, 1, clock=lambda: now + 86400)
         self.assertEqual(report["protected"], len(self.files))
         self.assertEqual(report["review_only"], 0)
+        import hashlib
+        store = PrivateStore(Mock(), "test", self.job)
+        self.assertEqual(
+            {item["key_sha256"] for item in report["assets"]},
+            {hashlib.sha256(store.asset_key(name).encode()).hexdigest() for name in self.files},
+        )
         for item in report["assets"]:
             self.assertEqual(item["references"], 2)
             self.assertIn("active_or_failed", item["protect"])
