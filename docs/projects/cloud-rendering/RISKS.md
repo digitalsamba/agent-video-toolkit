@@ -36,3 +36,5 @@ R16. Controller and watchdog share a machine and credentials. Medium likelihood,
 R17. An uncertain request can exhaust cleanup retries without a provider ID. Observed on Vast, high impact. Keep the hold and block new rentals. CR-VAST-002 requires an account check and follow-up billing audit. No evidence of a current rental. Open.
 
 R18. Stale recovery copies may omit a worker or show an obsolete receipt. Medium likelihood and high impact. CR-TEST-005 demonstrated receipt-based refusal offline. Require independent inventory review and prevent concurrent dispatch from the original host. CR-STOR-005 checks a single local copy and its digest. Restrict access to all copies and check the digest before opening. A real off-host recovery path remains open under CR-TEST-002.
+
+R19. An omitted journal or a reused bucket name can misidentify shared assets. Medium likelihood, high impact. CR-STOR-007 and CR-STOR-008 require original storage context and a manual review of all users of the cache. Retention reports cannot authorise deletion. Open.

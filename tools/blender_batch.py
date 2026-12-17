@@ -302,6 +302,9 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    retention = actions.add_parser("retention", help="review shared input references offline without deletion")
+    retention.add_argument("--journal", required=True, action="append", help="repeat for each controller journal")
+    retention.add_argument("--retain-days", required=True, type=int)
     snapshot = actions.add_parser("snapshot", help="save a private controller journal for recovery")
     snapshot.add_argument("--journal", required=True)
     snapshot.add_argument("--out", required=True, help="new .sqlite file in a private directory")
@@ -361,8 +364,8 @@ def recovery_snapshot(source, destination: Path):
                         columns = "SELECT name FROM pragma_table_info(?)"
                         required = {row[0] for row in reference.db.execute(columns, (table,))}
                         present = {row[0] for row in copy.execute(columns, (table,))}
-                        # Journals from before durable channel cleanup lack this table.
-                        if table == "channel_cleanup" and not present:
+                        # Older journals lack the additive cleanup tables.
+                        if table in ("channel_cleanup", "sweep_checks") and not present:
                             continue
                         if not required.issubset(present):
                             raise ValueError("Incomplete controller schema")
@@ -389,7 +392,11 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
-        if args.action == "snapshot":
+        if args.action == "retention":
+            from blender_storage import retention_report
+
+            result = retention_report(args.journal, args.retain_days)
+        elif args.action == "snapshot":
             result = recovery_snapshot(args.journal, Path(args.out))
         elif getattr(args, "journal", None):
             from contextlib import closing

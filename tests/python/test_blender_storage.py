@@ -253,3 +253,94 @@ class StorageTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=1"):
             store.sweep_revoked()
         self.assertEqual(client.head_object.call_count, 2)
+
+    def test_project_retention_across_journals(self):
+        from blender_storage import retention_report
+
+        paths = [self.root / "db", self.root / "other"]
+        now = 1000000
+        self.db.clock = lambda: now
+        self.db.cancel(self.key)
+        second = Journal(paths[1], lambda: now)
+        self.addCleanup(second.close)
+        second.submit(self.job)
+        before = [path.read_bytes() for path in paths]
+        report = retention_report(paths, 1, clock=lambda: now + 86400)
+        self.assertEqual(report["protected"], len(self.files))
+        self.assertEqual(report["review_only"], 0)
+        for item in report["assets"]:
+            self.assertEqual(item["references"], 2)
+            self.assertIn("active_or_failed", item["protect"])
+        self.assertEqual(before, [path.read_bytes() for path in paths])
+        second.cancel(self.key)
+        self.assertEqual(retention_report(paths, 1, clock=lambda: now + 86399)["review_only"], 0)
+        self.assertEqual(retention_report(paths, 1, clock=lambda: now + 86400)["protected"], 0)
+        second.db.execute(
+            "INSERT INTO revoked_outputs VALUES(?,?,?,?)", (self.key, "bucket", self.lease.token, now)
+        )
+        self.assertEqual(retention_report(paths, 1, clock=lambda: now + 86400)["review_only"], 0)
+
+    def test_retention_cli_scopes_projects_and_redacts_missing_journals(self):
+        import argparse
+        from contextlib import redirect_stdout
+        import json
+
+        from blender_batch import add_parser, main
+
+        args = fixture()
+        args["inputs"]["files"] = self.files
+        args["project"] = "another"
+        other = self.db.submit(RenderJob.resolve(**args, frames=[1]))
+        self.db.clock = lambda: 1000000
+        self.db.cancel(other)
+        parser = argparse.ArgumentParser()
+        add_parser(parser.add_subparsers())
+        command = ["batch", "retention", "--journal", str(self.root / "db"), "--retain-days", "1"]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(parser.parse_args(command)), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["protected"], len(self.files))
+        self.assertEqual(report["review_only"], len(self.files))
+        self.assertNotIn("another", out.getvalue())
+        self.assertNotIn(self.key, out.getvalue())
+        self.assertNotIn("scene.blend", out.getvalue())
+        missing = self.root / "secret-path"
+        for invalid in [command + ["--journal", str(missing)], command[:-1] + ["0"]]:
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(parser.parse_args(invalid)), 2)
+            self.assertNotIn(str(self.root), out.getvalue())
+            self.assertNotIn("assets", json.loads(out.getvalue()))
+        self.assertFalse(missing.exists())
+
+    def test_legacy_snapshot_audit_never_claims_dispatch_credit(self):
+        client = Mock()
+        missing = OSError()
+        missing.response = {"Error": {"Code": "404"}}
+        client.head_object.side_effect = missing
+        now = 100
+        store = PrivateStore(client, "test", self.job, journal=self.db, clock=lambda: now)
+        store.revoke(self.lease)
+        self.db.db.execute("DROP TABLE sweep_checks")
+        now += 661
+        self.assertEqual(store.sweep_revoked()["verified"], 1)
+        with self.assertRaises(ValueError):
+            store.sweep_revoked(incremental=True)
+
+    def test_interrupted_audit_invalidates_previous_sweep(self):
+        client = Mock()
+        missing = OSError()
+        missing.response = {"Error": {"Code": "404"}}
+        client.head_object.side_effect = missing
+        now = 100
+        store = PrivateStore(client, "test", self.job, journal=self.db, clock=lambda: now)
+        store.revoke(self.lease)
+        now += 661
+        self.assertEqual(store.sweep_revoked()["verified"], 1)
+        client.delete_object.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            store.sweep_revoked()
+        client.delete_object.side_effect = None
+        self.assertEqual(store.sweep_revoked(incremental=True)["verified"], 1)
+        self.assertEqual(store.sweep_revoked(incremental=True)["verified"], 0)

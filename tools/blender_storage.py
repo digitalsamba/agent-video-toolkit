@@ -201,30 +201,50 @@ class PrivateStore:
             return "verified" if _missing_object(exc) else "failed"
         return "remaining"
 
-    def sweep_revoked(self, *, concurrency=1):
+    def sweep_revoked(self, *, concurrency=1, incremental=False):
         """Recheck only this job's revoked attempt keys. Safe to repeat after restart."""
         if self.journal is None:
             raise ValueError("Sweeping requires a durable job journal")
-        rows = self.journal.db.execute(
-            "SELECT token,sweep_after FROM revoked_outputs WHERE job=? AND bucket_hash=?",
-            (self.job, self.bucket_hash),
-        ).fetchall()
         from collections import Counter
         from concurrent.futures import ThreadPoolExecutor
 
         if type(concurrency) is not int or not 1 <= concurrency <= 8:
             raise ValueError("Sweep concurrency must be between 1 and 8")
-        # Freeze eligibility on the owning thread before any remote requests.
+        scope = (self.job, self.bucket_hash)
+        journal = self.journal
+        # A SQLite backup can replace an in-memory journal with an older schema.
+        checkpoint = not journal.readonly and journal.db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sweep_checks'"
+        ).fetchone() is not None
+        if incremental and not checkpoint:
+            raise ValueError("Dispatch requires a current writable journal")
+        if not incremental and checkpoint:
+            # Even an interrupted audit must invalidate earlier evidence.
+            with journal.transaction() as db:
+                db.execute("DELETE FROM sweep_checks WHERE job=? AND bucket_hash=?", scope)
+        query = "SELECT token,sweep_after FROM revoked_outputs WHERE job=? AND bucket_hash=?"
+        if incremental:
+            query += """ AND NOT EXISTS (SELECT 1 FROM sweep_checks s
+                        WHERE s.job=revoked_outputs.job AND s.bucket_hash=revoked_outputs.bucket_hash
+                        AND s.token=revoked_outputs.token)"""
+        rows = journal.db.execute(query, scope).fetchall()
         now = self.clock()
-        keys = [self._attempt_key(row["token"]) for row in rows if row["sweep_after"] <= now]
-
-        remove = self._remove_verified
-
+        tokens = [r["token"] for r in rows if r["sweep_after"] <= now]
+        keys = [self._attempt_key(token) for token in tokens]
         if concurrency == 1:
-            counts = Counter(map(remove, keys))
+            results = list(map(self._remove_verified, keys))
         else:
             with ThreadPoolExecutor(max_workers=concurrency) as pool:
-                counts = Counter(pool.map(remove, keys))
+                results = list(pool.map(self._remove_verified, keys))
+        counts = Counter(results)
+        if counts["verified"] and checkpoint:
+            # Keep the revocation fence. Only successful checks can skip a later dispatch pass.
+            with journal.transaction() as db:
+                db.executemany(
+                    "INSERT OR REPLACE INTO sweep_checks(job,bucket_hash,token,verified_at) VALUES(?,?,?,?)",
+                    [(*scope, token, now) for token, status in zip(tokens, results, strict=True)
+                     if status == "verified"],
+                )
         failures, remaining = counts["failed"], counts["remaining"]
         if failures or remaining:
             raise OSError(f"Sweep failed with transfer errors={failures}, objects remaining={remaining}")
@@ -322,3 +342,72 @@ class Outputs:
             if digest(target) != row["digest"]:
                 raise ValueError("Frame changed during assembly")
         return rows
+
+
+def retention_report(paths, days, *, clock=time.time):
+    """Review logical cache references offline. Never infer ownership of remote objects."""
+    from contextlib import closing
+    import math
+    import sqlite3
+
+    from blender_state import Journal
+
+    if type(days) is not int or not 1 <= days <= 36500 or not paths:
+        raise ValueError("Supply journals and a retention period of 1 to 36500 days")
+    now = clock()
+    records = {}
+    jobs = 0
+    try:
+        sources = {Path(path).resolve(strict=True) for path in paths}
+        for path in sources:
+            with closing(Journal(path, readonly=True)) as journal:
+                db = journal.db
+                tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if "jobs" not in tables or db.execute("PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("Incomplete journal")
+                for job, state, ended in db.execute("SELECT id,state,ended FROM jobs"):
+                    doc = journal.load(job).to_dict()
+                    if doc["id"] != job:
+                        raise ValueError("Job identity mismatch")
+                    jobs += 1
+                    reasons = set()
+                    if state not in ("COMPLETED", "CANCELLED"):
+                        reasons.add("active_or_failed")
+                    times = [ended]
+                    for worker in db.execute("SELECT state,ended,deadline FROM workers WHERE job=?", (job,)):
+                        if worker["state"] != "CLOSED":
+                            reasons.add("open_worker")
+                        times.extend((worker["ended"], worker["deadline"]))
+                    if any(t is None or not math.isfinite(t) or t <= 0 for t in times):
+                        reasons.add("unknown_end")
+                    elif max(times) + days * 86400 > now:
+                        reasons.add("recent")
+                    if not {"channel_cleanup", "sweep_checks"} <= tables:
+                        reasons.add("legacy_cleanup")
+                    elif db.execute(
+                        """SELECT 1 FROM channel_cleanup JOIN workers ON worker=id WHERE job=?
+                           UNION ALL SELECT 1 FROM queue_outputs JOIN attempts USING(token)
+                           WHERE job=? AND cleaned=0
+                           UNION ALL SELECT 1 FROM revoked_outputs LEFT JOIN sweep_checks
+                           USING(job,bucket_hash,token) WHERE job=? AND verified_at IS NULL LIMIT 1""",
+                        (job, job, job),
+                    ).fetchone():
+                        reasons.add("pending_cleanup")
+                    prefix = hashlib.sha256(doc["project"].encode()).hexdigest()
+                    for sha in set(doc["inputs"]["files"].values()):
+                        tag = hashlib.sha256(f"{prefix}/assets/{sha}".encode()).hexdigest()
+                        item = records.setdefault(tag, {"references": 0, "protect": set()})
+                        item["references"] += 1
+                        item["protect"].update(reasons)
+    except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, RuntimeError):
+        raise ValueError("Cannot review all controller journals") from None
+
+    return {
+        "journals": len(sources), "jobs": jobs, "retain_days": days,
+        "protected": sum(bool(item["protect"]) for item in records.values()),
+        "review_only": sum(not item["protect"] for item in records.values()),
+        "assets": [
+            {"key_sha256": tag, "references": item["references"], "protect": sorted(item["protect"])}
+            for tag, item in sorted(records.items())
+        ],
+    }

@@ -168,6 +168,21 @@ The hourly argument includes all hourly extras. Fixed USD covers one worker's bo
 
 The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller accepts two or four live workers.
 
+## Review shared input retention
+
+For a project with several controllers, supply each authoritative journal once. Use the retention period agreed for the project. Seven days is an example.
+
+```sh
+uv run tools/blender_render.py batch retention --retain-days 7 \
+  --journal "$SALAD_JOURNAL" --journal "$VAST_JOURNAL"
+```
+
+The report reads local journals only. It never lists or deletes remote objects. Each entry groups references to one logical project cache key across all supplied journals, regardless of provider or bucket. key_sha256 is the SHA256 of the UTF-8 object key. references counts job records, with repeated file content in one job counted once. Keep the report private. It contains stable identifiers.
+
+One protected reference protects the whole key. The report flags active and failed jobs, missing times, open workers, outstanding cleanup and older journals without cleanup tables. It measures age from the latest job end, worker end or worker deadline. Only completed and cancelled references older than the chosen window can reach review_only. A missing input journal fails the report. An omitted journal or an independent project sharing a cache is invisible. The report cannot infer staging from a manifest or prove that legacy files have been cleared. Opening an old journal for writing can create empty cleanup tables. Verify historical staging separately.
+
+Treat review_only as a shortlist for manual review. Before any retirement, stop writers, recheck all authoritative journals, confirm actual ownership, retention and backup requirements and obtain deletion approval. Never apply an age rule to a shared prefix or purge inputs as a side effect of worker cleanup.
+
 ## Recover transfers without renting a worker
 
 After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Only the bucket name hash is recorded. Keep the controller online while waiting.
@@ -182,7 +197,18 @@ if result["sweep"]["pending"]:
 
 This helper takes the marketplace dispatch lock and requires every worker in the journal to be closed. It retries this job's recorded worker files, collects outstanding frame deliveries and sweeps eligible output and reply keys. The default wait is zero. Pass an integer up to 660 seconds for one additional pass after the earlier of the wait limit or the last recorded expiry plus grace. This limits sleep only. Storage requests take additional time. Check pending after every call, including after clock changes. The lock prevents dispatch while waiting. Interrupting the helper releases the lock and retains the work records. Repeat after interruption, storage errors or late writes. Reconcile any provider charges independently.
 
-Single and group dispatch also perform the immediate pass before admission. An unresolved deletion, an uncollected delivery or a bucket mismatch blocks provisioning. A revoked key still inside the grace period stays fenced and allows new work with fresh tokens. No timer runs after exit. Run the helper after the last wave even if no more work is planned. Each eligible key costs a DELETE and normally a HEAD per pass, including repeat audits. Allow for request costs and refresh quotes if a sweep outlasts them.
+Single and group dispatch check outstanding keys before admission. A successful post-expiry DELETE and absence check records a receipt in sweep_checks for that job, bucket and token. Dispatch skips those keys while revocation remains permanent. The cleanup helper runs a full audit. It invalidates earlier receipts before making requests and saves only verified results. An interruption leaves unsaved checks due on restart. A failed transfer or a surviving object needs another pass. A copy or read-only journal cannot update the controller's receipts.
+
+For a job with records in multiple buckets, reconstruct the trusted Channel for each original account, endpoint and bucket using the same authoritative journal and local output store. Use the following call separately for each recorded bucket.
+
+```python
+result = recover_transfers(channel, bucket_only=True, wait_seconds=660)
+print(result["sweep"]["pending"], result["other_buckets_pending"])
+```
+
+Check every bucket with outstanding work. Repeat until both counts are zero. Scoped recovery never provisions a worker. It refuses an unrecorded bucket. The bucket name hash alone cannot distinguish accounts or endpoints with identical bucket names. Stop and investigate if ownership is uncertain. New dispatch still refuses unresolved records elsewhere.
+
+Run the full cleanup pass before acquiring fresh quotes for a large restart. An unresolved deletion, an uncollected delivery or a bucket mismatch blocks provisioning. A revoked key still inside the grace period stays fenced and allows new work with fresh tokens. No timer runs after exit. Run the helper after the last wave even if no more work is planned. Each eligible key costs a DELETE and normally a HEAD per pass, including repeat audits. Allow for request costs and refresh quotes if a sweep outlasts them.
 
 The controller records cleanup before writing a worker task, input manifest or code. It attempts all three deletions and confirms absence before removing that record. Older journals gain an empty channel_cleanup table on writable open. For workers predating that change, review the original storage prefix and use Channel.clear with the exact worker name and original bucket. Inspect any in-flight writes separately. Never purge the shared input cache as part of worker cleanup. Retain the journal until storage and billing review is complete. Signed links already issued may remain usable until expiry. The controller checks remaining time before issuing links and rejects responses that arrive past the deadline.
 

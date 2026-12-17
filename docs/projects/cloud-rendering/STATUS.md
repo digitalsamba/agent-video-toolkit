@@ -4,9 +4,9 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 52 | 1 | 0 | 1 | 1 | 1 | 5 |
+| 54 | 1 | 0 | 1 | 1 | 1 | 5 |
 
-CR-TEST-002 release checks are in progress. CR-STOR-005 passed local recovery and journal export checks on both providers. CR-STOR-006 verified restart cleanup and a bounded final sweep with simulated storage. 196 focused Blender and 17 Modal tests passed. Supervised use only. Off-host expiry, final settlement and release review remain open.
+CR-TEST-002 release checks are in progress. CR-STOR-005 passed local recovery and journal export checks on both providers. CR-STOR-006 verified restart cleanup and a bounded final sweep with simulated storage. CR-STOR-007 and CR-STOR-008 passed mixed-bucket recovery, request replay and shared retention review offline. 202 focused Blender and 17 Modal tests passed. Supervised use only. Off-host expiry, final settlement and release review remain open.
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). D28 verified no active Vast rental for the unmatched request. No historical receipt or release of funds. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 

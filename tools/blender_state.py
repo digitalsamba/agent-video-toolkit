@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS events(
 CREATE TABLE IF NOT EXISTS revoked_outputs(
  job TEXT REFERENCES jobs(id), bucket_hash TEXT, token TEXT, sweep_after REAL NOT NULL,
  PRIMARY KEY(job,bucket_hash,token));
+CREATE TABLE IF NOT EXISTS sweep_checks(
+ job TEXT, bucket_hash TEXT, token TEXT, verified_at REAL NOT NULL,
+ PRIMARY KEY(job,bucket_hash,token),
+ FOREIGN KEY(job,bucket_hash,token) REFERENCES revoked_outputs(job,bucket_hash,token));
 CREATE TABLE IF NOT EXISTS workers(
  id TEXT PRIMARY KEY, job TEXT REFERENCES jobs(id), provider TEXT, gpu TEXT,
  state TEXT, started REAL, deadline REAL, seen REAL, handle TEXT,
@@ -62,6 +66,7 @@ class StaleLease(ValueError):
 class Journal:
     def __init__(self, path, clock=time.time, *, readonly=False):
         self.clock = clock
+        self.readonly = readonly
         if readonly:
             from pathlib import Path
 

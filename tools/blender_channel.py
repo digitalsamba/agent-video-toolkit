@@ -80,22 +80,33 @@ class Channel:
             conn.execute("DELETE FROM channel_cleanup WHERE worker=? AND bucket_hash=?",
                          (name, self.store.bucket_hash))
 
-    def recover(self):
+    def _outstanding_buckets(self):
+        return {row[0] for row in self.db.db.execute(
+            """SELECT bucket_hash FROM channel_cleanup JOIN workers ON worker=id WHERE job=?
+               UNION SELECT bucket_hash FROM queue_outputs JOIN attempts USING(token)
+               WHERE job=? AND cleaned=0
+               UNION SELECT bucket_hash FROM revoked_outputs LEFT JOIN sweep_checks
+               USING(job,bucket_hash,token) WHERE job=? AND verified_at IS NULL""",
+            (self.key, self.key, self.key),
+        )}
+
+    def recover(self, *, dispatch=False, bucket_only=False):
         """Under the dispatch lock, retry cleanup before any new reservation."""
         if self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
             raise ValueError("Reconcile open workers before recovery")
-        pending = self.db.db.execute(
-            """SELECT worker,bucket_hash FROM channel_cleanup JOIN workers ON worker=id
-               WHERE job=?""", (self.key,)
-        ).fetchall()
-        other = self.db.db.execute(
-            """SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash!=?
-               UNION ALL SELECT 1 FROM queue_outputs JOIN attempts USING(token)
-               WHERE job=? AND bucket_hash!=? AND cleaned=0 LIMIT 1""",
-            (self.key, self.store.bucket_hash, self.key, self.store.bucket_hash),
-        ).fetchone()
-        if other or any(row["bucket_hash"] != self.store.bucket_hash for row in pending):
+        bucket = self.store.bucket_hash
+        outstanding = self._outstanding_buckets()
+        if bucket_only:
+            if dispatch or (bucket not in outstanding and not self.db.db.execute(
+                "SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash=?", (self.key, bucket)
+            ).fetchone()):
+                raise ValueError("Expected a recorded bucket for cleanup only")
+        elif outstanding - {bucket}:
             raise ValueError("Recover transfers in the original bucket")
+        pending = self.db.db.execute(
+            """SELECT worker FROM channel_cleanup JOIN workers ON worker=id
+               WHERE job=? AND bucket_hash=?""", (self.key, bucket)
+        ).fetchall()
         failures = 0
         for row in pending:
             try:
@@ -103,7 +114,7 @@ class Channel:
             except OSError:
                 failures += 1
         transfers = self.queue.recover()
-        sweep = self.store.sweep_revoked()
+        sweep = self.store.sweep_revoked(incremental=dispatch)
         if failures:
             raise OSError(f"Unconfirmed worker cleanup count={failures}")
         if any(transfers[k] for k in ("cleanup_failed", "io_failed", "pending")):
@@ -232,7 +243,7 @@ class Channel:
             self.store.revoke(reply)
 
 
-def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep):
+def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep, bucket_only=False):
     """Supervised cleanup only. Never quote, reserve or create a worker."""
     from blender_session import lock
     from blender_storage import SWEEP_GRACE_SECONDS
@@ -243,7 +254,7 @@ def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep):
     if not path:
         raise ValueError("A durable worker journal is required")
     with lock(Path(path + ".market.lock")):
-        result = channel.recover()
+        result = channel.recover(bucket_only=bucket_only)
         if wait_seconds and result["sweep"]["pending"]:
             store = channel.store
             latest = channel.db.db.execute(
@@ -253,4 +264,6 @@ def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep):
             # No open workers. Keep dispatch fenced and release SQLite before waiting.
             sleep(min(wait_seconds, max(0, latest - store.clock())))
             result["sweep"] = store.sweep_revoked()
+        if bucket_only:
+            result["other_buckets_pending"] = len(channel._outstanding_buckets() - {channel.store.bucket_hash})
         return result
