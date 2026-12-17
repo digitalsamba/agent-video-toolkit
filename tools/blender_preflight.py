@@ -99,7 +99,7 @@ def _vast(session, key, *, details=False):
         reliability={"gte": 0.99},
         type="on-demand",
         order=[["dph_total", "asc"]],
-        limit=50,
+        limit=100 if details else 50,
         allocated_storage=30,
     )
     offers = _request(

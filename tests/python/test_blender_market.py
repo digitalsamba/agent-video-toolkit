@@ -306,6 +306,50 @@ class MarketplaceTests(unittest.TestCase):
             self.salad.destroy("ours", "42", sleep=lambda _: None)
         self.assertEqual([x.args[0] for x in call.call_args_list], ["POST"])
 
+    def test_vast_operator_review(self):
+        from datetime import timedelta
+
+        db = self.db.db
+        db.execute("""INSERT INTO workers(id,job,provider,state,started,handle,reserved)
+                      VALUES('previous',?,'vast','CLOSED',?,'42',750000)""",
+                   (self.key, self.now.timestamp()))
+        db.execute("""INSERT INTO workers(id,job,provider,state,started,deadline,reserved)
+                      VALUES('lost',?,'vast','CLEANUP_REQUIRED',?,?,750000)""",
+                   (self.key, self.now.timestamp(), self.now.timestamp() + 600))
+
+        def review():
+            self.vast.review_absence(self.db, "lost", reviewed_receipts={"42"})
+
+        empty = {"instances": []}
+        receipt = {"source": "instance-42"}
+        ledger = {"results": [receipt]}
+        with self.assertRaises(ValueError):
+            review()
+        self.now += timedelta(hours=4)
+        with self.assertRaises(ValueError):
+            self.vast.review_absence(self.db, "lost", reviewed_receipts={"42", "43"})
+        for replies in (
+            [{"instances": [], "next_token": "more"}],
+            [empty, {"results": []}],
+            [empty, {"results": [receipt], "next_token": "more"}],
+            [empty, {"results": [{"source": "instance-43"}]}],
+            [empty, {"results": [{**receipt, "metadata": {"label": "lost"}}]}],
+            [empty, ledger, {"instances": [{"id": 43}]}],
+        ):
+            with patch.object(self.vast, "_call", side_effect=replies), self.assertRaises(CatalogError):
+                review()
+        with patch.object(self.vast, "_call", side_effect=[empty, ledger, empty]), self.assertRaises(ValueError):
+            review()
+        db.execute("INSERT INTO market_submissions VALUES('lost')")
+        with patch.object(self.vast, "_call", side_effect=[empty, ledger, empty]):
+            review()
+        row = db.execute("SELECT state,handle,reserved,billed FROM workers WHERE id='lost'").fetchone()
+        self.assertEqual(tuple(row), ("CLOSED", None, 750000, None))
+        from blender_budget import exposure
+        self.assertEqual(exposure(row), 750000)
+        with self.assertRaises(ValueError):
+            review()
+
     def test_uncertain_create(self):
         original = self.api
 
@@ -684,12 +728,12 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertIsNone(self.active)
         self.assertEqual(self.db.status(self.key)["counts"], {"COMPLETED": 1, "PENDING": 1})
 
-    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False, count=2, reject_at=None, real=False):
+    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False, count=2, reject_at=None, real=False, spare=False):
         from contextlib import nullcontext
         from dataclasses import replace
 
         from blender_market import Quote
-        from blender_pair import _run, run_pair
+        from blender_pair import _run, run_four, run_pair
 
         self.args["execution"].update(max_workers=count, batch_size=1)
         if count > 2:
@@ -737,6 +781,16 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
                 return run_pair(approval, job, offers, terms, channel, sleep=lambda _: None)
             with self.assertRaisesRegex(ValueError, "exactly two"):
                 run_pair(approval, job, offers, terms, channel)
+            if count == 4:
+                alternates = ()
+                if spare:
+                    alternates = (replace(quote, address="456"),)
+                    for api in connections[1:]:
+                        api.quotes.return_value = [offers[0], *offers[2:], *alternates]
+                return run_four(approval, job, offers, terms, channel, sleep=lambda _: None,
+                                alternates=alternates)
+            with self.assertRaisesRegex(ValueError, "exactly four"):
+                run_four(approval, job, offers, terms, channel)
             if real:
                 connections[0] = self.salad
             offline = Mock(side_effect=[nullcontext(api) for api in connections])
@@ -828,6 +882,25 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertEqual(self.db.status(job_id)["state"], "COMPLETED")
         self.assertEqual(self.db.status(job_id)["retries"], 1)
         self.assertEqual(sorted(self.storage.frames), [1, 2001])
+
+    def test_four_vast_alternate_before_reservation(self):
+        self.assertEqual(self.pair("vast", count=4, spare=True)["state"], "COMPLETED")
+        self.assertEqual([api._create.call_args.args[0].address for api in self.connections],
+                         ["123", "456", "125", "126"])
+        for api in self.connections:
+            api._create.assert_called_once()
+
+    def test_four_channels(self):
+        self.assertEqual(self.pair(count=4)["state"], "COMPLETED")
+        self.assertEqual(self.db.db.execute(
+            "SELECT count(DISTINCT owner) FROM attempts WHERE outcome='COMPLETED'"
+        ).fetchone()[0], 4)
+
+    def test_four_channels_insufficient_budget(self):
+        with self.assertRaisesRegex(ValueError, "Budget exhausted"):
+            self.pair(count=4, budget=0.5)
+        for api in self.connections:
+            api._create.assert_not_called()
 
     def test_ten_channels(self):
         result = self.pair(count=10)

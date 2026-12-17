@@ -166,7 +166,7 @@ uv run tools/blender_render.py batch headroom --journal "$JOURNAL" --provider sa
 
 The hourly argument includes all hourly extras. Fixed USD covers one worker's bounded ancillary costs. Each full-duration hold rounds up to micro-USD. The journal contribution sums the larger of each hold and posted charge, including closed rentals. Settlement does not release a hold. Never pool journals, substitute an empty journal or raise a ceiling to make a plan fit.
 
-The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller remains limited to two live workers.
+The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller accepts two or four live workers.
 
 ## If the controller host is lost
 
@@ -177,3 +177,23 @@ The watchdog runs separately on the same host. It cannot cover a power loss, a n
 3. For each confirmed worker compare its exact provider ID and full random name with the original receipt. When using the internal blender_market.reconcile function on a recovery copy, set require_receipt=True. This mode refuses to adopt by name. A missing receipt, a renamed worker, an unavailable inventory or a different provider ID requires direct account review. Do not issue speculative deletes or replacement rentals.
 4. Verify absence and billing independently, retaining the original holds. Save the evidence privately. A recovery copy cannot update the original journal. Keep the original fenced until reconciled. Never run two schedulers on divergent copies. Inspect pending transfers and completed frames against the authoritative journal and repeat the expiry sweep.
 5. Without an accessible backup, check the provider account directly and escalate uncertain ownership. No off-host replication, independent monitoring, automatic failover or provider-side expiry is installed. Before unattended operation, verify a separately authenticated recovery path and external deadline enforcement under a real host outage.
+
+## Intermediate trial and unmatched Vast requests
+
+For a supervised public benchmark, blender_pair.run_four requires exactly four offers and max_workers set to four. Apply the pair procedure to every worker. Require four pending batches. Use distinct Vast offers. Keep the two barriers for measured overlap and include waiting for the slowest peer in the model. A slow allocation can exhaust the earliest worker's idle limit before any frame starts. Do not retry an uncertain create. Ten remains offline only.
+
+For a same-day Vast request with no receipt, retain CLEANUP_REQUIRED during investigation. Use the original account with complete inventory and billing visibility. Check the console and exact journal label independently. Confirm earlier receipt files against private trial records. Only after the deadline plus three hours, under the exclusive marketplace lock, a controller operator may call Vast.review_absence with the authoritative journal, exact worker name, reviewed_receipts as a set of decimal instance ID strings and prior_receipt_files for earlier stages. The waiting period is a trial safeguard, with no provider settlement guarantee.
+
+The check requires two complete empty inventories around a matched UTC-day instance charge ledger. A different day, a partial response, any unexplained instance charge, a competing open worker or frame activity blocks closure. Escalate unresolved cases to the provider. A successful review records VAST_ABSENCE_REVIEWED_HOLD_RETAINED. CLOSED here means no current resource to retire. The original hold stays committed. Creation outcome and billing remain unknown. Repeat the inventory and receipt checks before further dispatch. Investigate any late match even on closed rows.
+
+For Vast only, run_four accepts an optional alternates sequence of separately reviewed quotes. Preapprove every candidate under the same GPU and transfer limits and include the largest ancillary allowance in the per-worker terms. Detailed discovery requests 100 listings, while setup still samples 50. At each admission the controller requires the original or an unused alternate listing to match a fresh API response on address, rate, transfer prices, backend, GPU and region. It rechecks capacity, duration, approval and budget. Only a withdrawal or change before reservation permits another candidate. A failed create stops the group.
+
+## Assemble controller frames
+
+Use the trusted prepared job.json and its checks.json, events.json and still_points.json. Keep blobs beside the original controller database. Run after worker cleanup and job completion.
+
+```sh
+uv run tools/blender_render.py batch assemble scratch/demo-batch/job.json --journal "$JOURNAL"
+```
+
+This checks the exact job, copies journal state into memory and revalidates frame digests before using the existing audio and FFmpeg path. The result names a new film in the prepared directory. Use --clips for complete shots. A sparse benchmark cannot produce a full film. Corrupt output fails the export. Use the original controller for recovery. Assembly never repairs or changes its source journal. Omit --journal for the existing reference workflow.

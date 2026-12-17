@@ -262,6 +262,52 @@ class AssemblyTests(unittest.TestCase):
                 self.assertEqual(info["streams"][0]["r_frame_rate"], "24/1")
                 clips = assemble(db, job, root, clips=True)
                 self.assertTrue((clips / "clips.json").is_file())
+                # Controller blobs live beside the shared journal, separate from job metadata.
+                import argparse
+                import io
+                from contextlib import redirect_stdout
+                from blender_batch import add_parser, main
+
+                controller = Path(tmp) / "controller"
+                controller.mkdir()
+                journal = controller / "state.db"
+                with closing(Journal(journal)) as saved:
+                    db.db.backup(saved.db)
+                (root / "blobs").rename(controller / "blobs")
+                parser = argparse.ArgumentParser()
+                add_parser(parser.add_subparsers())
+                args = parser.parse_args(["batch", "assemble", str(root / "job.json"),
+                                          "--journal", str(journal)])
+                with closing(Journal(journal)) as saved, redirect_stdout(io.StringIO()):
+                    saved.db.execute("UPDATE jobs SET state='RENDERING'")
+                    self.assertEqual(main(args), 2)
+                    saved.db.execute("UPDATE jobs SET state='COMPLETED'")
+                    saved.db.execute(
+                        "INSERT INTO workers(id,job,state,reserved) VALUES('open',?,'CLEANUP_REQUIRED',1)",
+                        (job.to_dict()["id"],),
+                    )
+                    self.assertEqual(main(args), 2)
+                    saved.db.execute("UPDATE workers SET state='CLOSED'")
+                before = journal.read_bytes()
+                with redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(main(args), 0)
+                export = Path(json.loads(output.getvalue())["output"])
+                self.assertNotEqual(export, film)
+                streams = json.loads(subprocess.check_output(
+                    ["ffprobe", "-v", "error", "-show_streams", "-of", "json", export]
+                ))["streams"]
+                self.assertEqual({s["codec_type"] for s in streams}, {"video", "audio"})
+                self.assertEqual(next(s for s in streams if s["codec_type"] == "video")["nb_frames"], "6")
+                with redirect_stdout(io.StringIO()):
+                    altered = job.to_dict()
+                    altered["project"] = "other"
+                    (root / "job.json").write_text(json.dumps(altered))
+                    self.assertEqual(main(args), 2)
+                    (root / "job.json").write_text(job.json_text)
+                    current = db.db.execute("SELECT digest FROM frames WHERE number=2").fetchone()[0]
+                    (controller / "blobs" / current).write_bytes(b"partial")
+                    self.assertEqual(main(args), 2)
+                self.assertEqual(before, journal.read_bytes())
 
 
 class FrameQualityTests(unittest.TestCase):

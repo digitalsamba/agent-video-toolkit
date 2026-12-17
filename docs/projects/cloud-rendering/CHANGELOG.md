@@ -33,3 +33,6 @@
 * CR-SCHED-004 added a supervised two-worker controller and isolated upload recovery under D24. [Paired results](benchmarks/PAIR.md) include six valid Salad deliveries, two interrupted starts and 157 passing tests. CR-VAST-002 retains the unmatched Vast hold.
 
 * CR-SCHED-005 exercised ten simulated marketplace channels through the same scheduler, including loss and assembly. CR-COST-003 added read-only reservation headroom. D25 and D26. CR-TEST-005 added recovery copy checks under D27. All 167 focused tests passed. See [fleet rehearsal](benchmarks/FLEET.md).
+
+* CR-COST-004 and CR-VAST-002 reconciled the account inventory and retained all prior holds under D28. CR-SCHED-006 and CR-VAST-003 tested four-worker admission under D29 and D30. Salad completed 30 frames. Vast stopped on changed offers. See [trial evidence](benchmarks/FOUR.md).
+* CR-CORE-005 added controller assembly from a read-only journal under D31. 171 focused tests passed including frame repair, soundtrack checks and alternate offer selection.

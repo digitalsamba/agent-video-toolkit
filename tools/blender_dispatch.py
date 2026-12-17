@@ -98,9 +98,9 @@ def dispatch(db, job, outputs, workers, *, reference=False, persistent=True):
     return db.status(key)
 
 
-def assemble(db, job, root, *, clips=False):
+def assemble(db, job, root, *, clips=False, store=None):
     """Only assemble complete shots. A silent or sparse test must not replace a full film."""
-    outputs = Outputs(root, job)
+    outputs = Outputs(store if store is not None else root, job)
     doc = job.to_dict()
     checks = json.loads((root / "checks.json").read_text())
     picture = doc["picture"]
@@ -192,7 +192,7 @@ def assemble(db, job, root, *, clips=False):
             )
             if int(frames) != len(rows):
                 raise ValueError("Encoded frame count mismatch")
-            target = root / "film.mp4"
+            target = root / ("film.mp4" if store is None else f"film-{uuid4().hex}.mp4")
             os.replace(final, target)
     return target
 

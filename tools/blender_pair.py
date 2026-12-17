@@ -1,4 +1,4 @@
-"""Supervised two-worker trial. One provider, one journal, no replacement starts."""
+"""Supervised two- and four-worker trials. One provider, one journal, no replacement starts."""
 
 import threading
 import time
@@ -28,20 +28,32 @@ def _check_holds(db, approval, offers, terms):
 
 
 def run_pair(approval, job, offers, terms, channel, *, sleep=time.sleep):
-    """Use one thread per outbound worker and reunite before finalisation."""
+    return _dispatch(approval, job, tuple(offers), terms, channel, sleep, 2)
+
+
+def run_four(approval, job, offers, terms, channel, *, sleep=time.sleep, alternates=()):
+    """Supervised intermediate benchmark. No automatic expansion or replacement."""
+    return _dispatch(approval, job, tuple(offers), terms, channel, sleep, 4, tuple(alternates))
+
+
+def _dispatch(approval, job, offers, terms, channel, sleep, count, alternates=()):
+    if len(offers) != count:
+        size = "two" if count == 2 else "four"
+        raise ValueError(f"Live dispatch requires exactly {size} offers")
+    if alternates and (approval.provider != "vast" or any(
+        q.offer["provider"] != "vast" for q in alternates
+    )):
+        raise ValueError("Only Vast accepts alternate listings")
     db = channel.db
     path = db.db.execute("PRAGMA database_list").fetchone()[2]
     if not path:
         raise ValueError("A durable worker journal is required")
 
-    offers = tuple(offers)
-    if len(offers) != 2:
-        raise ValueError("Live dispatch requires exactly two offers")
     with lock(Path(path + ".market.lock")):
-        return _run(approval, job, offers, terms, channel, sleep, path, connector=connect)
+        return _run(approval, job, offers, terms, channel, sleep, path, connector=connect, alternates=alternates)
 
 
-def _run(approval, job, offers, terms, channel, sleep, path, *, connector):
+def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alternates=()):
     """Shared coordinator. Larger groups are exercised only with offline doubles."""
     count = len(offers)
     db = channel.db
@@ -54,13 +66,13 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector):
         or approval.job_id != key
         or approval.provider not in ("vast", "salad")
         or not 2 <= count <= 10
-        or (count != 2 and connector is connect)
+        or (count not in (2, 4) and connector is connect)
         or opts["max_workers"] != count
         or opts["sensitivity"] != "public"
     ):
         raise ValueError("Expected matching supervised public workers on one journal")
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
-        raise ValueError("Reconcile open workers before starting a pair")
+        raise ValueError("Reconcile open workers before starting a group")
     result = channel.queue.recover()
     if any(result[k] for k in ("pending", "cleanup_failed", "io_failed")):
         raise RuntimeError("Resolve pending uploads first")
@@ -98,14 +110,14 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector):
                 connector(approval.provider) as api,
                 TemporaryDirectory(dir=channel.folder) as temp,
             ):
-                if count != 2 and isinstance(api, Marketplace):
+                if count not in (2, 4) and isinstance(api, Marketplace):
                     raise ValueError("Larger rehearsals require simulated providers")
                 budget = Budget(local)
                 store = PrivateStore(channel.client, channel.store.bucket, job, clock=local.clock, journal=local)
                 launch = Channel(job, channel.root, Path(temp), store)
                 with allocation(
                     api, budget, approval, job, offers[index], terms, launch,
-                    sleep=sleep, stop=stop, provisioned=receipts[index],
+                    sleep=sleep, stop=stop, provisioned=receipts[index], alternates=alternates,
                 ) as worker:
                     ready.wait(timeout=max(0, min(opts["idle_seconds"], worker.end - local.clock())))
                     budget.record(worker.name, "BUSY")
@@ -132,7 +144,7 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector):
             raise
     errors = [future.exception() for future in futures if future.exception()]
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
-        raise RuntimeError("Reconcile paired rentals before retrying")
+        raise RuntimeError("Reconcile group rentals before retrying")
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):
         db.complete(key)

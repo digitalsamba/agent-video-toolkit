@@ -53,6 +53,10 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(call.kwargs["allow_redirects"])
         self.assertEqual(call.kwargs["json"]["type"], "on-demand")
 
+        self.assertEqual(call.kwargs["json"]["limit"], 50)
+        preflight._vast(self.session, "private", details=True)
+        self.assertEqual(self.session.request.call_args.kwargs["json"]["limit"], 100)
+
     def test_salad(self):
         os.environ.update(SALAD_API_KEY="private", SALAD_ORGANIZATION="team", SALAD_PROJECT="../wrong")
         self.assertFalse(preflight.check("salad", live=True)["ok"])

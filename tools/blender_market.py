@@ -195,6 +195,68 @@ class Vast(Marketplace):
         super().__init__(session, args)
         self.headers = {"Authorization": "Bearer " + args[0]}
 
+    def review_absence(self, journal, name, *, reviewed_receipts, prior_receipt_files=()):
+        """One-off operator review on the original account. Never release funds.
+
+        Supply independently reviewed instance IDs for the whole UTC day.
+        Only an idle account with a positively matched ledger qualifies.
+        """
+        row = journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
+        now = journal.clock()
+        if (
+            not row or row["provider"] != "vast" or row["state"] != "CLEANUP_REQUIRED"
+            or row["handle"] is not None or row["billed"] is not None or not row["reserved"]
+            or now < row["deadline"] + 3 * 3600 or now // 86400 != row["started"] // 86400
+            or not isinstance(reviewed_receipts, (set, frozenset)) or not reviewed_receipts
+            or not all(isinstance(h, str) and re.fullmatch("[1-9][0-9]*", h) for h in reviewed_receipts)
+        ):
+            raise ValueError("Check expired Vast submission and same-day operator evidence")
+        expected = {"instance-" + h for h in reviewed_receipts}
+        known = {w[0] for w in journal.db.execute(
+            "SELECT handle FROM workers WHERE provider='vast' AND handle IS NOT NULL AND started>=?",
+            (int(now // 86400) * 86400,),
+        )}
+        # Earlier trial stages keep individual creation receipts outside this ledger.
+        for path in prior_receipt_files:
+            if not int(now // 86400) * 86400 <= path.stat().st_mtime < row["started"]:
+                raise ValueError("Check prior receipt date")
+            known.add(path.read_text().strip())
+        if known != reviewed_receipts:
+            raise ValueError("Missing previous Vast receipts")
+
+        def empty_account():
+            inventory = self._call("GET", "/v1/instances/", params={"select_cols": '["id"]'})
+            if inventory.get("instances") != [] or inventory.get("next_token"):
+                raise CatalogError("Require complete empty Vast inventory")
+
+        empty_account()
+        day = int(now // 86400) * 86400
+        charges = self._call("GET", "/v0/charges/", params={
+            "select_filters": json.dumps({"day": {"gte": day, "lte": day + 86399},
+                                          "type": {"in": ["instance"]}}),
+            "limit": 500,
+        })
+        rows = charges.get("results")
+        if (
+            charges.get("next_token") or not isinstance(rows, list) or len(rows) >= 500
+            or len(rows) != len(expected) or {r.get("source") for r in rows} != expected
+            or any((r.get("metadata") or {}).get("label") == name for r in rows)
+        ):
+            raise CatalogError("Require complete matching Vast charges")
+        empty_account()
+        with journal.transaction() as db:
+            if (
+                dict(db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()) != dict(row)
+                or not db.execute("SELECT 1 FROM market_submissions WHERE worker=?", (name,)).fetchone()
+                or db.execute("SELECT 1 FROM attempts WHERE job=?", (row["job"],)).fetchone()
+                or db.execute("SELECT 1 FROM workers WHERE id!=? AND state!='CLOSED'", (name,)).fetchone()
+                or not now <= journal.clock() < min(day + 86400, now + 60)
+            ):
+                raise ValueError("Stale or ambiguous Vast submission")
+            db.execute("UPDATE workers SET state='CLOSED',seen=?,ended=? WHERE id=?",
+                       (now, now, name))
+            journal.event(row["job"], "VAST_ABSENCE_REVIEWED_HOLD_RETAINED")
+
     def quotes(self, now):
         result = []
         for row in _vast(self.session, *self.args, details=True):
@@ -343,7 +405,8 @@ def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
 
 @contextmanager
 def allocation(
-    api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None
+    api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
+    alternates=(),
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
@@ -367,11 +430,23 @@ def allocation(
     preflight(job, launch.root, launch.folder)
     # Bind the actual reserved offer to a fresh authenticated lookup.
     now = datetime.fromtimestamp(db.clock(), timezone.utc)
-    fresh = next((q for q in api.quotes(now) if q.address == quote.address), None)
-    if fresh is None or any(
-        fresh.offer.get(k) != quote.offer.get(k)
-        for k in ("gpu_usd_h", "down_usd_gb", "up_usd_gb", "backend", "gpu", "region")
-    ):
+    current = {q.address: q for q in api.quotes(now)}
+    used = set()
+    if alternates:
+        if api.provider != "vast":
+            raise ValueError("Alternate listings require Vast")
+        used = {r[0] for r in db.db.execute(
+            "SELECT address FROM worker_offers JOIN workers ON worker=id WHERE job=?", (key,)
+        )}
+    fields = ("provider", "gpu_usd_h", "down_usd_gb", "up_usd_gb", "backend", "gpu", "region")
+    # Only switch before reserving. Never repeat a submitted create.
+    for candidate in (quote, *alternates):
+        fresh = current.get(candidate.address)
+        if fresh and candidate.address not in used and all(
+            fresh.offer.get(k) == candidate.offer.get(k) for k in fields
+        ):
+            break
+    else:
         raise ValueError("Offer disappeared or changed")
     if fresh.offer.get("available_s", float("inf")) < doc["execution"]["max_seconds"]:
         raise ValueError("Host duration too short")

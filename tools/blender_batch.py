@@ -278,6 +278,7 @@ def add_parser(sub):
             parser.add_argument("--text", action="store_true", help="print a human-readable summary")
         if op == "assemble":
             parser.add_argument("--clips", action="store_true")
+            parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
         "job"
     )
@@ -336,6 +337,27 @@ def main(args):
                             db, provider=args.provider, ceiling=args.ceiling_usd, workers=args.workers,
                             seconds=args.seconds, hourly=args.hourly_usd, fixed=args.fixed_usd,
                         )
+                    elif args.action == "assemble":
+                        from blender_dispatch import assemble
+
+                        path = Path(args.job).resolve()
+                        job = RenderJob(path.read_text())
+                        key = job.to_dict()["id"]
+                        store = Path(args.journal).resolve().parent
+                        if db.load(key) != job or db.row(key)["state"] != "COMPLETED":
+                            raise ValueError("Expected an identical completed controller job")
+                        if db.db.execute(
+                            "SELECT 1 FROM workers WHERE job=? AND state!='CLOSED'", (key,)
+                        ).fetchone():
+                            raise ValueError("Reconcile controller workers before assembly")
+                        if not (store / "blobs").is_dir():
+                            raise ValueError("Missing controller output store")
+                        # Inspect may reopen broken frames. Never mutate the controller during export.
+                        with closing(Journal(":memory:")) as snapshot:
+                            db.db.backup(snapshot.db)
+                            result = dict(output=str(assemble(
+                                snapshot, job, path.parent, clips=args.clips, store=store
+                            )))
                     elif args.action == "logs":
                         db.row(args.job)
                         result = [dict(row) for row in db.db.execute(

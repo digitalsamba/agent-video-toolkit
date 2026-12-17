@@ -33,6 +33,9 @@ def enrich(db, key, status, rows):
         released = closed and row["reserved"] == 0 and row["billed"] == 0
         if released:
             rate = 0
+        if closed and not released and not row["handle"]:
+            # Operator review time is not a rental duration.
+            rate = None
         if rate is not None:
             estimates.append(seconds * rate / 3600)
             lost = failures.pop(row["id"], 0)
