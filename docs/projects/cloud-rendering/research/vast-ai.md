@@ -11,3 +11,7 @@ Host verification and uptime scores cannot protect plaintext from the machine ow
 ## Authenticated search
 
 At 2026-12-17 11:32:38 UTC the [offers search](https://docs.vast.ai/api-reference/search/search-offers) returned 50 RTX 4090 offers for a request with one GPU, verified hosts, on-demand, rentable, unrented, reliability at least 0.99 and 30 GB allocated storage. Observed dph_total ranged from $0.30956 to $2.01111 per hour. This capped sample is not a reservation. Recheck storage, network, GPU suitability, account permissions and quotas before any create. No instance launched.
+
+## Blender result
+
+The [marketplace pilot](../benchmarks/MARKETPLACE.md) returned three validated OptiX frames on a verified 450 W desktop 4090. Reconcile via the paginated [v1 inventory](https://docs.vast.ai/api-reference/instances/show-instances) using next_token and after_token. The old v0 collection returned HTTP 410. Use the individual [destroy endpoint](https://docs.vast.ai/api-reference/instances/destroy-instance) and verify absence. Recheck object storage after signed transfers expire. Keep this provider eligible for time-sensitive comparisons.

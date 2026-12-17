@@ -36,10 +36,16 @@ def private_errors():
         raise OSError("Private object transfer failed") from None
 
 
+# A signed PUT may remain valid until its original expiry. Allow a minute
+# for clock skew before the second pass. Retain the fence for later audits.
+MAX_GRANT_SECONDS = 600
+SWEEP_GRACE_SECONDS = 60
+
+
 class PrivateStore:
     """Controller only. Pass the configured private S3 client or a fake."""
 
-    def __init__(self, client, bucket, job, *, clock=time.time):
+    def __init__(self, client, bucket, job, *, clock=time.time, journal=None):
         if client is None or not bucket:
             raise ValueError("Private storage required")
         self.client, self.bucket, self.clock = client, bucket, clock
@@ -48,6 +54,10 @@ class PrivateStore:
         self.files = doc["inputs"]["files"]
         self.job = doc["id"]
         self.revoked = set()
+        self.journal = journal
+        self.bucket_hash = hashlib.sha256(bucket.encode()).hexdigest()
+        if journal is not None and journal.load(self.job) != job:
+            raise ValueError("Storage journal job mismatch")
 
     def asset_key(self, name):
         return f"{self.prefix}/assets/{self.files[name]}"
@@ -71,17 +81,29 @@ class PrivateStore:
                 uploaded += 1
         return uploaded
 
+    def _revoked(self, token):
+        if self.journal is None:
+            return token in self.revoked
+        return (
+            self.journal.db.execute(
+                "SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash=? AND token=?",
+                (self.job, self.bucket_hash, token),
+            ).fetchone()
+            is not None
+        )
+
+    def _attempt_key(self, token):
+        if not re.fullmatch("[a-f0-9]{32}", token):
+            raise ValueError("Invalid attempt token")
+        return f"{self.prefix}/attempts/{self.job}/{token}.png"
+
     def _output(self, lease, *, deleting=False):
-        if (
-            lease.job != self.job
-            or not re.fullmatch("[a-f0-9]{32}", lease.token)
-            or (not deleting and lease.token in self.revoked)
-        ):
+        if lease.job != self.job or (not deleting and self._revoked(lease.token)):
             raise ValueError("Invalid or revoked attempt")
-        return f"{self.prefix}/attempts/{self.job}/{lease.token}.png"
+        return self._attempt_key(lease.token)
 
     def grants(self, lease, expires):
-        ttl = min(600, int(expires - self.clock()))
+        ttl = min(MAX_GRANT_SECONDS, int(expires - self.clock()))
         if ttl <= 0:
             raise ValueError("Expired attempt")
         output = self._output(lease)
@@ -119,9 +141,48 @@ class PrivateStore:
 
     def revoke(self, lease):
         key = self._output(lease, deleting=True)
-        self.revoked.add(lease.token)
+        if self.journal is None:
+            self.revoked.add(lease.token)
+        else:
+            # Commit before the remote delete. A lost response must not reopen the lease.
+            with self.journal.transaction() as db:
+                db.execute(
+                    "INSERT OR IGNORE INTO revoked_outputs(job,bucket_hash,token,sweep_after) VALUES(?,?,?,?)",
+                    (
+                        self.job,
+                        self.bucket_hash,
+                        lease.token,
+                        self.clock() + MAX_GRANT_SECONDS + SWEEP_GRACE_SECONDS,
+                    ),
+                )
         with private_errors():
             self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def sweep_revoked(self):
+        """Recheck only this job's revoked attempt keys. Safe to repeat after restart."""
+        if self.journal is None:
+            raise ValueError("Sweeping requires a durable job journal")
+        rows = self.journal.db.execute(
+            "SELECT token,sweep_after FROM revoked_outputs WHERE job=? AND bucket_hash=?",
+            (self.job, self.bucket_hash),
+        ).fetchall()
+        pending = verified = 0
+        for row in rows:
+            if row["sweep_after"] > self.clock():
+                pending += 1
+                continue
+            target = dict(Bucket=self.bucket, Key=self._attempt_key(row["token"]))
+            with private_errors():
+                self.client.delete_object(**target)
+                try:
+                    self.client.head_object(**target)
+                except Exception as exc:
+                    if getattr(exc, "response", {}).get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+                        raise
+                else:
+                    raise OSError("Revoked attempt object still present")
+            verified += 1
+        return dict(pending=pending, verified=verified)
 
 
 def validate_png(path, picture):

@@ -69,7 +69,7 @@ uv run tools/blender_render.py batch preflight salad
 uv run tools/blender_render.py batch preflight salad --live
 ```
 
-Live mode reads organisation quotas, checks project container-list access and queries the desktop 24 GB RTX 4090 class with 2 vCPU, 8192 MiB RAM and 30 GB storage across locations. [GPU availability](https://docs.salad.com/reference/saladcloud-api/organizations/get-gpu-availability) uses a read-only POST. Counts can overlap across tiers. Zero stock is a valid result.
+Live mode reads organisation quotas, checks project container-list access and queries the desktop 24 GB RTX 4090 class with 2 vCPU, 16384 MiB RAM and default storage across locations. [GPU availability](https://docs.salad.com/reference/saladcloud-api/organizations/get-gpu-availability) uses a read-only POST. Counts can overlap across tiers. Zero stock is a valid result.
 
 ## Troubleshooting
 

@@ -4,15 +4,15 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 22 | 1 | 2 | 6 | 0 | 1 | 2 |
+| 25 | 1 | 1 | 6 | 0 | 1 | 2 |
 
 Next is CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
-The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. CR-SAL-001 and CR-VAST-001 require bounded shutdown and public transfer checks. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
+The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. Queue interruption and repeatability remain open. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
 ## Spend
 
-Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Provisional $0.117921 including failures. Retain $0.206488 in RunPod reservations plus $0.062709 reported by Modal. No live pilot resources. No finalist use. Keep each stage separate. Requote and record commitments before rental.
+Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Provisional $0.131356 including marketplace and earlier failures. Retain $0.206488 in RunPod reservations plus $0.062709 reported by Modal. No live pilot resources. No finalist use. Keep each stage separate. Requote and record commitments before rental.
 
 ## Evidence
 
@@ -35,3 +35,5 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * CR-DISC-003 on 2026-12-17. [Vast](research/vast-ai.md) search succeeded. After correcting [private setup](research/setup.md), [Salad](research/saladcloud.md) organisation and project checks passed. Desktop 4090 low priority showed 387 at $0.253/hour. Requote before use. No new spend.
 
 * CR-TEST-003 passed 97 focused tests after PR 399 review. The live preflight and review fixes incurred no GPU charges.
+
+* 99 focused Blender tests passed after CR-STOR-003, including cost replay, transfer revocation across restart and updated discovery filters. Cloud trials ended with no active instances. The marketplace holds total $0.58. These holds are separate from estimated spend and include the rejected request pending final reconciliation.

@@ -281,3 +281,37 @@ class FrameQualityTests(unittest.TestCase):
         self.assertAlmostEqual(result["usd_per_valid"], 0.5)
         self.assertTrue(result["provisional"])
         self.assertIsNone(economics([good, dict(provider="p")])["p"]["usd"])
+
+    def test_marketplace_pilot(self):
+        from blender_benchmark import economics
+
+        folder = Path(__file__).resolve().parents[2] / "docs/projects/cloud-rendering/benchmarks/results"
+        pilot = json.loads((folder / "marketplace-1080.json").read_text())
+        reference = json.loads((folder / "fireside-1080.json").read_text())
+        for key in ("picture_hash", "scene_sha256", "image_sha256", "frames", "blender", "build"):
+            self.assertEqual(pilot[key], reference[key])
+        self.assertFalse(pilot["eligible_for_prediction"])
+        for attempt in pilot["runs"]:
+            self.assertTrue(attempt["removed"])
+            self.assertEqual(attempt["valid"], sum(f["passes_numeric_gate"] for f in attempt["frames"]))
+            self.assertAlmostEqual(
+                attempt["estimated_usd"],
+                attempt.get("compute_usd", 0) + attempt.get("transfer_usd", 0) + attempt["r2_usd"],
+            )
+            for frame in attempt["frames"]:
+                self.assertIn(frame["frame"], reference["frames"])
+                self.assertRegex(frame["sha256"], "^[0-9a-f]{64}$")
+                self.assertEqual(
+                    frame["passes_numeric_gate"], frame["ssim"] >= 0.999 and max(frame["mae"]) <= 1
+                )
+        comparison = economics(pilot["runs"])
+        self.assertEqual(set(comparison), {"salad", "vast"})
+        for provider, summary in comparison.items():
+            published = pilot["comparison"][provider]
+            self.assertEqual(summary["valid"], len(reference["frames"]))
+            for key, value in summary.items():
+                self.assertEqual(published[key], value)
+            self.assertAlmostEqual(
+                published["attempt_seconds"],
+                sum(r["elapsed_s"] for r in pilot["runs"] if r["provider"] == provider),
+            )

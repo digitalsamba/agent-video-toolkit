@@ -162,3 +162,45 @@ class StorageTests(unittest.TestCase):
             store.grants(self.lease, 99)
         store.revoke(self.lease)
         self.assertEqual(client.delete_object.call_count, 2)
+
+    def test_signed_write_after_revocation_and_restart(self):
+        client = Mock()
+        now = 100
+        objects = {"unrelated"}
+        client.generate_presigned_url.return_value = "https://example.invalid/signed"
+        client.delete_object.side_effect = lambda **params: objects.discard(params["Key"])
+
+        def head(**params):
+            if params["Key"] in objects:
+                return {}
+            missing = OSError()
+            missing.response = {"Error": {"Code": "404"}}
+            raise missing
+
+        client.head_object.side_effect = head
+        store = PrivateStore(client, "test", self.job, journal=self.db, clock=lambda: now)
+        store.grants(self.lease, now + 600)
+        key = client.generate_presigned_url.call_args.kwargs["Params"]["Key"]
+        store.revoke(self.lease)
+        objects.add(key)
+        self.db.close()
+        db = Journal(self.root / "db")
+        self.addCleanup(db.close)
+        restarted = PrivateStore(client, "test", self.job, journal=db, clock=lambda: now)
+        with self.assertRaises(ValueError):
+            restarted.fetch(self.lease, self.root / "download", digest(self.image), 1000)
+        with self.assertRaises(ValueError):
+            restarted.grants(self.lease, now + 600)
+        self.assertEqual(restarted.sweep_revoked(), dict(pending=1, verified=0))
+        now += 661
+        other = PrivateStore(client, "other", self.job, journal=db, clock=lambda: now)
+        self.assertEqual(other.sweep_revoked(), dict(pending=0, verified=0))
+        client.head_object.side_effect = OSError("private")
+        with self.assertRaisesRegex(OSError, "^Private object transfer failed$"):
+            restarted.sweep_revoked()
+        client.head_object.side_effect = head
+        objects.add(key)
+        self.assertEqual(restarted.sweep_revoked(), dict(pending=0, verified=1))
+        self.assertEqual(objects, {"unrelated"})
+        with self.assertRaises(ValueError):
+            restarted.grants(self.lease, now + 600)

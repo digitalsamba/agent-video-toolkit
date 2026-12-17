@@ -1,6 +1,6 @@
 # Benchmark protocol and spending proposal
 
-Approved 2026-12-17 for up to $2 smoke and separately $6 finalists, $8 aggregate. No private uploads, deposits, top-ups or transfers between stages. See [first public results and spend](PILOT.md). Run from the repository root to reproduce the [historical study](../../../blender/benchmarks/workloads.md).
+Approved 2026-12-17 for up to $2 smoke and separately $6 finalists, $8 aggregate. No private uploads, deposits, top-ups or transfers between stages. See [first public results](PILOT.md) and [marketplace comparison](MARKETPLACE.md). Run from the repository root to reproduce the [historical study](../../../blender/benchmarks/workloads.md).
 
 ```sh
 uv run --offline --no-sync --cache-dir scratch/uv-cache docs/blender/benchmarks/costs.py

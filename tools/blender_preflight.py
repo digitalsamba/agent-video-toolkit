@@ -63,7 +63,9 @@ def _salad(session, key, org, project):
     query("Project access", f"/projects/{project}/containers")
     classes = query("GPU classes", "/gpu-classes")["items"]
     (gpu,) = [c for c in classes if c["name"] == "RTX 4090 (24 GB)"]
-    shape = dict(cpu=2, memory=8192, storage_amount=30_000_000_000)
+    # Use the pilot shape. The availability API accepts arbitrary storage
+    # bytes that the container creation API can reject.
+    shape = dict(cpu=2, memory=16384)
     counts = query(
         "Availability", "/availability/sce-gpu-availability", dict(gpu_classes=[gpu["id"]], **shape)
     )

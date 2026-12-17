@@ -32,3 +32,7 @@ Queried [GPU classes](https://docs.salad.com/reference/saladcloud-api/organizati
 | High | 0.440 | 513 |
 
 Counts overlap across priorities and do not guarantee placement. Requote before testing. Low priority is a candidate at about $0.0422 for ten running minutes if capacity holds. Keep medium as the planned baseline. Compare valid deliveries including interruptions, transfer and cleanup.
+
+## Blender result
+
+The [marketplace pilot](../benchmarks/MARKETPLACE.md) returned three validated CUDA frames on a desktop 4090 at medium priority. OptiX selection did not succeed on that worker. The API rejected a 30,000,000,000-byte disk during creation after accepting it in availability. Use default storage for both calls. Multiple starts appeared on the failed group even with restart_policy set to never. Bound the group externally. Keep as a candidate for throughput trials. Test queue interruptions separately.

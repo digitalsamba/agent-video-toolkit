@@ -1,6 +1,6 @@
 # Public Christmas pilot, 17 December 2026
 
-**Keep both RunPod tiers and Modal eligible.** Secure delivered the lowest observed cost. The successful Modal call finished sooner with an already built image. One failure on a Community host tells us little about the tier. Wait for equivalent Vast and Salad evidence before assigning finalists.
+**Keep both RunPod tiers and Modal eligible.** Secure delivered the lowest observed cost. The successful Modal call finished sooner with an already built image. One failure on a Community host tells us little about the tier. See the subsequent [Vast and Salad comparison](MARKETPLACE.md) before assigning finalists.
 
 | One worker per attempt | Usable frames | Elapsed seconds | USD including failures | USD per valid frame |
 |---|---:|---:|---:|---:|

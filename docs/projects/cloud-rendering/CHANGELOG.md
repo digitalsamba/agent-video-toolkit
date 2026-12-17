@@ -18,3 +18,6 @@
 * CR-DOC-003 and D12 added [independent setup](research/setup.md), read-only marketplace checks and a zero-budget local mode. 92 focused Blender tests passed. Both live preflights succeeded with no deployment.
 
 * CR-TEST-003 fixed five Opus review findings on PR 399. Reconcile absent workers conservatively, release unsubmitted reservations, enforce absolute deadlines, block invalid terminal sequences and retry private object deletion. 97 focused Blender tests passed.
+
+* CR-VAST-001 and CR-SAL-001 delivered and verified three public frames each. Recorded D13, GPU context, timing, failure costs, image comparisons and teardown. Aligned Salad discovery with the working deployment shape. No paid submission command added.
+* CR-STOR-003 and D14 add durable revocation and repeatable private attempt cleanup after observing late writes. Replayed deletion, reconstruction and access denial in a fake store.

@@ -19,6 +19,10 @@ Initial qualitative ratings on 2026-12-17. All remain open until mitigations hav
 | R13 | Unbaked dynamics | Medium | High | Reject sequential inputs and check shuffled renders | CR-STOR-001 |
 | R14 | Existing tests depend on local GPU access | High | Medium | Separate host contracts from clean Blender integration tests | CR-TEST-001 |
 
+## Live transfer observation
+
+R15. Late writes after instance removal. Observed in the Vast trial. High impact for private data. Open under CR-STOR-003. Restrict keys to the attempt, keep the lease fenced, and repeat deletion and listings after signed links expire. Until then use public inputs only.
+
 ## Trust and placement
 
 Before upload classify assets, including faces, voices, metadata and embedded files. Default deny. Record approved provider, cloud class, region, retention, rights and manifest. Check processing terms, subprocessors, transfer arrangements, deletion and any required GDPR review with the project owner. Include storage, logs and backups in placement checks. Block sensitive runs if placement cannot be enforced.

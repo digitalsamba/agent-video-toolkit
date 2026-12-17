@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS attempts(
  PRIMARY KEY(job,number,generation), FOREIGN KEY(job,number) REFERENCES frames(job,number));
 CREATE TABLE IF NOT EXISTS events(
  seq INTEGER PRIMARY KEY, job TEXT REFERENCES jobs(id), at REAL, kind TEXT, number INTEGER);
+CREATE TABLE IF NOT EXISTS revoked_outputs(
+ job TEXT REFERENCES jobs(id), bucket_hash TEXT, token TEXT, sweep_after REAL NOT NULL,
+ PRIMARY KEY(job,bucket_hash,token));
 CREATE TABLE IF NOT EXISTS workers(
  id TEXT PRIMARY KEY, job TEXT REFERENCES jobs(id), provider TEXT, gpu TEXT,
  state TEXT, started REAL, deadline REAL, seen REAL, handle TEXT,

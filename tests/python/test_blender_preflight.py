@@ -82,6 +82,7 @@ class PreflightTests(unittest.TestCase):
         calls = self.session.request.call_args_list
         self.assertEqual([c.args[0] for c in calls], ["GET", "GET", "GET", "POST"])
         self.assertEqual(calls[-1].kwargs["json"]["gpu_classes"], ["desktop"])
+        self.assertEqual(calls[-1].kwargs["json"], {"gpu_classes": ["desktop"], "cpu": 2, "memory": 16384})
 
     def test_failures_hide_payloads(self):
         os.environ["VAST_API_KEY"] = "private"
