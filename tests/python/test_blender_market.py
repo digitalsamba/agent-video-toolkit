@@ -3,8 +3,10 @@
 import hashlib
 import io
 import json
+import shutil
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,14 +31,18 @@ class MemoryStore:
     def __init__(self):
         self.items = {}
         self.links = {}
+        self.images = {}
+        self.pending = {}
+        self.lock = threading.Lock()
         self.frames = []
         buf = io.BytesIO()
         Image.new("RGBA", (64, 32), "red").save(buf, format="PNG")
         self.png = buf.getvalue()
 
     def generate_presigned_url(self, action, Params, ExpiresIn):
-        url = f"https://private.invalid/{len(self.links)}"
-        self.links[url] = Params
+        with self.lock:
+            url = f"https://private.invalid/{len(self.links)}"
+            self.links[url] = Params
         return url
 
     def put_object(self, Key, Body, **kwargs):
@@ -47,14 +53,16 @@ class MemoryStore:
         if "request" in msg:
             n = msg["request"]["frame"]
             self.frames.append(n)
+            image = self.images.get(n, self.png)
+            self.pending[msg["token"]] = image
             reply = {
                 "frame": n,
-                "size": len(self.png),
-                "sha": hashlib.sha256(self.png).hexdigest(),
+                "size": len(image),
+                "sha": hashlib.sha256(image).hexdigest(),
             }
             self.items[self.links[msg["reply"]]["Key"]] = json.dumps(reply).encode().ljust(512)
         elif "output" in msg:
-            self.items[self.links[msg["output"]]["Key"]] = self.png
+            self.items[self.links[msg["output"]]["Key"]] = self.pending.pop(msg["token"])
 
     def get_object(self, Key, **kwargs):
         if Key not in self.items:
@@ -676,15 +684,23 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertIsNone(self.active)
         self.assertEqual(self.db.status(self.key)["counts"], {"COMPLETED": 1, "PENDING": 1})
 
-    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False):
+    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False, count=2, reject_at=None, real=False):
         from contextlib import nullcontext
         from dataclasses import replace
 
         from blender_market import Quote
-        from blender_pair import run_pair
+        from blender_pair import _run, run_pair
 
-        self.args["execution"].update(max_workers=2, batch_size=1)
-        job = RenderJob.resolve(**self.args, frames=[1, 2001])
+        self.args["execution"].update(max_workers=count, batch_size=1)
+        if count > 2:
+            checks = self.args["checks"]
+            checks.update(frames=30, alpha=False, shots=[{"id": "wide", "frames": [1, 30], "passed": True}])
+            for n in range(1, 31):
+                buf = io.BytesIO()
+                Image.new("RGB", (64, 32), (n * 8, 24, 64)).save(buf, format="PNG")
+                self.storage.images[n] = buf.getvalue()
+        job = RenderJob.resolve(**self.args, frames=[1, 2001] if count == 2 else list(range(1, 31)))
+        self.batch_job = job
         key = self.db.submit(job)
         channel = Channel(job, self.root, self.root, PrivateStore(
             self.storage, "private", job, journal=self.db, clock=self.db.clock
@@ -696,8 +712,11 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         }
         quote = getattr(self, provider).quotes(self.now)[0]
         if provider == "salad":
-            quote = Quote(dict(quote.offer, capacity=2), quote.address)
-        offers = [quote, quote if duplicate or provider == "salad" else replace(quote, address="456")]
+            quote = Quote({**quote.offer, "capacity": count}, quote.address)
+        offers = [
+            quote if duplicate or provider == "salad" else replace(quote, address=str(123 + i))
+            for i in range(count)
+        ]
         connections = []
         self.connections = connections
         for i, offer in enumerate(offers):
@@ -705,7 +724,7 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             api.quotes.return_value = offers
             api._create.return_value = str(i + 1)
             api.find.side_effect = [None, (str(i + 1), True, offer.offer["gpu_usd_h"])]
-            if i and fail_second:
+            if (i and fail_second) or i == reject_at:
                 api.quotes.return_value = []
             connections.append(api)
         with (
@@ -714,7 +733,15 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             patch("blender_batch.preflight"),
         ):
             guard.return_value.__enter__.return_value.poll.return_value = None
-            return run_pair(approval, job, offers, terms, channel, sleep=lambda _: None)
+            if count == 2:
+                return run_pair(approval, job, offers, terms, channel, sleep=lambda _: None)
+            with self.assertRaisesRegex(ValueError, "exactly two"):
+                run_pair(approval, job, offers, terms, channel)
+            if real:
+                connections[0] = self.salad
+            offline = Mock(side_effect=[nullcontext(api) for api in connections])
+            return _run(approval, job, offers, terms, channel, lambda _: None,
+                        self.root / "state", connector=offline)
 
     def test_pair_salad(self):
         result = self.pair()
@@ -759,7 +786,6 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertFalse(self.created)
 
     def test_pair_idle_expiry(self):
-        import threading
 
         with (
             patch.object(threading.Barrier, "wait", side_effect=threading.BrokenBarrierError),
@@ -781,7 +807,6 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             api.destroy.assert_called_once()
 
     def test_pair_survivor_retries_without_rental(self):
-        import threading
 
         failed = threading.Event()
         render = Channel.render
@@ -803,3 +828,136 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertEqual(self.db.status(job_id)["state"], "COMPLETED")
         self.assertEqual(self.db.status(job_id)["retries"], 1)
         self.assertEqual(sorted(self.storage.frames), [1, 2001])
+
+    def test_ten_channels(self):
+        result = self.pair(count=10)
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["retries"], 0)
+        self.assertEqual(sorted(self.storage.frames), list(range(1, 31)))
+        self.assertEqual(self.db.db.execute("SELECT COUNT(DISTINCT owner) FROM attempts").fetchone()[0], 10)
+        for number, sha in self.db.db.execute("SELECT number,digest FROM frames WHERE job=?", (result["id"],)):
+            self.assertEqual(sha, hashlib.sha256(self.storage.images[number]).hexdigest())
+        self.assertFalse(self.storage.pending)
+        self.assertTrue(all("/assets/" in k for k in self.storage.items))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_ten_channels_survive_loss_and_assemble(self):
+        from blender_dispatch import assemble
+
+        render = Channel.render
+        overlap = threading.Barrier(10, timeout=10)
+        failed = threading.Event()
+
+        def lose_one(channel, lease, waiting, **kwargs):
+            if lease.frame <= 10 and not failed.is_set():
+                overlap.wait()
+                if lease.frame == 1:
+                    channel.db.finish(lease, error="WORKER_LOST")
+                    failed.set()
+                    raise RuntimeError("Simulated loss")
+            return render(channel, lease, waiting, **kwargs)
+
+        with patch.object(Channel, "render", lose_one), self.assertRaisesRegex(RuntimeError, "Simulated loss"):
+            self.pair("vast", count=10)
+        for api in self.connections:
+            api._create.assert_called_once()
+            api.destroy.assert_called_once()
+        key = self.batch_job.to_dict()["id"]
+        self.assertEqual(self.db.status(key)["retries"], 1)
+        self.assertEqual(self.db.status(key)["counts"], {"COMPLETED": 30})
+        self.assertEqual(sorted(self.storage.frames), list(range(1, 31)))
+        (self.root / "checks.json").write_text(json.dumps(self.args["checks"]))
+        (self.root / "events.json").write_text('{"events":[],"score":[]}')
+        (self.root / "still_points.json").write_text("[]")
+        self.assertTrue(assemble(self.db, self.batch_job, self.root).is_file())
+
+    def test_ten_channels_insufficient_budget(self):
+        with self.assertRaisesRegex(ValueError, "Budget"):
+            self.pair(count=10, budget=1.70)
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_ten_channels_failed_fourth_start(self):
+        with self.assertRaisesRegex(ValueError, "disappeared"):
+            self.pair(count=10, reject_at=3)
+        for api in self.connections[:3]:
+            api.destroy.assert_called_once()
+        for api in self.connections[3:]:
+            api._create.assert_not_called()
+        self.assertFalse(self.storage.frames)
+
+    def test_ten_channels_refuse_marketplace_adapter(self):
+        with self.assertRaisesRegex(ValueError, "simulated providers"):
+            self.pair(count=10, real=True)
+        self.assertFalse(self.created)
+        self.assertFalse(self.db.db.execute("SELECT 1 FROM workers").fetchone())
+
+    def test_isolated_recovery_after_host_loss(self):
+        # Capture a consistent one-job snapshot after a failed provider DELETE.
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.salad)
+        name = self.active
+        remote = self.root / "recovery.sqlite"
+        snapshot = Journal(remote)
+        self.db.db.backup(snapshot.db)
+        snapshot.close()
+        self.db.close()
+
+        # An independently opened copy can reconcile the exact receipt without
+        # any local images, in-process lease objects or a new rental.
+        recovery = Journal(remote, lambda: self.now.timestamp() + 7200)
+        self.addCleanup(recovery.close)
+        budget = Budget(recovery)
+        self.fail_delete = False
+        session = Mock()
+        session.request.side_effect = self.api
+        api = Salad(session, ["recovery-test-key", "org", "project"])
+        reconcile(api, budget, name, sleep=lambda _: None, require_receipt=True)
+        self.assertIsNone(self.active)
+        self.assertEqual(len(self.created), 1)
+        closed = recovery.db.execute("SELECT state,reserved FROM workers").fetchone()
+        self.assertEqual(closed["state"], "CLOSED")
+        self.assertGreater(closed["reserved"], 0)
+        self.assertEqual(recovery.status(self.key)["outstanding"], 0)
+        reconcile(api, budget, name, sleep=lambda _: None, require_receipt=True)
+        self.assertEqual(sum(call.args[0] == "DELETE" for call in session.request.call_args_list), 1)
+
+    def test_stale_recovery_snapshot_refuses_reused_name(self):
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.salad)
+        name = self.active
+        recovery = Journal(self.root / "stale.sqlite")
+        self.addCleanup(recovery.close)
+        self.db.db.backup(recovery.db)
+        self.db.close()
+        self.fail_delete = False
+        with (
+            patch.object(self.salad, "find", return_value=("new-receipt", True, None)),
+            patch.object(self.salad, "_delete") as delete,
+            self.assertRaisesRegex(CatalogError, "identity changed"),
+        ):
+            reconcile(self.salad, Budget(recovery), name, sleep=lambda _: None, require_receipt=True)
+        delete.assert_not_called()
+        self.assertEqual(recovery.db.execute("SELECT state FROM workers").fetchone()[0], "CLEANUP_REQUIRED")
+
+    def test_snapshot_without_receipt_never_adopts_by_name(self):
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        recovery = Journal(self.root / "early.sqlite")
+        self.addCleanup(recovery.close)
+        self.db.db.backup(recovery.db)
+        self.db.close()
+        # Simulate the last snapshot preceding the successful create response.
+        recovery.db.execute("UPDATE workers SET handle=NULL")
+        with (
+            patch.object(self.vast, "find") as find,
+            patch.object(self.vast, "_delete") as delete,
+            self.assertRaisesRegex(CatalogError, "lacks a receipt"),
+        ):
+            reconcile(self.vast, Budget(recovery), self.active, sleep=lambda _: None, require_receipt=True)
+        find.assert_not_called()
+        delete.assert_not_called()
+        self.assertEqual(recovery.db.execute("SELECT state FROM workers").fetchone()[0], "CLEANUP_REQUIRED")

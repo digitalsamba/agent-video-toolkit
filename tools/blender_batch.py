@@ -301,6 +301,14 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    funds = actions.add_parser("headroom", help="compare proposed holds with one provider journal offline")
+    funds.add_argument("--journal", required=True)
+    funds.add_argument("--provider", choices=("vast", "salad"), required=True)
+    funds.add_argument("--ceiling-usd", type=float, required=True)
+    funds.add_argument("--workers", type=int, required=True)
+    funds.add_argument("--seconds", type=int, required=True)
+    funds.add_argument("--hourly-usd", type=float, required=True, help="maximum combined hourly rate")
+    funds.add_argument("--fixed-usd", type=float, required=True, help="maximum extras per worker")
     estimate = actions.add_parser("plan", help="compare a job against a local offer snapshot")
     estimate.add_argument("job")
     source = estimate.add_mutually_exclusive_group()
@@ -321,8 +329,15 @@ def main(args):
 
             try:
                 with closing(Journal(args.journal, readonly=True)) as db:
-                    db.row(args.job)
-                    if args.action == "logs":
+                    if args.action == "headroom":
+                        from blender_budget import headroom
+
+                        result = headroom(
+                            db, provider=args.provider, ceiling=args.ceiling_usd, workers=args.workers,
+                            seconds=args.seconds, hourly=args.hourly_usd, fixed=args.fixed_usd,
+                        )
+                    elif args.action == "logs":
+                        db.row(args.job)
                         result = [dict(row) for row in db.db.execute(
                             "SELECT seq,at,kind,number FROM events WHERE job=? ORDER BY seq", (args.job,)
                         )]

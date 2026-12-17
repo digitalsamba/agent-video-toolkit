@@ -4,11 +4,13 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 33 | 0 | 0 | 2 | 2 | 1 | 4 |
+| 36 | 0 | 0 | 2 | 2 | 1 | 4 |
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). Block further Vast starts on CR-VAST-002. No account receipt for the unmatched request. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
 The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. CR-BENCH-003 delivered 140 passing frames across six attempts. Animated exposure and offline queue interruption checks passed. Live redelivery is unverified. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
+
+CR-SCHED-005 and CR-COST-003 passed the [offline fleet rehearsal](benchmarks/FLEET.md) and read-only reservation check. CR-TEST-005 passed a simulated host outage. Real failover remains unverified. Two workers remain the largest live test.
 
 ## Spend
 
@@ -47,3 +49,4 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * 135 focused tests passed. Live catalogue comparison returned both RunPod tiers, Vast and Salad. Modal requires a snapshot. The explicit example ranked Vast first in balanced mode at the observed prices. No rentals, input uploads or additional spend.
 * CR-TEST-004 passed the Vast controller crash and Salad cancellation drills. Eight deliveries passed. A first Vast allocation required spaced reconciliation. A late update after cancellation was fixed and verified on a fresh allocation. CR-COST-002 passed offline and live journal replay. PR 404 at a050944 and review follow-up. All 147 focused tests passed including the simulated ten-worker admission and watchdog loss drills. Six Vast upload keys passed the expiry sweep.
 * CR-SCHED-004 passed 157 focused tests. Six live deliveries, zero retries, both Salad groups absent. Earlier failed Salad start reconciled. Vast watchdog exhausted recovery without a matching rental. CR-VAST-002 is open.
+* 167 focused tests passed. Ten simulated channels survived one loss and assembled a 30-frame sequence. The five new concurrency cases passed 50 stress runs. A separate local replay retained all 30 Fireside reference checksums. No new spend.

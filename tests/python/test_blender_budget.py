@@ -239,3 +239,53 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(result["active_workers"], 0)
         self.assertEqual(result["valid"], 10)
         self.assertEqual(result["committed_usd"], 1.78334)
+
+    def test_headroom_matches_real_hold_and_retains_larger_receipt(self):
+        from blender_budget import headroom
+
+        values = {
+            "provider": "runpod", "ceiling": 0.30, "workers": 1, "seconds": 600,
+            "hourly": 1.01, "fixed": 0.01,
+        }
+        projection = headroom(self.db, **values)
+        self.assertEqual(projection["worker_hold_usd"], 0.178334)
+        self.assertEqual(self.db.db.execute("SELECT count(*) FROM workers").fetchone()[0], 0)
+        worker = self.b.reserve(self.key, self.offer, self.approval)
+        live = headroom(self.db, **values)
+        self.assertEqual(live["committed_usd"], projection["worker_hold_usd"])
+        self.assertEqual(live["shortfall_usd"], 0.056668)
+        self.assertFalse(live["fits_budget"])
+        self.assertTrue(live["requires_reconciliation"])
+        self.b.record(worker, "PROVISIONING", handle="private")
+        self.b.record(worker, "CLOSED", billed=0.36)
+        closed = headroom(self.db, **values)
+        self.assertEqual(closed["committed_usd"], 0.36)
+        self.assertEqual(closed["uncommitted_usd"], 0)
+        self.assertFalse(closed["requires_reconciliation"])
+        with self.assertRaises(ValueError):
+            headroom(self.db, **{**values, "provider": "salad"})
+
+    def test_headroom_cli(self):
+        import argparse
+        import io
+        import json
+        from contextlib import redirect_stdout
+
+        from blender_batch import add_parser, main
+
+        parser = argparse.ArgumentParser()
+        add_parser(parser.add_subparsers())
+        args = parser.parse_args([
+            "batch", "headroom", "--journal", str(self.path), "--provider", "salad",
+            "--ceiling-usd", "5", "--workers", "10", "--seconds", "600",
+            "--hourly-usd", "0.9", "--fixed-usd", "0.6",
+        ])
+        before = self.path.read_bytes()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(args), 0)
+        self.assertEqual(json.loads(out.getvalue())["shortfall_usd"], 2.5)
+        for field, value in (("workers", 0), ("seconds", -2), ("hourly_usd", float("nan")), ("fixed_usd", -1)):
+            with self.subTest(field=field), redirect_stdout(io.StringIO()):
+                self.assertEqual(main(argparse.Namespace(**{**vars(args), field: value})), 2)
+        self.assertEqual(self.path.read_bytes(), before)

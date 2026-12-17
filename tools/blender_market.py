@@ -301,13 +301,19 @@ def connect(provider):
         yield {"vast": Vast, "salad": Salad}[provider](session, args)
 
 
-def reconcile(api, budget, name, *, sleep=time.sleep):
+def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
     row = budget.journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
     if not row or row["provider"] != api.provider or not re.fullmatch("studio-[a-f0-9]{16}", name):
         raise ValueError("Unknown worker")
     if row["state"] == "CLOSED":
         return
     budget.record(name, "CLEANUP_REQUIRED")
+    if require_receipt:
+        if not row["handle"]:
+            raise CatalogError("Recovery snapshot lacks a receipt")
+        current = api.find(name, expected=row["handle"])
+        if not current or current[0] != row["handle"]:
+            raise CatalogError("Recovery identity changed or unavailable")
     if not row["handle"]:
         # Only an intent armed after a successful absence check may recover by name.
         if not budget.journal.db.execute(

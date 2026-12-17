@@ -31,3 +31,5 @@
 * CR-TEST-004 added a separate watchdog, exact receipt recovery, slower inventory reads and a cancellation fix. Five attempts and eight passing deliveries under D22. CR-COST-002 added read-only CLI reports and explicit settlement under D23. CR-SCHED-003 demonstrated ten simulated workers under a shared ceiling. See [the drill](benchmarks/CHANNEL.md).
 
 * CR-SCHED-004 added a supervised two-worker controller and isolated upload recovery under D24. [Paired results](benchmarks/PAIR.md) include six valid Salad deliveries, two interrupted starts and 157 passing tests. CR-VAST-002 retains the unmatched Vast hold.
+
+* CR-SCHED-005 exercised ten simulated marketplace channels through the same scheduler, including loss and assembly. CR-COST-003 added read-only reservation headroom. D25 and D26. CR-TEST-005 added recovery copy checks under D27. All 167 focused tests passed. See [fleet rehearsal](benchmarks/FLEET.md).

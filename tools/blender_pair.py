@@ -9,14 +9,14 @@ from tempfile import TemporaryDirectory
 
 from blender_budget import Budget
 from blender_channel import Channel
-from blender_market import _render_batches, allocation, connect
+from blender_market import Marketplace, _render_batches, allocation, connect
 from blender_session import lock
 from blender_state import Journal
 from blender_storage import PrivateStore
 
 
-def _check_pair(db, approval, offers, terms):
-    """Replay both holds on a snapshot before risking a partial launch."""
+def _check_holds(db, approval, offers, terms):
+    """Replay all holds on a snapshot before risking a partial launch."""
     with closing(Journal(":memory:", db.clock)) as trial:
         db.db.backup(trial.db)
         budget = Budget(trial)
@@ -34,11 +34,16 @@ def run_pair(approval, job, offers, terms, channel, *, sleep=time.sleep):
     if not path:
         raise ValueError("A durable worker journal is required")
 
+    offers = tuple(offers)
+    if len(offers) != 2:
+        raise ValueError("Live dispatch requires exactly two offers")
     with lock(Path(path + ".market.lock")):
-        return _run(approval, job, offers, terms, channel, sleep, path)
+        return _run(approval, job, offers, terms, channel, sleep, path, connector=connect)
 
 
-def _run(approval, job, offers, terms, channel, sleep, path):
+def _run(approval, job, offers, terms, channel, sleep, path, *, connector):
+    """Shared coordinator. Larger groups are exercised only with offline doubles."""
+    count = len(offers)
     db = channel.db
     doc = job.to_dict()
     key = doc["id"]
@@ -48,11 +53,12 @@ def _run(approval, job, offers, terms, channel, sleep, path):
         or channel.job != job
         or approval.job_id != key
         or approval.provider not in ("vast", "salad")
-        or len(offers) != 2
-        or opts["max_workers"] != 2
+        or not 2 <= count <= 10
+        or (count != 2 and connector is connect)
+        or opts["max_workers"] != count
         or opts["sensitivity"] != "public"
     ):
-        raise ValueError("Expected two supervised public workers on one journal")
+        raise ValueError("Expected matching supervised public workers on one journal")
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
         raise ValueError("Reconcile open workers before starting a pair")
     result = channel.queue.recover()
@@ -65,35 +71,41 @@ def _run(approval, job, offers, terms, channel, sleep, path):
     if db.row(key)["state"] not in ("QUEUED", "RENDERING"):
         return db.status(key)
     counts = db.status(key)["counts"]
-    if counts.get("LEASED") or counts.get("PENDING", 0) + counts.get("RETRY_PENDING", 0) <= opts["batch_size"]:
-        raise ValueError("Need two available batches")
-    _check_pair(db, approval, offers, terms)
+    pending = counts.get("PENDING", 0) + counts.get("RETRY_PENDING", 0)
+    if counts.get("LEASED") or pending <= (count - 1) * opts["batch_size"]:
+        raise ValueError("Need an available batch for every worker")
+    _check_holds(db, approval, offers, terms)
     stop = threading.Event()
-    first_created = threading.Event()
-    ready = threading.Barrier(2)
-    claimed = threading.Barrier(2)
+    # Each receipt permits exactly one successor. Keep the reservation/create
+    # window serial while allowing readiness polling and rendering to overlap.
+    receipts = [threading.Event() for _ in offers]
+    ready = threading.Barrier(count)
+    claimed = threading.Barrier(count)
 
     def abort():
         stop.set()
         ready.abort()
         claimed.abort()
-        first_created.set()
+        for receipt in receipts:
+            receipt.set()
 
     def serve(index):
         try:
-            if index and (not first_created.wait(120) or ready.broken):
-                raise RuntimeError("First submission failed")
+            if index and (not receipts[index - 1].wait(120) or stop.is_set()):
+                raise InterruptedError("Earlier submission failed")
             with (
                 closing(Journal(path, db.clock)) as local,
-                connect(approval.provider) as api,
+                connector(approval.provider) as api,
                 TemporaryDirectory(dir=channel.folder) as temp,
             ):
+                if count != 2 and isinstance(api, Marketplace):
+                    raise ValueError("Larger rehearsals require simulated providers")
                 budget = Budget(local)
                 store = PrivateStore(channel.client, channel.store.bucket, job, clock=local.clock, journal=local)
                 launch = Channel(job, channel.root, Path(temp), store)
                 with allocation(
                     api, budget, approval, job, offers[index], terms, launch,
-                    sleep=sleep, stop=stop, provisioned=None if index else first_created,
+                    sleep=sleep, stop=stop, provisioned=receipts[index],
                 ) as worker:
                     ready.wait(timeout=max(0, min(opts["idle_seconds"], worker.end - local.clock())))
                     budget.record(worker.name, "BUSY")
@@ -110,9 +122,9 @@ def _run(approval, job, offers, terms, channel, sleep, path):
             abort()
             raise
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=count) as pool:
         try:
-            futures = [pool.submit(serve, i) for i in range(2)]
+            futures = [pool.submit(serve, i) for i in range(count)]
             wait(futures)
         except BaseException:
             abort()

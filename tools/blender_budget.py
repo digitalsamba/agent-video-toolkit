@@ -32,6 +32,47 @@ def exposure(row):
     return max(row["reserved"], row["billed"] or 0)
 
 
+def worker_hold(hourly, extra_hourly, seconds, fixed):
+    rate = Decimal(str(hourly)) + Decimal(str(extra_hourly))
+    return units(rate * Decimal(str(seconds)) / 3600 + Decimal(str(fixed)), reserve=True)
+
+
+def headroom(journal, *, provider, ceiling, workers, hourly, seconds, fixed):
+    """Project full-duration holds for a new job. No price lookup or reservation."""
+    if type(workers) is not int or not 1 <= workers <= 100000:
+        raise ValueError("Invalid worker count")
+    if type(seconds) is not int or not 1 <= seconds <= 31536000:
+        raise ValueError("Invalid duration")
+    for value in (ceiling, hourly, fixed):
+        units(value)
+    if not hourly or not ceiling:
+        raise ValueError("Specify a positive hourly maximum and ceiling")
+    rows = journal.db.execute("SELECT provider,state,reserved,billed FROM workers").fetchall()
+    if any(w["provider"] != provider for w in rows):
+        raise ValueError("Use the matching single-provider journal")
+    cap = units(ceiling)
+    committed = sum(map(exposure, rows))
+    per_worker = worker_hold(hourly, 0, seconds, fixed)
+    total = committed + workers * per_worker
+    unresolved = sum(w["state"] != "CLOSED" for w in rows)
+    return {
+        "dry_run": True,
+        "provider": provider,
+        "workers": workers,
+        "open_workers": unresolved,
+        "ceiling_usd": cap / 1e6,
+        "committed_usd": committed / 1e6,
+        "uncommitted_usd": max(0, cap - committed) / 1e6,
+        "worker_hold_usd": per_worker / 1e6,
+        "new_holds_usd": workers * per_worker / 1e6,
+        "required_ceiling_usd": total / 1e6,
+        "shortfall_usd": max(0, total - cap) / 1e6,
+        "fits_budget": total <= cap,
+        "requires_reconciliation": bool(unresolved),
+        "note": "Reservation model only. No rental, capacity check or spending approval.",
+    }
+
+
 class Budget:
     def __init__(self, journal):
         self.journal = journal
@@ -65,9 +106,8 @@ class Budget:
             # Offer must bound all ancillary costs, including failed transfers and cleanup.
             if offer.get("bounded_extras") is not True:
                 raise ValueError("Unbounded ancillary charges")
-            rate = Decimal(str(opts["max_hourly_usd"])) + Decimal(str(offer["extra_usd_h"]))
-            amount = units(
-                rate * Decimal(str(end - now)) / 3600 + Decimal(str(offer["fixed_usd"])), reserve=True
+            amount = worker_hold(
+                opts["max_hourly_usd"], offer["extra_usd_h"], end - now, offer["fixed_usd"]
             )
             workers = list(db.execute("SELECT * FROM workers"))
             if any(w["state"] in ("INTENT", "CLEANUP_REQUIRED") for w in workers):

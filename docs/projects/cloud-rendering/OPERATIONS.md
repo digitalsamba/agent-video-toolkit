@@ -154,3 +154,26 @@ The controller locks the journal for marketplace dispatch and rehearses both res
 On interruption, check both workers and reconcile by exact name and receipt. Preserve all holds. Queue recovery skips active owners. Wait for worker teardown before recovering abandoned uploads. Inspect completed frames and outstanding leases, then choose a single worker if only one batch remains. A missing creation receipt and empty inventory still require operator review. Never invent a receipt or change an uncertain hold to zero. A console check must include the correct provider account, time range and exact private label from the journal.
 
 If a worker fails after both have started rendering, the survivor may claim pending work within its existing reservation, deadline and retry limits. A failed call can leave a completed job. Inspect status and worker cleanup before resuming. A worker that already ran out of work will not restart. Locks and holds cover one journal on one host. Separate provider journals require separate approval limits and independent checks.
+
+## Reservation headroom
+
+Use the original single-provider controller journal. This offline calculation opens it read-only and needs no credentials. Supply the actual approved ceiling. The example uses the [rehearsal assumptions](benchmarks/FLEET.md).
+
+```sh
+uv run tools/blender_render.py batch headroom --journal "$JOURNAL" --provider salad \
+  --ceiling-usd 5 --workers 10 --seconds 600 --hourly-usd 0.90 --fixed-usd 0.60
+```
+
+The hourly argument includes all hourly extras. Fixed USD covers one worker's bounded ancillary costs. Each full-duration hold rounds up to micro-USD. The journal contribution sums the larger of each hold and posted charge, including closed rentals. Settlement does not release a hold. Never pool journals, substitute an empty journal or raise a ceiling to make a plan fit.
+
+The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller remains limited to two live workers.
+
+## If the controller host is lost
+
+The watchdog runs separately on the same host. It cannot cover a power loss, a network outage or unavailable credentials. The following is an operator procedure for a supervised incident. Only simulations have exercised the separate recovery copy.
+
+1. Stop dispatch and prevent the original controller from restarting. Confirm the provider account, organisation and project independently. Check the provider console for current rentals and pending starts. An old copy can omit recent workers.
+2. Use a trusted, access-controlled SQLite backup made with the SQLite backup API. Never rely on a raw copy of a running database. A journal contains private project metadata. Keep it off public storage and use independent authorised credentials on the recovery machine. Do not copy a credentials file into a job package.
+3. For each confirmed worker compare its exact provider ID and full random name with the original receipt. When using the internal blender_market.reconcile function on a recovery copy, set require_receipt=True. This mode refuses to adopt by name. A missing receipt, a renamed worker, an unavailable inventory or a different provider ID requires direct account review. Do not issue speculative deletes or replacement rentals.
+4. Verify absence and billing independently, retaining the original holds. Save the evidence privately. A recovery copy cannot update the original journal. Keep the original fenced until reconciled. Never run two schedulers on divergent copies. Inspect pending transfers and completed frames against the authoritative journal and repeat the expiry sweep.
+5. Without an accessible backup, check the provider account directly and escalate uncertain ownership. No off-host replication, independent monitoring, automatic failover or provider-side expiry is installed. Before unattended operation, verify a separately authenticated recovery path and external deadline enforcement under a real host outage.
