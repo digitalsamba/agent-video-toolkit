@@ -977,7 +977,9 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         result = self.pair(count=4, reduced=True, staggered=True)
         self.assertEqual(result["state"], "COMPLETED")
         self.assertEqual(self.batch_job.to_dict()["execution"]["max_workers"], 10)
-        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0], 4)
+        count = self.db.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0]
+        self.assertIn(count, range(1, 5))
+        self.assertEqual(count, sum(api._create.call_count for api in self.connections))
 
     def test_ten_channels_smaller_barrier_refused(self):
         with self.assertRaisesRegex(ValueError, "Expected ten"):
@@ -1001,7 +1003,47 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertEqual(self.pair(count=10, supervised=True, staggered=True)["state"], "COMPLETED")
         self.assertEqual(sorted(self.storage.frames), list(range(1, 31)))
         for api in self.connections:
-            api.destroy.assert_called_once()
+            self.assertEqual(api.destroy.call_count, api._create.call_count)
+            self.assertLessEqual(api._create.call_count, 1)
+
+    def test_staggered_last_claim_during_admission(self):
+        from blender_market import _WavePreflight
+
+        # Hold the first worker in CLEANUP_REQUIRED while the second checks work.
+        cleaning = threading.Event()
+        skipped = threading.Event()
+        verify = _WavePreflight.verify
+        reserve = Budget.reserve
+        calls = 0
+
+        def delay_teardown(*args, **kwargs):
+            cleaning.set()
+            self.assertTrue(skipped.wait(10))
+
+        def delay_admission(wave, job, root):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                self.connections[0].destroy.side_effect = delay_teardown
+            else:
+                self.assertTrue(cleaning.wait(10))
+            verify(wave, job, root)
+
+        def observe(budget, *args, **kwargs):
+            try:
+                return reserve(budget, *args, **kwargs)
+            finally:
+                if cleaning.is_set():
+                    skipped.set()
+
+        with patch.object(_WavePreflight, "verify", delay_admission), patch.object(Budget, "reserve", observe):
+            result = self.pair(count=10, supervised=True, staggered=True)
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(calls, 2)
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0], 1)
+        for api in self.connections[1:]:
+            api._create.assert_not_called()
+            api.destroy.assert_not_called()
 
     def test_ten_channels_staggered_loss_before_last_receipt(self):
         # The second manifest check must not prevent the first group delivering a frame.

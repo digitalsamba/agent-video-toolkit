@@ -4,7 +4,7 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 49 | 0 | 0 | 2 | 1 | 1 | 5 |
+| 49 | 0 | 0 | 2 | 1 | 1 | 6 |
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). D28 verified no active Vast rental for the unmatched request. No historical receipt or release of funds. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 

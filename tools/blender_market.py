@@ -450,7 +450,7 @@ class _WavePreflight:
 @contextmanager
 def allocation(
     api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
-    alternates=(), wave=None,
+    alternates=(), wave=None, require_work=False,
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
@@ -508,7 +508,10 @@ def allocation(
     ):
         raise ValueError("Unpinned worker")
     check_peer()
-    name = budget.reserve(key, offer, approval, address=fresh.address)
+    name = budget.reserve(key, offer, approval, address=fresh.address, require_work=require_work)
+    if name is None:
+        yield None
+        return
     submitted = False
     try:
         if api.find(name) is not None:

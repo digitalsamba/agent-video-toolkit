@@ -124,6 +124,7 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
         for spare in alternates:
             _check_holds(db, approval, (*offers[:-1], spare), terms)
     stop = threading.Event()
+    drained = threading.Event()
     # Each receipt permits exactly one successor. Keep the reservation/create
     # window serial while allowing readiness polling and rendering to overlap.
     receipts = [threading.Event() for _ in offers]
@@ -142,6 +143,8 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
             receipt_wait = opts["provision_seconds"] if supervised else 120
             if index and (not receipts[index - 1].wait(receipt_wait) or stop.is_set()):
                 raise InterruptedError("Earlier submission failed")
+            if drained.is_set():
+                return
             with (
                 closing(Journal(path, db.clock)) as local,
                 connector(approval.provider) as api,
@@ -155,7 +158,14 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
                 with allocation(
                     api, budget, approval, job, offers[index], terms, launch,
                     sleep=sleep, stop=stop, provisioned=receipts[index], alternates=alternates, wave=wave,
+                    require_work=staggered,
                 ) as worker:
+                    if worker is None:
+                        # Release waiting successors without aborting active renders.
+                        drained.set()
+                        for receipt in receipts[index:]:
+                            receipt.set()
+                        return
                     if not staggered:
                         ready.wait(timeout=max(0, min(opts["idle_seconds"], worker.end - local.clock())))
                     budget.record(worker.name, "BUSY")

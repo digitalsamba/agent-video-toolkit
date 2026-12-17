@@ -77,7 +77,7 @@ class Budget:
     def __init__(self, journal):
         self.journal = journal
 
-    def reserve(self, key, offer, approval, *, address=None):
+    def reserve(self, key, offer, approval, *, address=None, require_work=False):
         with self.journal.transaction() as db:
             job = self.journal.load(key)
             doc = job.to_dict()
@@ -97,6 +97,13 @@ class Budget:
             row = self.journal.row(key)
             if row["state"] not in ("QUEUED", "RENDERING"):
                 raise ValueError("Job closed")
+            # A staggered peer can claim the last batch while we fetch a quote.
+            # Test this under the same write lock that would commit the hold.
+            if require_work and not db.execute(
+                "SELECT 1 FROM frames WHERE job=? AND state IN ('PENDING','RETRY_PENDING') LIMIT 1",
+                (key,),
+            ).fetchone():
+                return None
             end = (row["started"] if row["started"] is not None else now) + opts["max_seconds"]
             if "deadline" in opts:
                 end = min(end, _utc(opts["deadline"]).timestamp())
