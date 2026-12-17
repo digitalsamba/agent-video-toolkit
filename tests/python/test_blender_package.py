@@ -107,6 +107,21 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frame 1"):
             preflight(RenderJob(json.dumps(doc)), out, out, resolve=True)
 
+    def test_embedded_shader_script(self):
+        self.build(
+            LIBRARY
+            + """
+material = bpy.data.materials.new("scripted")
+material.use_nodes = True
+material.use_fake_user = True
+node = material.node_tree.nodes.new("ShaderNodeScript")
+node.script = bpy.data.texts.new("internal")
+bpy.ops.wm.save_as_mainfile(filepath=str(root / "scene.blend"))
+"""
+        )
+        with self.assertRaisesRegex(ValueError, "script"):
+            package(self.src / "scene.blend", self.root / "unsafe", config())
+
     def test_unbaked_collection_instance(self):
         self.build(INSTANCE)
         with self.assertRaisesRegex(ValueError, "disk bake"):

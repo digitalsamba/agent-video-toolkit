@@ -152,6 +152,17 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.db.status(self.key)["counts"]["FAILED"], 1)
         self.assertEqual(self.db.claim(self.key, "three")[0].frame, 2001)
 
+    def test_distinguish_local_disk_failure_from_cleanup(self):
+        from unittest.mock import patch
+
+        self.client.get_object.return_value = {"Body": io.BytesIO(self.data)}
+        with patch.object(self.outputs, "publish", side_effect=OSError("disk full")):
+            counts = self.queue.recover()
+        self.assertEqual((counts["io_failed"], counts["cleanup_failed"]), (1, 0))
+        self.client.delete_object.assert_not_called()
+        with patch.object(self.queue.store, "fetch", side_effect=StaleLease()):
+            self.assertEqual(self.queue.recover()["discarded"], 1)
+
     def test_expiry_during_validation(self):
         from unittest.mock import patch
 

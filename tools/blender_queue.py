@@ -8,6 +8,10 @@ from blender_state import Lease, StaleLease
 from blender_storage import MAX_GRANT_SECONDS, private_errors
 
 
+class CleanupError(OSError):
+    """Publication and cleanup have separate recovery paths."""
+
+
 class QueueTransfers:
     """Bind an upload to a claimed frame. A queue receipt alone never completes work."""
 
@@ -63,7 +67,10 @@ class QueueTransfers:
             return url
 
     def _cleanup(self, lease):
-        self.store.revoke(lease)
+        try:
+            self.store.revoke(lease)
+        except OSError:
+            raise CleanupError("Could not remove output") from None
         with self.db.transaction() as conn:
             conn.execute(
                 "UPDATE queue_outputs SET cleaned=1 WHERE token=?", (lease.token,)
@@ -93,6 +100,9 @@ class QueueTransfers:
             path = Path(tmp) / "delivery.png"
             try:
                 self.store.fetch(lease, path, row["sha"], row["size"])
+            except StaleLease:
+                self._cleanup(lease)
+                return "discarded"
             except OSError:
                 return "pending"
             try:
@@ -120,10 +130,18 @@ class QueueTransfers:
             JOIN frames USING(job,number) WHERE job=? AND bucket_hash=? AND cleaned=0""",
             (self.store.job, self.store.bucket_hash),
         ).fetchall()
-        counts = {"accepted": 0, "pending": 0, "discarded": 0, "cleanup_failed": 0}
+        counts = {
+            "accepted": 0,
+            "pending": 0,
+            "discarded": 0,
+            "cleanup_failed": 0,
+            "io_failed": 0,
+        }
         for row in rows:
             try:
                 counts[self.collect(Lease(*row))] += 1
-            except OSError:
+            except CleanupError:
                 counts["cleanup_failed"] += 1
+            except OSError:
+                counts["io_failed"] += 1
         return counts

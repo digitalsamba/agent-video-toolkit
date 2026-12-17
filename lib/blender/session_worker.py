@@ -199,8 +199,11 @@ def package_info(scene, baked):
         raise ValueError("Pack or convert image sequences and tiles first")
     if any(item.is_sequence for item in [*bpy.data.cache_files, *bpy.data.volumes]):
         raise ValueError("Convert file sequences to a single baked cache")
+    trees = list(bpy.data.node_groups)
+    for owners in (bpy.data.materials, bpy.data.worlds, bpy.data.lights):
+        trees.extend(owner.node_tree for owner in owners if owner.node_tree is not None)
     if any(node.type in {"SIMULATION_INPUT", "SIMULATION_OUTPUT", "BAKE", "SCRIPT"}
-           for group in bpy.data.node_groups for node in group.nodes):
+           for group in trees for node in group.nodes):
         raise ValueError("Convert simulation or script nodes to external geometry")
     caches = []
     if scene.rigidbody_world:
