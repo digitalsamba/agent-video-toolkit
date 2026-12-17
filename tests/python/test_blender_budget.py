@@ -123,3 +123,119 @@ class BudgetTests(unittest.TestCase):
         second = self.b.reserve(self.key, self.offer, self.approval)
         self.assertNotEqual(second, w)
         self.assertEqual(self.b.audit("runpod", lambda: [])[0]["status"], "UNRESOLVED")
+
+    def test_cost_snapshot(self):
+        import sqlite3
+
+        from blender_dispatch import report
+        from blender_reporting import display
+
+        worker = self.b.reserve(self.key, self.offer, self.approval)
+        self.b.record(worker, "PROVISIONING", handle="private-receipt")
+        self.b.record(worker, "READY")
+        self.b.record(worker, "BUSY")
+        lease = self.db.claim(self.key, worker)[0]
+        self.now += 10
+        self.db.finish(lease, error="TRANSFER")
+        self.b.record(worker, "CLEANUP_REQUIRED")
+        with self.assertRaises(ValueError):
+            self.b.settle(worker, 0.1)
+        snap = Journal(self.path, lambda: self.now, readonly=True)
+        try:
+            view = report(snap, self.key)
+            self.assertEqual(view["cleanup_required"], 1)
+            self.assertEqual(view["failed_attempts"], 1)
+            self.assertAlmostEqual(view["estimated_failed_lease_usd"], 10 * 0.91 / 3600)
+            self.assertNotIn("private-receipt", str(view))
+            self.assertIn("cleanup required 1", display(view))
+            with self.assertRaises(sqlite3.OperationalError):
+                snap.db.execute("DELETE FROM workers")
+        finally:
+            snap.close()
+        self.b.record(worker, "CLOSED", billed=0.01)
+        self.assertIsNone(report(self.db, self.key)["settled_usd"])
+        self.b.settle(worker, 0.02)
+        view = report(self.db, self.key)
+        self.assertEqual(view["settled_usd"], 0.02)
+        self.assertIsNone(view["settled_per_frame_usd"])
+        self.assertGreater(view["committed_usd"], 0.02)
+        self.b.record(worker, "CLOSED", billed=0.03)
+        self.assertIsNone(report(self.db, self.key)["settled_usd"])
+
+    def test_paid_report_cli(self):
+        import io
+        import json
+        from argparse import Namespace
+        from contextlib import redirect_stdout
+
+        from blender_batch import main
+
+        worker = self.b.reserve(self.key, self.offer, self.approval)
+        self.b.record(worker, "PROVISIONING", handle="hidden")
+        self.b.record(worker, "READY")
+        self.b.record(worker, "BUSY")
+        lease = self.db.claim(self.key, worker)[0]
+        self.now += 3
+        self.db.finish(lease, digest="1" * 64)
+        self.b.record(worker, "CLOSED")
+        self.b.settle(worker, 0.02)
+        for action in ("report", "logs", "status"):
+            output = io.StringIO()
+            args = Namespace(action=action, journal=self.path, job=self.key, text=action == "status")
+            with redirect_stdout(output):
+                self.assertEqual(main(args), 0)
+            self.assertNotIn("hidden", output.getvalue())
+            if action == "report":
+                self.assertEqual(json.loads(output.getvalue())["settled_per_frame_usd"], 0.02)
+            elif action == "logs":
+                self.assertEqual(json.loads(output.getvalue())[-1]["kind"], "SETTLED")
+            else:
+                self.assertIn("1/1 frames", output.getvalue())
+
+    def test_ten_worker_shared_ceiling(self):
+        import threading
+
+        from blender_dispatch import report
+
+        args = fixture()
+        args["execution"].update(max_workers=11, budget_usd=2, providers=["salad"], sensitivity="public")
+        job = RenderJob.resolve(**args, frames=list(range(1, 34)))
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "salad", "EU", 1.80, self.approval.expires)
+        offer = quote(provider="salad", capacity=11, bounded_extras=True)
+        inventory = []
+        for i in range(10):
+            worker = self.b.reserve(key, offer, approval)
+            self.b.record(worker, "PROVISIONING", handle=str(i))
+            self.b.record(worker, "READY")
+            self.b.record(worker, "BUSY")
+            inventory.append(dict(name=worker, id=str(i)))
+        with self.assertRaisesRegex(ValueError, "Budget"):
+            self.b.reserve(key, offer, approval)
+        barrier = threading.Barrier(10, timeout=15)
+
+        def claim(item):
+            db = Journal(self.path, lambda: self.now)
+            try:
+                barrier.wait()
+                return db.claim(key, item["name"])
+            finally:
+                db.close()
+
+        with concurrent.futures.ThreadPoolExecutor(10) as pool:
+            batches = list(pool.map(claim, inventory))
+        self.assertEqual(len({x.frame for batch in batches for x in batch}), 30)
+        for batch in batches:
+            self.db.finish(batch[0], digest="b" * 64)
+        self.db.cancel(key)
+        self.assertEqual(report(self.db, key)["cleanup_required"], 10)
+
+        def remove(handle):
+            inventory[:] = [item for item in inventory if item["id"] != handle]
+
+        self.b.audit("salad", lambda: inventory.copy(), remove)
+        self.assertFalse(inventory)
+        result = report(self.db, key)
+        self.assertEqual(result["active_workers"], 0)
+        self.assertEqual(result["valid"], 10)
+        self.assertEqual(result["committed_usd"], 1.78334)

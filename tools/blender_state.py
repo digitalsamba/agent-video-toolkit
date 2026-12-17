@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS workers(
  id TEXT PRIMARY KEY, job TEXT REFERENCES jobs(id), provider TEXT, gpu TEXT,
  state TEXT, started REAL, deadline REAL, seen REAL, handle TEXT,
  reserved INTEGER NOT NULL, billed INTEGER, ended REAL);
+CREATE TABLE IF NOT EXISTS worker_prices(
+ worker TEXT PRIMARY KEY REFERENCES workers(id), hourly REAL, retrieved TEXT, settled INTEGER);
+CREATE TABLE IF NOT EXISTS market_submissions(worker TEXT PRIMARY KEY REFERENCES workers(id));
 """
 
 
@@ -51,8 +54,15 @@ class StaleLease(ValueError):
 
 
 class Journal:
-    def __init__(self, path, clock=time.time):
+    def __init__(self, path, clock=time.time, *, readonly=False):
         self.clock = clock
+        if readonly:
+            from pathlib import Path
+
+            self.db = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, isolation_level=None)
+            self.db.row_factory = sqlite3.Row
+            self.db.execute("BEGIN")
+            return
         self.db = sqlite3.connect(path, isolation_level=None, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")

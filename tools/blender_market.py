@@ -38,6 +38,10 @@ def _offer(provider, now, rate, capacity, cpu, ram, vram, source, **terms):
     )
 
 
+class Transient(CatalogError):
+    """Retry reads and teardown only. Never repeat a create."""
+
+
 class Marketplace:
     def __init__(self, session, args):
         self.session = session
@@ -56,6 +60,8 @@ class Marketplace:
             )
             if missing and response.status_code == 404:
                 return None
+            if response.status_code in (408, 429) or response.status_code >= 500:
+                raise Transient("Marketplace temporarily unavailable")
             if response.status_code not in (200, 201, 202, 204):
                 raise CatalogError(f"Marketplace {method} returned HTTP {response.status_code}")
             if method == "DELETE":
@@ -63,7 +69,9 @@ class Marketplace:
             data = response.json()
             if isinstance(data, dict):
                 return data
-        except (requests.RequestException, ValueError):
+        except requests.RequestException:
+            raise Transient("Marketplace transport failed") from None
+        except ValueError:
             pass
         raise CatalogError("Marketplace request failed or returned invalid data")
 
@@ -71,22 +79,31 @@ class Marketplace:
         """Never delete by fuzzy label or after an ownership mismatch."""
         absent = 0
         deleted = False
+        failures = 0
         for _ in range(15):
-            current = self.find(name, expected=handle)
-            if current and current[0] != handle:
-                raise CatalogError("Worker identity changed")
-            if not deleted and (current or self.provider == "vast"):
-                # Vast deletes by immutable receipt ID even on a lagging list.
-                # A Salad name is reusable and must first resolve to our receipt.
-                self._delete(name, handle)
-                deleted = True
-            elif not current and deleted:
-                absent += 1
-                if absent >= 5:
-                    return
-            else:
+            try:
+                current = self.find(name, expected=handle)
+                if current and current[0] != handle:
+                    raise CatalogError("Worker identity changed")
+                if not deleted and (current or self.provider == "vast"):
+                    # Vast deletes by immutable receipt ID even on a lagging list.
+                    # A Salad name is reusable and must first resolve to our receipt.
+                    self._delete(name, handle)
+                    deleted = True
+                elif not current and deleted:
+                    absent += 1
+                    if absent >= 5:
+                        return
+                else:
+                    absent = 0
+            except Transient:
                 absent = 0
-            sleep(2)
+                failures += 1
+                if failures >= 4:
+                    raise
+                sleep(5 * 2**failures)
+                continue
+            sleep(6 if self.provider == "vast" else 3)
         raise CatalogError("Worker removal unconfirmed")
 
 
@@ -166,6 +183,8 @@ class Salad(Marketplace):
             self._call("DELETE", "/" + name, missing=True)
         elif current:
             raise CatalogError("Group identity changed")
+        else:
+            raise Transient("Group not visible after stop")
 
 
 class Vast(Marketplace):
@@ -193,6 +212,7 @@ class Vast(Marketplace):
                     and row["cpu_ram"] >= 17000
                     and row["disk_space"] >= 30
                     and row["disk_bw"] > 300
+                    and 0 <= row["storage_cost"] <= 1
                     and row["inet_down"] >= 300
                     and row["inet_up"] >= 100
                     and 0 <= row["inet_down_cost"] <= 0.02
@@ -289,8 +309,28 @@ def reconcile(api, budget, name, *, sleep=time.sleep):
         return
     budget.record(name, "CLEANUP_REQUIRED")
     if not row["handle"]:
-        raise CatalogError("Unconfirmed create. Reconcile exact identity before retrying")
-    api.destroy(name, row["handle"], sleep=sleep)
+        # Only an intent armed after a successful absence check may recover by name.
+        if not budget.journal.db.execute(
+            "SELECT 1 FROM market_submissions WHERE worker=?", (name,)
+        ).fetchone():
+            raise CatalogError("Unconfirmed create without submission marker")
+        for _ in range(15):
+            try:
+                current = api.find(name)
+                if current:
+                    handle = current[0]
+                    if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
+                        raise CatalogError("Invalid recovered receipt")
+                    budget.record(name, "CLEANUP_REQUIRED", handle=handle)
+                    break
+            except Transient:
+                pass
+            sleep(2)
+        else:
+            raise CatalogError("Unconfirmed create. Reconcile exact identity before retrying")
+    else:
+        handle = row["handle"]
+    api.destroy(name, handle, sleep=sleep)
     budget.record(name, "CLOSED")
 
 
@@ -298,6 +338,7 @@ def reconcile(api, budget, name, *, sleep=time.sleep):
 def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
+    from blender_watchdog import guard
 
     doc = job.to_dict()
     key = doc["id"]
@@ -338,34 +379,52 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
         with launch.prepare(job, row) as worker:
             if budget.due(row, db.clock()) or db.clock() >= now.timestamp() + 120:
                 raise TimeoutError("Worker preparation expired")
-            submitted = True
-            handle = api._create(fresh, name, image, worker.command, worker.env)
-            if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
-                raise CatalogError("Invalid creation receipt")
-            budget.record(name, "PROVISIONING", handle=handle)
-            while db.clock() < worker.end and not budget.due(row, db.clock()):
-                current = api.find(name)
-                if current:
-                    if current[0] != handle:
-                        raise CatalogError("Worker identity changed")
-                    rate = current[2]
-                    if (
-                        api.provider == "vast"
-                        and (current[1] or rate is not None)
-                        and (not _positive(rate) or rate > offer["gpu_usd_h"])
-                    ):
-                        raise CatalogError("Allocated rate changed")
-                    if current[1]:
-                        budget.record(name, "READY")
-                        budget.record(name, "BUSY")
-                        yield worker
-                        return
-                sleep(2)
-            raise TimeoutError("Worker provisioning expired")
+            with guard(db, name) as child:
+                try:
+                    with db.transaction() as conn:
+                        if (
+                            child.poll() is not None
+                            or budget.due(row, db.clock())
+                            or db.clock() >= now.timestamp() + 120
+                            or db.clock() >= worker.end
+                        ):
+                            raise RuntimeError("Worker guard expired")
+                        conn.execute("INSERT INTO market_submissions(worker) VALUES(?)", (name,))
+                    submitted = True
+                    handle = api._create(fresh, name, image, worker.command, worker.env)
+                    if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
+                        raise CatalogError("Invalid creation receipt")
+                    budget.record(name, "PROVISIONING", handle=handle)
+                    while db.clock() < worker.end and not budget.due(row, db.clock()):
+                        if child.poll() is not None:
+                            raise RuntimeError("Cleanup watchdog exited")
+                        try:
+                            current = api.find(name)
+                        except Transient:
+                            sleep(15)
+                            continue
+                        if current:
+                            if current[0] != handle:
+                                raise CatalogError("Worker identity changed")
+                            rate = current[2]
+                            if (
+                                api.provider == "vast"
+                                and (current[1] or rate is not None)
+                                and (not _positive(rate) or rate > offer["gpu_usd_h"])
+                            ):
+                                raise CatalogError("Allocated rate changed")
+                            if current[1]:
+                                budget.record(name, "READY")
+                                budget.record(name, "BUSY")
+                                yield worker
+                                return
+                        sleep(6)
+                    raise TimeoutError("Worker provisioning expired")
+                finally:
+                    if submitted:
+                        reconcile(api, budget, name, sleep=sleep)
     finally:
-        if submitted:
-            reconcile(api, budget, name, sleep=sleep)
-        else:
+        if not submitted:
             budget._release_unallocated(name, "NOT_SUBMITTED")
 
 
@@ -401,15 +460,20 @@ def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.
                 while batch:
                     lease = batch.pop(0)
                     try:
-                        if worker.render(lease, batch, sleep=sleep) != "accepted":
+                        result = worker.render(lease, batch, sleep=sleep)
+                        if db.row(key)["state"] == "CANCELLED":
+                            return db.status(key)
+                        if result != "accepted":
                             raise RuntimeError("Invalid worker output")
-                    except (Exception, KeyboardInterrupt):
+                        budget.record(worker.name, "BUSY")
+                    except (Exception, KeyboardInterrupt) as exc:
+                        if isinstance(exc, ValueError) and db.row(key)["state"] == "CANCELLED":
+                            return db.status(key)
                         try:
                             db.finish(lease, error="TRANSFER")
                         except StaleLease:
                             pass
                         raise
-                    budget.record(worker.name, "BUSY")
             finally:
                 db.release(batch)
     db.refresh(key)

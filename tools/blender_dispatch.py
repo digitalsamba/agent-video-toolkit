@@ -217,6 +217,9 @@ def report(db, key):
         posted_per_frame_usd=posted / valid if valid and posted is not None else None,
         workers=[{k: w[k] for k in ("provider", "gpu", "state", "seen", "deadline")} for w in workers],
     )
+    from blender_reporting import enrich
+
+    enrich(db, key, status, workers)
     return status
 
 

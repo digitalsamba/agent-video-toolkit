@@ -136,6 +136,7 @@ class MarketplaceTests(unittest.TestCase):
                         "cpu_ram": 32000,
                         "disk_space": 40,
                         "disk_bw": 900,
+                        "storage_cost": 0.3,
                         "inet_down": 800,
                         "inet_up": 200,
                         "inet_down_cost": 0.01,
@@ -229,7 +230,8 @@ class MarketplaceTests(unittest.TestCase):
             ceiling,
             "2026-12-17T01:00:00Z",
         )
-        with patch("blender_batch.preflight"):
+        with patch("blender_batch.preflight"), patch("blender_watchdog.guard") as guard:
+            guard.return_value.__enter__.return_value.poll.return_value = None
             return run_worker(
                 api,
                 self.budget,
@@ -268,7 +270,44 @@ class MarketplaceTests(unittest.TestCase):
         reconcile(self.vast, self.budget, row["id"], sleep=lambda _: None)
         self.assertIsNone(self.active)
 
+    def test_lost_receipt(self):
+        self.fail_create = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.salad)
+        self.assertIsNone(self.active)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual((row["state"], row["handle"]), ("CLOSED", "receipt"))
+        self.assertGreater(row["reserved"], 0)
+
+    def test_retry_inventory(self):
+        from blender_market import Transient
+
+        with (
+            patch.object(self.vast, "find", side_effect=[Transient(), None] + [None] * 5),
+            patch.object(self.vast, "_delete") as delete,
+        ):
+            self.vast.destroy("ours", "42", sleep=lambda _: None)
+            delete.assert_called_once()
+
+    def test_stop_without_delete(self):
+        with (
+            patch.object(self.salad, "find", side_effect=[("42", True, None)] + [None] * 15),
+            patch.object(self.salad, "_call") as call,
+            self.assertRaises(CatalogError),
+        ):
+            self.salad.destroy("ours", "42", sleep=lambda _: None)
+        self.assertEqual([x.args[0] for x in call.call_args_list], ["POST"])
+
     def test_uncertain_create(self):
+        original = self.api
+
+        def lost(*args, **kwargs):
+            try:
+                return original(*args, **kwargs)
+            finally:
+                self.active = None
+
+        self.session.request.side_effect = lost
         self.fail_create = True
         with self.assertRaisesRegex(CatalogError, "Unconfirmed"):
             self.execute(self.salad)
@@ -504,13 +543,13 @@ class MarketplaceTests(unittest.TestCase):
             "CR_TASK": "task",
             "VAST_API_KEY": "private-key",
         }
-        task = {"request": {"frame": 1}, "reply": "metadata", "token": "one"}
+        task = {"request": {"frame": 1}, "reply": "https://example.org/metadata", "token": "one"}
         reads = [
             io.BytesIO(json.dumps(spec).encode()),
             io.BytesIO(source),
             ConnectionResetError(),
             io.BytesIO(json.dumps(task).encode()),
-            io.BytesIO(b'{"token":"one","output":"put"}'),
+            io.BytesIO(b'{"token":"one","output":"https://example.org/put"}'),
             TimeoutError(),
             TimeoutError(),
             TimeoutError(),
@@ -523,14 +562,101 @@ class MarketplaceTests(unittest.TestCase):
         with (
             patch.dict(os.environ, env, clear=True),
             patch.object(market_worker.urllib.request, "urlopen", side_effect=reads),
-            patch.object(market_worker, "upload") as put,
+            patch.object(market_worker.http.client, "HTTPSConnection") as https,
             patch.object(market_worker.time, "sleep"),
             patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
             self.assertRaises(TimeoutError),
         ):
+            https.return_value.getresponse.return_value.status = 200
             market_worker.run()
+        put = https.return_value.request
         self.assertNotIn("VAST_API_KEY", start.call_args.kwargs["env"])
         self.assertEqual(put.call_count, 2)
-        self.assertEqual(put.call_args.args[:2], ("put", self.storage.png))
-        self.assertEqual(json.loads(put.call_args_list[0].args[1])["frame"], 1)
+        self.assertEqual(put.call_args.args, ("PUT", "/put"))
+        self.assertEqual(put.call_args.kwargs["body"], self.storage.png)
+        self.assertEqual(json.loads(put.call_args_list[0].kwargs["body"])["frame"], 1)
         proc.kill.assert_called_once()
+
+    def test_controller_pipe_loss(self):
+        import subprocess
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        # A separate interpreter reopens the durable journal with no cloud credentials.
+        code = """
+import sys
+from contextlib import nullcontext
+from unittest.mock import Mock
+from blender_watchdog import watch, Journal
+db = Journal(sys.argv[1], lambda: float(sys.argv[3]))
+api = Mock(provider="vast")
+watch(db, sys.argv[2], sys.stdin, lambda: print("ready", flush=True),
+      connector=lambda provider: nullcontext(api), sleep=lambda _: None)
+assert api.destroy.call_args.args == (sys.argv[2], "42")
+"""
+        with subprocess.Popen(
+            [sys.executable, "-c", code, str(self.root / "state"), row["id"], str(self.db.clock())],
+            cwd=Path(__file__).resolve().parents[2] / "tools",
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        ) as child:
+            self.assertEqual(child.stdout.readline(), b"ready\n")
+            child.stdin.close()
+            self.assertEqual(child.wait(timeout=10), 0)
+        self.assertEqual(self.db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
+
+    def test_watchdog_deadline_with_controller_still_alive(self):
+        import os
+        from contextlib import nullcontext
+
+        from blender_watchdog import watch
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.salad)
+        self.fail_delete = False
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.db.clock = lambda: row["deadline"] + 1
+        read, write = os.pipe()
+        with os.fdopen(read) as pipe, os.fdopen(write, "w"):
+            watch(self.db, row["id"], pipe, lambda: None,
+                  connector=lambda _: nullcontext(self.salad), sleep=lambda _: None)
+        self.assertIsNone(self.active)
+        self.assertEqual(self.db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
+
+    def test_unarmed_intent_never_adopts_a_rental(self):
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        self.db.db.execute("DELETE FROM market_submissions")
+        self.db.db.execute("UPDATE workers SET handle=NULL")
+        self.fail_delete = False
+        with patch.object(self.vast, "find") as find, self.assertRaises(CatalogError):
+            reconcile(self.vast, self.budget, self.active, sleep=lambda _: None)
+        find.assert_not_called()
+        self.assertIsNotNone(self.active)
+
+    def test_cancel_after_publish(self):
+        render = self.channel.render
+
+        def cancel(*args, **kwargs):
+            result = render(*args, **kwargs)
+            self.db.cancel(self.key)
+            return result
+
+        with patch.object(self.channel, "render", side_effect=cancel):
+            result = self.execute(self.salad)
+        self.assertEqual(result["state"], "CANCELLED")
+        self.assertEqual(result["counts"], {"COMPLETED": 1, "CANCELLED": 1})
+        self.assertIsNone(self.active)
+
+    def test_cancel_during_transfer(self):
+        def cancel(lease, *args, **kwargs):
+            self.db.cancel(self.key)
+            self.db.renew([lease])
+
+        with patch.object(self.channel, "render", side_effect=cancel):
+            result = self.execute(self.vast)
+        self.assertEqual(result["state"], "CANCELLED")
+        self.assertIsNone(self.active)

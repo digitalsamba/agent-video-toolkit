@@ -273,6 +273,9 @@ def add_parser(sub):
     for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
         parser = actions.add_parser(op, help="Local CPU reference job: " + op)
         parser.add_argument("job")
+        if op in ("report", "status", "logs"):
+            parser.add_argument("--journal", help="read a controller SQLite journal using job UUID")
+            parser.add_argument("--text", action="store_true", help="print a human-readable summary")
         if op == "assemble":
             parser.add_argument("--clips", action="store_true")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
@@ -310,7 +313,24 @@ def add_parser(sub):
 
 def main(args):
     try:
-        if args.action == "providers":
+        if getattr(args, "journal", None):
+            from contextlib import closing
+            import sqlite3
+            from blender_state import Journal
+            from blender_dispatch import report
+
+            try:
+                with closing(Journal(args.journal, readonly=True)) as db:
+                    db.row(args.job)
+                    if args.action == "logs":
+                        result = [dict(row) for row in db.db.execute(
+                            "SELECT seq,at,kind,number FROM events WHERE job=? ORDER BY seq", (args.job,)
+                        )]
+                    else:
+                        result = report(db, args.job)
+            except sqlite3.Error:
+                raise ValueError("Cannot read controller journal") from None
+        elif args.action == "providers":
             result = providers()
         elif args.action == "preflight":
             from blender_preflight import check
@@ -380,7 +400,11 @@ def main(args):
                         if db.row(key)["state"] == "CANCELLED":
                             (root / "cancel").touch()
                     result = report(db, key)
-        print(json.dumps(result, indent=2, allow_nan=False))
+        if getattr(args, "text", False):
+            from blender_reporting import display
+            print(display(result))
+        else:
+            print(json.dumps(result, indent=2, allow_nan=False))
         return 0
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
         print(json.dumps({"error": str(exc)}))

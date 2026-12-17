@@ -4,13 +4,15 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 31 | 0 | 1 | 2 | 2 | 1 | 2 |
+| 33 | 0 | 0 | 3 | 1 | 1 | 3 |
 
-CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. Next is CR-COST-002 for reporting. Live marketplace execution still requires the separate verification gate. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
+CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. Next is per-worker recovery isolation before scaling. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
 The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. CR-BENCH-003 delivered 140 passing frames across six attempts. Animated exposure and offline queue interruption checks passed. Live redelivery is unverified. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
 ## Spend
+
+Separate [channel drill](benchmarks/CHANNEL.md) approval on 2026-12-17. USD 5 each on Vast and Salad. Retain USD 1.50 and USD 2.25 respectively. Five rentals verified absent. Final bills pending. No new starts planned.
 
 Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Provisional $0.131356 including marketplace and earlier failures. Retain $0.206488 in RunPod reservations plus $0.062709 reported by Modal. No live pilot resources. Six [finalist attempts](benchmarks/FINALISTS.md) used all planned starts. Retain $5.40 in separate holds pending settlement. Model $0.142559, updated mixed estimate $0.154818. No active trial resources. Keep each stage separate. Requote and record commitments before rental.
 
@@ -41,3 +43,4 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * CR-BENCH-003 passed 102 focused tests including repeated accounting and offline request replay. Two full trials per provider. The controller cancelled one allocation and one upload failed. All six rentals confirmed absent.
 * 116 focused tests passed for CR-CORE-004, CR-STOR-001 and CR-SAL-002. Replayed all 30 finalist requests offline. Generated a linked texture fixture and assembled a three-frame cloth bake. Simulated interrupted delivery, late acknowledgement, restart, cancellation and deletion failure. No new cloud use.
 * 135 focused tests passed. Live catalogue comparison returned both RunPod tiers, Vast and Salad. Modal requires a snapshot. The explicit example ranked Vast first in balanced mode at the observed prices. No rentals, input uploads or additional spend.
+* CR-TEST-004 passed the Vast controller crash and Salad cancellation drills. Eight deliveries passed. A first Vast allocation required spaced reconciliation. A late update after cancellation was fixed and verified on a fresh allocation. CR-COST-002 passed offline and live journal replay. The 145 focused tests passed plus a separate ten-worker reservation drill.

@@ -91,6 +91,10 @@ class Budget:
                           VALUES(?,?,?,?,'INTENT',?,?,?,?)""",
                 (worker, key, approval.provider, offer["gpu"], now, end, now, amount),
             )
+            db.execute(
+                "INSERT INTO worker_prices(worker,hourly,retrieved) VALUES(?,?,?)",
+                (worker, offer["gpu_usd_h"] + offer["extra_usd_h"], offer["retrieved"]),
+            )
             self.journal.event(key, "RESERVED")
             return worker
 
@@ -153,6 +157,21 @@ class Budget:
                 (state, handle, now, charge, now if state == "CLOSED" else None, worker),
             )
             self.journal.event(row["job"], state)
+
+    def settle(self, worker, total_usd):
+        """Controller only. Pass a verified final attributable total, never an interim bill."""
+        total = units(total_usd, reserve=True)
+        with self.journal.transaction() as db:
+            row = db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
+            if not row or row["state"] != "CLOSED" or total < (row["billed"] or 0):
+                raise ValueError("Check final worker receipt")
+            db.execute(
+                """INSERT INTO worker_prices(worker,settled) VALUES(?,?)
+                   ON CONFLICT(worker) DO UPDATE SET settled=excluded.settled""",
+                (worker, total),
+            )
+            db.execute("UPDATE workers SET billed=? WHERE id=?", (total, worker))
+            self.journal.event(row["job"], "SETTLED")
 
     def due(self, row, now):
         job = self.journal.row(row["job"])
