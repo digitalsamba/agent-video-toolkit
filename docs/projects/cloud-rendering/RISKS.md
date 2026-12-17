@@ -1,0 +1,26 @@
+# Risk register
+
+Initial qualitative ratings on 2026-12-17. All remain open until mitigations have evidence.
+
+| ID | Risk | Likelihood | Impact | Mitigation | Task |
+|---|---|---|---|---|---|
+| R01 | API drift | Medium | High | Pin contracts, replay responses, reject missing fields | CR-ARCH-002 |
+| R02 | Stale prices or delayed charges | High | High | Expire quotes, hold reservations through settlement | CR-COST-001 |
+| R03 | Stock loss | High | Medium | Requote and cap queue time, approved fallback only | CR-SCHED-002 |
+| R04 | Disappearing worker | High | High | Lease generations and immediate durable upload | CR-SCHED-001 |
+| R05 | Repeated transfers or retained disk | Medium | High | Model both directions, cache and verify deletion | CR-STOR-002 |
+| R06 | VRAM exhaustion | Medium | High | Measure peak with headroom and reject undersized devices | CR-WORK-001 |
+| R07 | Incompatible build or GPU driver | Medium | High | Pin image and check Cycles backend before accepting work | CR-WORK-001 |
+| R08 | Different camera, denoising or temporal artefacts | Medium | High | Final settings hash, golden frames, adjacent playback | CR-TEST-001 |
+| R09 | Private content or credentials exposed | Medium | Critical | Deny unapproved placement, scoped URLs, redaction tests | CR-SEC-001 |
+| R10 | Lost create response or failed deletion | Medium | Critical | Durable intent, independent timer, paginated audit, block spend | CR-RUN-002 |
+| R11 | Excess infrastructure | Medium | Medium | One controller, measure before adding storage or services | CR-ARCH-002 |
+| R12 | Duplicate or malicious result | Medium | High | Bound decoding, controller-only publication, trusted spot checks | CR-CORE-003 |
+| R13 | Unbaked dynamics | Medium | High | Reject sequential inputs and check shuffled renders | CR-STOR-001 |
+| R14 | Existing tests depend on local GPU access | High | Medium | Separate host contracts from clean Blender integration tests | CR-TEST-001 |
+
+## Trust and placement
+
+Before upload classify assets, including faces, voices, metadata and embedded files. Default deny. Record approved provider, cloud class, region, retention, rights and manifest. Check processing terms, subprocessors, transfer arrangements, deletion and any required GDPR review with the project owner. Include storage, logs and backups in placement checks. Block sensitive runs if placement cannot be enforced.
+
+Managed services still handle plaintext. A consumer or marketplace host may observe inputs and executable state or forge results. Signed URLs limit scope and duration only. Use public fixtures for those trials. Separate credentials per controller, disable public fallbacks, scrub query strings and headers and never put secrets in images, logs or job JSON. Expire grants on cancellation and reconcile staged objects.

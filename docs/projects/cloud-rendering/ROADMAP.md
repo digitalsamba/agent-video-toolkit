@@ -1,0 +1,14 @@
+# Delivery gates
+
+Only phase 0 has evidence of completion. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
+
+| Phase | Requires | Exit evidence |
+|---|---|---|
+| 0 Discovery | Checkout and public sources | Inventory, gaps, trade-offs, historical costs, trial plan and handoff checked |
+| 1 Foundation | 0 | Offline plan, immutable settings, restartable state, capability tests, worker parity and single Secure adapter exercised with simulated transport. Live proof requires approval. |
+| 2 Recovery | 1 | Dynamic batches, manifest, fenced publication, cancellation and successful local sequence assembly after injected failures. Prove aggregate reservations before parallel paid workers. |
+| 3 Feasibility | 2 and explicit authorisations | Compare reference, Modal, SaladCloud and Vast.ai on matched public frames. Record trials or evidence of incompatibility. Missing permission leaves a trial blocked. |
+| 4 Integration | Validated candidates and maintenance owner | Select viable adapters, live discovery, comparable history, pricing and human report. If neither candidate qualifies, publish the evidence. |
+| 5 Selection | 4 | Explain all policies, fit and deadline filters, fallback, accounting and budget refusal in tests |
+| 6 Release | 5 | Run full animation, inject failures, reconcile resources and costs, publish migration, operational and comparison notes. Review all SPEC gates. |
+| 7 Future | Stable release and new scope | Research only after a measured gap justifies work |

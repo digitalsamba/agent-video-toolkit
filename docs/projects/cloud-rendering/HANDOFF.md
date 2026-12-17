@@ -1,0 +1,19 @@
+# Start here
+
+Build resumable Blender Cycles rendering on top of existing tools. Discovery is complete. Begin phase 1 with **CR-CORE-001**. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [backlog](BACKLOG.md), [spec](SPEC.md), [assessment](ASSESSMENT.md) and [decisions](DECISIONS.md). Mark the task IN_PROGRESS before implementation. Update evidence, status and this file after each increment.
+
+1. Inspect `git status -sb` and `git log -3 --oneline`. Discovery branch docs/cloud-rendering-discovery started at 7e38d7a, 13 commits behind cached origin/main. Review changes before integration. No push.
+2. Start with a pure Python job validator and synthetic fixtures. Read lib/blender/compile.py build, kit.setup_render, timeline.Timeline, tools/blender_session.py assets and tools/blender_render.py encode_clips. Resolve actual render settings. Keep the existing session lock and review profiles untouched.
+3. Exercise offline commands from the toolkit root. Use a clean Blender configuration with local GPU access for integration tests. Run copy lint and review the diff.
+
+```sh
+export UV_CACHE_DIR="$PWD/scratch/uv-cache"
+export BLENDER_USER_CONFIG="$PWD/scratch/cr-clean-config"
+mkdir -p "$BLENDER_USER_CONFIG"
+uv run --offline --no-sync docs/blender/benchmarks/costs.py
+uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_blender*.py' -k test_blender_session -k test_blender_costs -k TimelineTests -k HostSideTests -k test_blender_diagnostics -k test_the_product_shot_example
+uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_modal*.py'
+uv run --offline --no-sync tools/copy_lint.py docs/projects/cloud-rendering/*.md docs/projects/cloud-rendering/*/*.md
+```
+
+[Benchmark approval](benchmarks/README.md) is $2 smoke and $6 separately for finalists, $8 total. Zero spent or provisioned here. Never infer a new allowance on restart. Check the ledger before use. No private asset approval. Verify scoped [local setup](research/setup.md) without displaying credentials. No keys needed for phase 1. Confirm maintained integration route before hosted adapter coding. No external issue authorised. See [roadmap](ROADMAP.md) for gates. Discovery changes are documentation and ignore rules only. The local credentials template and scratch diagnostics stay untracked.

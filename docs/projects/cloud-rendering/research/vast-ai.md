@@ -1,0 +1,9 @@
+# Vast.ai feasibility
+
+Public documentation checked 2026-12-17. The [4090 page](https://vast.ai/pricing/gpu/RTX-4090) returned no current offers in the retrieved view. This does not establish global scarcity. No authenticated offer price or capacity observed. [Instance costs](https://docs.vast.ai/guides/instances/pricing) combine rental USD/hour, host storage and both traffic directions. Storage continues when stopped. Capture the full offer with disk size, transfer rates and timestamp or report unknown. Never use a zero quote.
+
+Use the [Python SDK](https://docs.vast.ai/sdk/python/quickstart) search_offers, create_instance by offer ID, show_instance until ready and destroy_instance. [Offer filters](https://docs.vast.ai/cli/reference/search-offers) include reliability, verification, gpu_ram, gpu_max_power, driver, direct ports, duration, disk_bw and inet_down/up. Require enough effective CPU, RAM, disk, region and transfer headroom. Record measured clocks, power and throughput. An offer may disappear before rental. Requote without blindly repeating an ambiguous create.
+
+Start with one verified [on-demand instance](https://docs.vast.ai/guides/instances/choosing/instance-types) and the same 4090 input and image as Secure. Validate Docker launch overrides, GPU libraries, host identity and scoped access before transfer. Exercise interruption and lease expiry offline before testing bids. Bid eviction can strand disk charges. Destroy all owned test instances and verify disappearance and invoice. Require a bounded cleanup mechanism before running unattended.
+
+Host verification and uptime scores cannot protect plaintext from the machine owner. Public fixtures only. Keep account keys off the host and verify returned images independently. Advance only after a matched total-cost win or meaningful capacity advantage with repeatable cleanup. Compatibility, reliability and savings remain open.
