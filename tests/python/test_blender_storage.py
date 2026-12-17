@@ -217,3 +217,13 @@ class StorageTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=1"):
             store.sweep_revoked()
         client.head_object.assert_called_once()
+
+        # A transport timeout can have an explicit null response.
+        timeout = TimeoutError("sensitive endpoint")
+        timeout.response = None
+        client.delete_object.side_effect = None
+        client.head_object.reset_mock()
+        client.head_object.side_effect = [timeout, {}]
+        with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=1"):
+            store.sweep_revoked()
+        self.assertEqual(client.head_object.call_count, 2)

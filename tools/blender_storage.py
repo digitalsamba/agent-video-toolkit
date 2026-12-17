@@ -42,6 +42,12 @@ MAX_GRANT_SECONDS = 600
 SWEEP_GRACE_SECONDS = 60
 
 
+def _missing_object(exc):
+    response = getattr(exc, "response", None)
+    error = response.get("Error") if isinstance(response, dict) else None
+    return isinstance(error, dict) and error.get("Code") in ("404", "NoSuchKey")
+
+
 class PrivateStore:
     """Controller only. Pass the configured private S3 client or a fake."""
 
@@ -71,7 +77,7 @@ class PrivateStore:
                 try:
                     head = self.client.head_object(**target)
                 except Exception as exc:
-                    if getattr(exc, "response", {}).get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
+                    if not _missing_object(exc):
                         raise
                 else:
                     if head.get("Metadata", {}).get("sha256") == sha:
@@ -180,7 +186,7 @@ class PrivateStore:
             try:
                 self.client.head_object(**target)
             except Exception as exc:
-                if getattr(exc, "response", {}).get("Error", {}).get("Code") in ("404", "NoSuchKey"):
+                if _missing_object(exc):
                     verified += 1
                 else:
                     failures += 1
