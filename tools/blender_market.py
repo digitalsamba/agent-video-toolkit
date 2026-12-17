@@ -324,8 +324,9 @@ def reconcile(api, budget, name, *, sleep=time.sleep):
                     budget.record(name, "CLEANUP_REQUIRED", handle=handle)
                     break
             except Transient:
-                pass
-            sleep(2)
+                sleep(15)
+                continue
+            sleep(6 if api.provider == "vast" else 3)
         else:
             raise CatalogError("Unconfirmed create. Reconcile exact identity before retrying")
     else:
@@ -416,6 +417,7 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
                             if current[1]:
                                 budget.record(name, "READY")
                                 budget.record(name, "BUSY")
+                                worker.watchdog = child
                                 yield worker
                                 return
                         sleep(6)
@@ -458,6 +460,8 @@ def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.
                 break
             try:
                 while batch:
+                    if worker.watchdog.poll() is not None:
+                        raise RuntimeError("Cleanup watchdog exited")
                     lease = batch.pop(0)
                     try:
                         result = worker.render(lease, batch, sleep=sleep)

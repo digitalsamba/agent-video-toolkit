@@ -1,6 +1,6 @@
 # Start here
 
-Continue resumable Blender Cycles rendering from PR 403 merged at 5af6165. Check the cleanup drill branch and PR before editing. Review [channel evidence](benchmarks/CHANNEL.md), D22 and D23. CR-TEST-004 awaits settlement. CR-COST-002 and CR-SCHED-003 passed. Next isolate worker recovery under CR-SCHED-004 with offline doubles. One worker must never collect or revoke another active worker's upload. Do not start a fleet on this evidence. No private inputs.
+Continue resumable Blender Cycles rendering from PR 403 merged at 5af6165. Check PR 404 on feat/blender-cleanup-drill before editing. Review [channel evidence](benchmarks/CHANNEL.md), D22 and D23. CR-TEST-004 awaits settlement. CR-COST-002 and CR-SCHED-003 passed. Next isolate worker recovery under CR-SCHED-004 with offline doubles. One worker must never collect or revoke another active worker's upload. Do not start a fleet on this evidence. No private inputs.
 
 The owner approved USD 5 separately for Vast and Salad for this stage. Retain USD 1.50 and USD 2.25 respectively. All five rentals absent. Private journals under scratch/cr33/{vast,salad}/state.db. Never rerun rental scripts. Use [read-only reports](OPERATIONS.md#read-controller-journals). Check posted charges and scoped grant sweeps. Verify host-independent cleanup before unattended use. Review tools/blender_watchdog.py, blender_market.py, blender_reporting.py and blender_queue.py. Prior approvals below are historical.
 

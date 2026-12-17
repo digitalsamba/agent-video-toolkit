@@ -37,6 +37,10 @@ def watch(db, name, pipe, ready, *, connector=connect, sleep=time.sleep):
                 break
             if select.select([pipe], [], [], 1)[0]:
                 break  # Controller exited or explicitly closed the pipe.
+        # No create is permitted before the atomic marker. Do not take over
+        # an unsubmitted hold when startup fails and the owner closes its pipe.
+        if not db.db.execute("SELECT 1 FROM market_submissions WHERE worker=?", (name,)).fetchone():
+            return
         for attempt in range(3):
             try:
                 reconcile(api, budget, name, sleep=sleep)

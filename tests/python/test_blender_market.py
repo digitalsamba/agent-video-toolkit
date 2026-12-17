@@ -660,3 +660,18 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             result = self.execute(self.vast)
         self.assertEqual(result["state"], "CANCELLED")
         self.assertIsNone(self.active)
+
+    def test_dead_watchdog_stops_next_frame(self):
+        render = self.channel.render
+
+        def lose_guard(*args, **kwargs):
+            result = render(*args, **kwargs)
+            self.channel.watchdog.poll.return_value = 1
+            return result
+
+        with patch.object(self.channel, "render", side_effect=lose_guard), self.assertRaisesRegex(
+            RuntimeError, "watchdog exited"
+        ):
+            self.execute(self.vast)
+        self.assertIsNone(self.active)
+        self.assertEqual(self.db.status(self.key)["counts"], {"COMPLETED": 1, "PENDING": 1})
