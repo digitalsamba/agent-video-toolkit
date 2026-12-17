@@ -1,0 +1,170 @@
+"""Read-only inventory checks against private local fixtures and simulated provider pages."""
+
+import argparse
+import io
+import json
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
+from blender_batch import add_parser, main
+from blender_state import Journal
+from test_blender_job import RenderJob, fixture
+
+
+def response(payload, status=200):
+    reply = Mock(status_code=status, links={})
+    reply.json.return_value = payload
+    return reply
+
+
+def page(items, total, token=None):
+    return {
+        "success": True, "instances": items, "total_instances": total,
+        "instances_found": len(items), "next_token": token,
+    }
+
+
+class ResourceAuditTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.path = self.root / "private.db"
+        self.db = Journal(self.path)
+        self.addCleanup(self.db.close)
+        self.key = self.db.submit(RenderJob.resolve(**fixture(), frames=[1]))
+        self.parser = argparse.ArgumentParser()
+        add_parser(self.parser.add_subparsers())
+        credentials = patch("blender_market.credentials", return_value=(["private-secret"], []))
+        self.creds = credentials.start()
+        self.addCleanup(credentials.stop)
+        http = patch("requests.Session.request")
+        self.http = http.start()
+        self.addCleanup(http.stop)
+
+    def worker(self, i, handle, state="CLOSED", provider="vast", *, overdue=False):
+        name = f"studio-{i:016x}"
+        self.db.db.execute(
+            """INSERT INTO workers(id,job,provider,state,started,deadline,seen,handle,reserved)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (name, self.key, provider, state, 10, 20 if overdue else time.time() + 300, 11, handle, 100000),
+        )
+        return name
+
+    def check(self, provider="vast", *, snapshot=None, ok=False):
+        opts = ["--live"]
+        if snapshot is not None:
+            path = self.root / "private.json"
+            path.write_text(json.dumps(snapshot))
+            opts = ["--inventory", str(path)]
+        args = self.parser.parse_args(["batch", "audit", "--journal", str(self.path), "--provider", provider, *opts])
+        before = self.path.read_bytes()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(args)
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, 0 if ok else 2, result)
+        self.assertIs(result["ok"], ok)
+        self.assertEqual(before, self.path.read_bytes())
+        for secret in ("studio-", "private", self.key, str(self.root), "987654321"):
+            self.assertNotIn(secret, out.getvalue())
+        for call in self.http.call_args_list:
+            self.assertEqual(call.args[0], "GET")
+            self.assertFalse(call.kwargs["allow_redirects"])
+        return result
+
+    def test_vast_pages_and_identity_conflicts(self):
+        closed = self.worker(1, "987654321")
+        active = self.worker(2, "2", "BUSY")
+        self.worker(3, "3", "BUSY")
+        overdue = self.worker(4, "4", "BUSY", overdue=True)
+        self.worker(5, "5", "READY")
+        ambiguous = self.worker(6, "6")
+        self.worker(7, None)
+        first = [{"id": 987654321, "label": closed}, {"id": 2, "label": active}, {"id": 3, "label": "private"}]
+        second = [{"id": 4, "label": overdue}, {"id": 6, "label": ambiguous}, {"id": 7, "label": ambiguous},
+                  {"id": 8, "label": None}, {"id": 9, "label": "studio-aaaaaaaaaaaaaaaa"}]
+        self.http.side_effect = [response(page(first, 8, "private-token")), response(page(second, 8))]
+        result = self.check()
+        self.assertEqual(result["counts"], {
+            "CLOSED_VISIBLE": 1, "ACTIVE": 1, "MISMATCH": 1, "DUE": 1, "MISSING": 1,
+            "AMBIGUOUS": 1, "UNCONFIRMED": 1,
+        })
+        self.assertEqual((result["untracked"], result["untracked_studio"]), (2, 1))
+        self.assertEqual(self.http.call_args_list[1].kwargs["params"]["after_token"], "private-token")
+
+    def test_incomplete_or_inconsistent_never_reports_absence(self):
+        self.worker(1, "1")
+        item = {"id": 9, "label": "private"}
+        for replies in (
+            [response(page([], 0), 206)],
+            [response(page([], 1))],
+            [response(page([item], 2, "a")), requests.Timeout("private")],
+            [response(page([item], 2, "a")), response(page([item], 2, "a"))],
+            [response(page([item, item], 2))],
+            [response(page([item], 2, "a")), response(page([], 1))],
+            [response({"instances": []})],
+            [response(page([{"id": True, "label": None}], 1))],
+        ):
+            with self.subTest(pages=len(replies)):
+                self.http.side_effect = replies
+                result = self.check()
+                self.assertIn("error", result)
+                self.assertNotIn("visible", result)
+
+    def test_salad_only_expected_project_collection(self):
+        self.creds.return_value = (["private-key", "private-org", "private-project"], [])
+        name = self.worker(1, "private-receipt", provider="salad")
+        self.http.return_value = response({"items": [{"name": name, "id": "private-receipt"}]})
+        self.assertEqual(self.check("salad")["counts"], {"CLOSED_VISIBLE": 1})
+        self.assertTrue(self.http.call_args.args[1].endswith("/projects/private-project/containers"))
+        self.http.return_value = response({"items": [], "next_token": "private-token"})
+        self.assertIn("error", self.check("salad"))
+        self.http.return_value = response({"items": []})
+        self.assertEqual(self.check("salad", ok=True)["visible"], 0)
+
+    def test_offline_snapshot_and_stale_refusal(self):
+        self.worker(1, "1")
+        snapshot = {
+            "provider": "vast", "resources": [], "total": 0, "complete": True, "captured": "2025-01-01T00:00:00Z",
+        }
+        self.assertEqual(self.check(snapshot=snapshot, ok=True)["source"], "snapshot")
+        for change in ({"complete": False}, {"total": 1}, {"provider": "salad"}, {"captured": "1970-01-01T00:00:01Z"}):
+            self.assertIn("error", self.check(snapshot={**snapshot, **change}))
+        self.creds.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_missing_credentials_and_mismatched_selection(self):
+        self.worker(1, "1")
+        self.assertIn("error", self.check("salad"))
+        self.creds.assert_not_called()
+        self.creds.return_value = ([""], ["VAST_API_KEY"])
+        self.assertIn("error", self.check())
+        self.http.assert_not_called()
+
+    def test_closed_missing_receipt_holds_and_no_untracked_adoption(self):
+        self.worker(1, None)
+        self.http.return_value = response(page([], 0))
+        self.assertEqual(self.check()["counts"], {"UNCONFIRMED": 1})
+        self.db.db.execute("UPDATE workers SET reserved=0,billed=0")
+        self.check(ok=True)
+        self.http.return_value = response(page([{"id": 8, "label": "studio-aaaaaaaaaaaaaaaa"}], 1))
+        self.assertEqual(self.check()["untracked_studio"], 1)
+
+    def test_missing_journal_never_created(self):
+        self.path = self.root / "missing.db"
+        self.assertFalse(self.path.exists())
+        args = self.parser.parse_args(["batch", "audit", "--journal", str(self.path), "--provider", "vast", "--live"])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(args), 2)
+        self.assertFalse(self.path.exists())
+        self.http.assert_not_called()

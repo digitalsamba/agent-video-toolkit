@@ -1,6 +1,6 @@
 # Start here
 
-Read AGENTS.md, CLAUDE.md, STATUS.md, BACKLOG.md, D32 through D43 and [RELEASE](RELEASE.md). Inspect git status and check the PR for docs/blender-release-review based on aca8b51. PR 412 merged. CR-TEST-007 completed the review. CR-TEST-002 remains open. Next implement CR-CORE-007 read-only resource audit with provider doubles, then CR-COST-005. No paid starts, private uploads, account changes or releases of holds. Require Opus CLI review and merge.
+Read AGENTS.md, CLAUDE.md, STATUS.md, BACKLOG.md, D32 through D44 and [RELEASE](RELEASE.md). Inspect git status and check the PR for feat/blender-resource-audit based on a38fdec. PR 413 merged. CR-TEST-007 completed the review. CR-TEST-002 remains open. CR-CORE-007 passed simulated and live read-only checks. Continue CR-COST-005. No paid starts, private uploads, account changes or releases of holds. Require Opus CLI review and merge.
 
 Use the clean environment and offline commands in [Film and fault checks](RELEASE.md#film-and-fault-checks). Check for skipped Blender tests. 205 focused Blender and 17 Modal tests passed. Storage audit showed no warnings. [Operations](OPERATIONS.md) covers snapshots, retention and scoped cleanup. Local film at scratch/cr43-film/Fireside.mp4. Full decode and all 348 PNGs verified. Preserve the benchmark despite two audio warnings.
 

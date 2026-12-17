@@ -47,7 +47,7 @@ class Marketplace:
         self.session = session
         self.args = args
 
-    def _call(self, method, path, *, body=None, params=None, missing=False):
+    def _call(self, method, path, *, body=None, params=None, missing=False, listing=False):
         try:
             response = self.session.request(
                 method,
@@ -58,6 +58,8 @@ class Marketplace:
                 timeout=(4, 30 if method in ("PUT", "POST") else 10),
                 allow_redirects=False,
             )
+            if listing and (response.status_code != 200 or response.links.get("next")):
+                raise CatalogError("Incomplete inventory response")
             if missing and response.status_code == 404:
                 return None
             if response.status_code in (408, 429) or response.status_code >= 500:
@@ -120,6 +122,12 @@ class Salad(Marketplace):
         key, org, project = args
         self.headers = {"Salad-Api-Key": key}
         self.base = f"https://api.salad.com/api/public/organizations/{org}/projects/{project}/containers"
+
+    def audit_inventory(self):
+        data = self._call("GET", "", listing=True)
+        if set(data) != {"items"} or not isinstance(data["items"], list):
+            raise CatalogError("Incomplete Salad inventory")
+        return [{"id": item["id"], "name": item["name"]} for item in data["items"]]
 
     def quotes(self, now):
         gpu, tiers, quotas = _salad(self.session, *self.args, details=True)
@@ -199,6 +207,35 @@ class Vast(Marketplace):
     def __init__(self, session, args):
         super().__init__(session, args)
         self.headers = {"Authorization": "Bearer " + args[0]}
+
+    def audit_inventory(self):
+        params = {"select_cols": json.dumps(["id", "label"])}
+        result = []
+        total = None
+        seen = set()
+        for _ in range(50):
+            data = self._call("GET", "/v1/instances/", params=params, listing=True)
+            page = data["instances"]
+            if total is None:
+                total = _count(data["total_instances"])
+            if (
+                data["success"] is not True or not isinstance(page, list)
+                or _count(data["total_instances"]) != total
+                or _count(data["instances_found"]) != len(page)
+                or len(result) + len(page) > total
+            ):
+                raise CatalogError("Inconsistent Vast inventory")
+            result.extend({"id": str(_count(r["id"])), "name": r["label"]} for r in page)
+            token = data["next_token"]
+            if token is None:
+                if len(result) != total:
+                    raise CatalogError("Truncated Vast inventory")
+                return result
+            if not isinstance(token, str) or not token or token in seen or not page:
+                raise CatalogError("Invalid Vast cursor")
+            seen.add(token)
+            params = {**params, "after_token": token}
+        raise CatalogError("Incomplete Vast inventory")
 
     def review_absence(self, journal, name, *, reviewed_receipts, prior_receipt_files=()):
         """One-off operator review on the original account. Never release funds.

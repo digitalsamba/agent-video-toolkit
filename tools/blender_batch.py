@@ -302,6 +302,12 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    audit = actions.add_parser("audit", help="compare a controller journal with marketplace inventory")
+    audit.add_argument("--provider", choices=("salad", "vast"), required=True)
+    audit.add_argument("--journal", required=True)
+    inventory_source = audit.add_mutually_exclusive_group(required=True)
+    inventory_source.add_argument("--live", action="store_true", help="read the configured account")
+    inventory_source.add_argument("--inventory", help="private offline inventory snapshot")
     retention = actions.add_parser("retention", help="review shared input references offline without deletion")
     retention.add_argument("--journal", required=True, action="append", help="repeat for each controller journal")
     retention.add_argument("--retain-days", required=True, type=int)
@@ -392,6 +398,12 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "audit":
+            from blender_audit import audit
+
+            result = audit(args.provider, args.journal, args.inventory)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["ok"] else 2
         if args.action == "retention":
             from blender_storage import retention_report
 
