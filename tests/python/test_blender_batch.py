@@ -308,6 +308,7 @@ class AssemblyTests(unittest.TestCase):
                     (controller / "blobs" / current).write_bytes(b"partial")
                     self.assertEqual(main(args), 2)
                 self.assertEqual(before, journal.read_bytes())
+                self.assertEqual((controller / "blobs" / current).read_bytes(), b"partial")
 
 
 class FrameQualityTests(unittest.TestCase):

@@ -36,3 +36,4 @@
 
 * CR-COST-004 and CR-VAST-002 reconciled the account inventory and retained all prior holds under D28. CR-SCHED-006 and CR-VAST-003 tested four-worker admission under D29 and D30. Salad completed 30 frames. Vast stopped on changed offers. See [trial evidence](benchmarks/FOUR.md).
 * CR-CORE-005 added controller assembly from a read-only journal under D31. 171 focused tests passed including frame repair, soundtrack checks and alternate offer selection.
+* CR-SCHED-007 applied PR 408 feedback to reserve checks for spare listings, the review lock and assembly tests. 174 focused Blender tests and 17 Modal tests passed. No further rentals.

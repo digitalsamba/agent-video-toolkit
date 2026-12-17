@@ -201,6 +201,17 @@ class Vast(Marketplace):
         Supply independently reviewed instance IDs for the whole UTC day.
         Only an idle account with a positively matched ledger qualifies.
         """
+        from pathlib import Path
+
+        from blender_session import lock
+
+        path = journal.db.execute("PRAGMA database_list").fetchone()[2]
+        if not path:
+            raise ValueError("A durable worker journal is required")
+        with lock(Path(path + ".market.lock")):
+            self._review_locked(journal, name, reviewed_receipts, prior_receipt_files)
+
+    def _review_locked(self, journal, name, reviewed_receipts, prior_receipt_files):
         row = journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
         now = journal.clock()
         if (

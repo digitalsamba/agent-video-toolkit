@@ -87,6 +87,16 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
     if counts.get("LEASED") or pending <= (count - 1) * opts["batch_size"]:
         raise ValueError("Need an available batch for every worker")
     _check_holds(db, approval, offers, terms)
+    if alternates:
+        pool = (*offers, *alternates)
+        if len({q.address for q in pool}) != len(pool) or any(
+            q.offer["extra_usd_h"] != 0 for q in pool
+        ):
+            raise ValueError("Require distinct Vast listings with one common hold")
+        # Each hold uses the job hourly ceiling and identical fixed allowance.
+        # Rehearse each spare in the final slot before risking a partial launch.
+        for spare in alternates:
+            _check_holds(db, approval, (*offers[:-1], spare), terms)
     stop = threading.Event()
     # Each receipt permits exactly one successor. Keep the reservation/create
     # window serial while allowing readiness polling and rendering to overlap.

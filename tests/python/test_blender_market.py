@@ -320,6 +320,10 @@ class MarketplaceTests(unittest.TestCase):
         def review():
             self.vast.review_absence(self.db, "lost", reviewed_receipts={"42"})
 
+        from blender_session import lock
+
+        with lock(self.root / "state.market.lock"), self.assertRaisesRegex(RuntimeError, "Already busy"):
+            review()
         empty = {"instances": []}
         receipt = {"source": "instance-42"}
         ledger = {"results": [receipt]}
@@ -785,8 +789,13 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
                 alternates = ()
                 if spare:
                     alternates = (replace(quote, address="456"),)
+                    expensive = replace(alternates[0], offer={**quote.offer, "gpu_usd_h": 100})
+                    if spare == "unapproved":
+                        alternates = (expensive,)
                     for api in connections[1:]:
-                        api.quotes.return_value = [offers[0], *offers[2:], *alternates]
+                        remaining = offers[3:] if spare == "exhaust" else offers[2:]
+                        live = expensive if spare == "changed" else alternates[0]
+                        api.quotes.return_value = [offers[0], *remaining, live]
                 return run_four(approval, job, offers, terms, channel, sleep=lambda _: None,
                                 alternates=alternates)
             with self.assertRaisesRegex(ValueError, "exactly four"):
@@ -889,6 +898,27 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
                          ["123", "456", "125", "126"])
         for api in self.connections:
             api._create.assert_called_once()
+
+    def test_four_invalid_spare_blocks_first_create(self):
+        with self.assertRaisesRegex(ValueError, "approval"):
+            self.pair("vast", count=4, spare="unapproved")
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_four_changed_spare(self):
+        with self.assertRaisesRegex(ValueError, "disappeared"):
+            self.pair("vast", count=4, spare="changed")
+        self.connections[0].destroy.assert_called_once()
+        for api in self.connections[1:]:
+            api._create.assert_not_called()
+
+    def test_four_cannot_reuse_spare(self):
+        with self.assertRaisesRegex(ValueError, "disappeared"):
+            self.pair("vast", count=4, spare="exhaust")
+        for api in self.connections[:2]:
+            api.destroy.assert_called_once()
+        for api in self.connections[2:]:
+            api._create.assert_not_called()
 
     def test_four_channels(self):
         self.assertEqual(self.pair(count=4)["state"], "COMPLETED")
