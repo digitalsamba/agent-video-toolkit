@@ -1,0 +1,54 @@
+# Blender cloud rendering release review
+
+17 December 2026. Runtime reviewed at aca8b51, after PR 412. CR-TEST-007 covers this assessment. CR-TEST-002 remains open for release qualification.
+
+**Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. They do not offer ordinary users a complete paid submit, resume, cancel and resource audit workflow. No new spend or transfer of private assets follows from this review.
+
+## Evidence by release criterion
+
+| Area | Finding | Evidence and remaining work |
+|---|---|---|
+| Job portability and quality | Pass for the tested fixture | [Job v1](SPEC.md) separates picture identity from execution. The trials used pinned Blender 5.3.0, independent Cycles frames, PNGs and a public Fireside scene. Do not extrapolate to unbaked simulations, arbitrary scripts, other builds or other GPU families. |
+| Provider coverage | Partial | [RunPod Secure and Modal](benchmarks/PILOT.md) delivered three frames each. Community timed out waiting for a direct port. [Salad and Vast](benchmarks/SCALE.md) each delivered 30 frames on four overlapping 4090s. They are viable for supervised trials. Modal remains a research path in batch planning. No live vendor queue or automatic cross-provider recovery was qualified. |
+| Scale and recovery | Pass within the trial | Ten Salad workers had simultaneous first leases for 8.78 seconds. The film used ten workers then four on the same journal. The controller retained 281 frames, finished 67 on recovery and delivered 348 distinct frames in 358 attempts. An operator started the second wave. |
+| Assembly and output | Pass with audio warnings | All 348 stored PNGs passed format, dimensions, decode and digest checks against the journal and [film record](benchmarks/results/scale-film.json). All 281 earlier digests matched. Each of 30 sampled comparisons passed SSIM at least 0.999 and per-channel mean error at most one. The other 318 frames lack independent visual references. |
+| Cost and policy | Partial | Four ranking policies, placement, memory, capacity, time and commitment checks have offline tests. [Live discovery](../../../tools/blender_discovery.py) targets 4090s and requires an offline snapshot for Modal. Scale records are excluded from prediction. Automatic selection, estimate accuracy and savings against a matched existing backend remain unproven. |
+| Failure isolation | Partial | Controller loss, cancellation, delayed uploads and limited alternate offers have evidence. [Recovery](OPERATIONS.md#recover-transfers-without-renting-a-worker) retries verified cleanup on restart. The watchdog shares the controller host. Snapshot recovery was simulated. Losing that host or its network can leave paid resources active. |
+| Security and retention | Restricted | The controller checks placement, hashes, signed grants, ownership and image output. Marketplace hardware sees plaintext and can fabricate a plausible frame. An absence check cannot prove erased copies. No approval for confidential inputs, regulated data or unrestricted geography on sensitive jobs. |
+| Operator experience | Partial | [Operations](OPERATIONS.md) covers setup, dry runs, reports and recovery. Batch status, logs and report accept a journal and job ID. Batch resume and cancel operate on the local reference. Internal marketplace functions require supervision. Complete the fresh-checkout guide and provider reconciliation workflow before release. |
+
+## Film and fault checks
+
+The retained MP4 decoded with H.264 and AAC, 1920 by 1080 at 30 fps, 348 video frames and 11.6 seconds on each stream. The benchmark records deliveries in attempt order. To verify assembly, index by absolute frame number. Frame 278 followed 283 in the record. Comparing all decoded video frames to the numbered PNGs at 160 by 90 gave a worst mean channel difference of 2.496 on an 8-bit scale. This reduced-size check supplements the PNG checks.
+
+Toolkit QC reported zero errors and two warnings. Integrated loudness was -26.8 LUFS against the -14 target. True peak was -0.99 dBTP against the -1 limit. The opening frame is background only. Keep the original benchmark unchanged. Review the mix and opening before publishing a delivery copy.
+
+The [release tests](../../../tests/python/test_blender_release.py) recompute coverage, overlap, sampled image gates and compute totals from committed records. A second test runs an independent six-frame CPU animation with audio. It injects worker loss, memory exhaustion, timeout and transfer failure at the worker interface, reopens SQLite between restarts, removes a completed blob and verifies selective repair. Unchanged frames keep their hashes. Repaired PNG bytes varied across sessions while decoded RGB pixels matched exactly. The drill checks zero active workers and unfinished attempts, rejects a cancelled lease and decodes both streams. No rentals are involved. Live inventory evidence is separate.
+
+```sh
+uv run python -m unittest discover -s tests/python -p test_blender_release.py -v
+uv run tools/blender_render.py batch providers
+uv run tools/studio_storage.py audit
+```
+
+Check for skipped tests. The local animation requires Blender, FFmpeg and FFprobe. Private trial files are outside Git. Only rerun QC against a retained local film. The [handoff](HANDOFF.md) records its location.
+
+## Spend and reconciliation
+
+At 22:08 to 22:09 UTC the read-only review found all 43 trial journal rows closed. All 34 recorded Salad group names were absent. Vast returned an empty account inventory with no next page. All 15 project prefixes had zero listed current objects. This covers the two scale-stage journals and their prefixes. It cannot establish historical absence, deleted versions, all account storage or independent expiry. RunPod and Modal status comes from the earlier pilot.
+
+| Scope | Observed | Interpretation |
+|---|---|---|
+| Salad film | USD 0.606169, USD 0.001742 per valid frame, 927.33 seconds through closure | Quote-based compute including recovery. Missing final provider bill, storage, requests, network and tax. |
+| Four successful Vast rentals | USD 0.226 posted versus USD 0.164807 compute model | Posted total is about 37% above the model. The charge scope may differ. This is not a matched pre-render forecast accuracy test. |
+| Earlier Vast starts | USD 0.001 posted for one partial launch, no charge found for the other | A separate unmatched create still had no matching charge label or provider receipt. Preserve uncertainty and all reservations. |
+| Retained scale-stage holds | Salad USD 7.730068, Vast USD 6.142720 | Separate commitments, never add them to charges or use a missing receipt as zero cost. No new approval inferred. |
+
+For the [matched 30-frame trials](benchmarks/FINALISTS.md), Salad had lower modeled USD per valid delivery including failed attempts. Vast had a shorter median complete run. Four Salad workers took 347.85 seconds on the sparse set and ten took 702.20 seconds including manual closure. More workers can increase end-to-end time. There is no comparable 30-frame RunPod or Modal result. Neither the 30 to 60 percent savings target nor the 20 percent estimation target is established.
+
+## Conditions to change the decision
+
+1. **Independent cleanup.** Reconcile each controller journal with complete provider inventory under separate authorised credentials. Exercise controller host loss, delayed creation, stale backups, denied termination and deadline enforcement while the original host is unreachable. Prove exact ownership and verified absence or surface unresolved spend. Keep unattended dispatch disabled.
+2. **Billing.** Match final provider statements to individual rentals, ancillary charges, failed starts and transfers. Record unresolved items separately, including the missing Vast receipt and Modal component split. Reconcile attributable totals before releasing holds or promoting timing profiles.
+3. **Operational safety.** Keep marketplace jobs public and explicitly approved. Account secrets stay on the controller. Check provider, endpoint, bucket, transfer rights and residency before every upload. Audit legacy staging separately and retain shared assets until all owners agree. Follow [risks](RISKS.md) and [snapshot limits](OPERATIONS.md#save-a-recovery-copy-before-a-host-outage).
+4. **Routine use.** Provide a tested end-to-end operator path for approval, submission, monitoring, cancellation, recovery and resource audit. Confirm the guide on a clean checkout. Rehearse with simulated providers before any further paid trial. Require separate authorisation for external recovery infrastructure, paid work or private transfers.

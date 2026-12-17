@@ -1,0 +1,140 @@
+"""Release evidence for the public Blender trials. No accounts or network required."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+
+import blender_render
+from blender_batch import prepare
+from blender_dispatch import assemble, reference_run
+from blender_session import Worker
+from blender_state import Journal
+from test_blender_batch import config, tiny_spec
+
+RESULTS = Path(__file__).resolve().parents[2] / "docs/projects/cloud-rendering/benchmarks/results"
+
+
+class ScaleEvidenceTests(unittest.TestCase):
+    def test_scale_coverage_cost_and_overlap(self):
+        sparse = json.loads((RESULTS / "finalists-1080.json").read_text())["frames"]
+        self.assertEqual(len(set(sparse)), 30)
+        for name, count in (("scale-ten", 10), ("scale-vast", 4), ("scale-film", 14)):
+            with self.subTest(name=name):
+                run = json.loads((RESULTS / f"{name}.json").read_text())
+                workers, frames, stats = run["workers"], run["frames"], run["stats"]
+                self.assertFalse(run["prediction_eligible"])
+                self.assertEqual(len(workers), count)
+                self.assertEqual(stats["attempts"], len(frames) + len(run["failed_attempts"]))
+                self.assertEqual(sorted(f["frame"] for f in frames),
+                                 list(range(1, 349)) if name == "scale-film" else sorted(sparse))
+                compared = [f for f in frames if "ssim" in f]
+                self.assertEqual(sorted(f["frame"] for f in compared), sorted(sparse))
+                for f in compared:
+                    self.assertTrue(f["passes_numeric_gate"])
+                    self.assertGreaterEqual(f["ssim"], 0.999)
+                    self.assertLessEqual(max(f["mae"]), 1)
+                counts = Counter(f["worker"] for f in frames)
+                self.assertEqual(set(counts), set(range(count)))
+                self.assertEqual([counts[i] for i in range(count)], stats["frames_per_worker"])
+                total = 0
+                for worker in workers:
+                    quote = worker["quote"]
+                    self.assertEqual(quote["currency"], "USD")
+                    self.assertTrue(quote["retrieved"] and quote["source"])
+                    total += (quote["gpu_usd_h"] + quote["extra_usd_h"]) * worker["through_closure_s"] / 3600
+                self.assertAlmostEqual(total, stats["compute_model_usd"])
+                self.assertAlmostEqual(total / len(frames), stats["usd_per_frame"])
+                if name == "scale-film":
+                    self.assertEqual(sum(counts[i] for i in range(10)), 281)
+                    self.assertEqual(len(run["failed_attempts"]), 10)
+                else:
+                    first = [min((f for f in frames if f["worker"] == i), key=lambda f: f["start"])
+                             for i in range(count)]
+                    self.assertLess(max(f["start"] for f in first), min(f["end"] for f in first))
+
+
+@unittest.skipUnless(blender_render.installed_blender() and shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                     "Local Blender and FFmpeg required")
+class ReleaseRecoveryTests(unittest.TestCase):
+    def test_local_restarts_repair_and_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "job"
+            spec = Path(tmp) / "spec.json"
+            spec.write_text(json.dumps({**tiny_spec(), "score": [{"from": 0, "to": 0.25, "mood": "calm"}]}))
+            cfg = config()
+            cfg["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
+                                    project_budget_usd=0, batch_size=1, max_retries=3)
+            job = prepare(spec, root, cfg)
+            state = root / "state.db"
+            render = Worker.render
+            faults = {2: BrokenPipeError, 3: MemoryError, 4: TimeoutError, 5: ConnectionResetError}
+            calls = Counter()
+
+            def interrupted(worker, msg):
+                n = msg["frame"]
+                calls[n] += 1
+                if n in faults:
+                    raise faults.pop(n)()
+                return render(worker, msg)
+
+            with patch.object(Worker, "render", interrupted):
+                for _ in range(3):
+                    with closing(Journal(state)) as db, self.assertRaisesRegex(RuntimeError, "No healthy workers"):
+                        reference_run(job, root, db)
+                with closing(Journal(state)) as db:
+                    self.assertEqual(reference_run(job, root, db)["valid"], 6)
+                    self.assertFalse(faults)
+                    outcomes = {r[0] for r in db.db.execute("SELECT outcome FROM attempts")}
+                    self.assertEqual(outcomes, {"WORKER_LOST", "TIMEOUT", "OOM", "TRANSFER", "COMPLETED"})
+                    before = dict(db.db.execute("SELECT number,digest FROM frames"))
+                    prior = calls.copy()
+                    original = root / "before-loss.png"
+                    (root / "blobs" / before[2]).rename(original)
+                with closing(Journal(state)) as db:
+                    status = reference_run(job, root, db)
+                    self.assertEqual((status["state"], status["valid"], status["active_workers"]),
+                                     ("COMPLETED", 6, 0))
+                    self.assertEqual(calls - prior, Counter(n for n, sha in before.items() if sha == before[2]))
+                    after = dict(db.db.execute("SELECT number,digest FROM frames"))
+                    for n, sha in before.items():
+                        if sha != before[2]:
+                            self.assertEqual(after[n], sha)
+                    # PNG metadata can change between Blender sessions. Compare decoded pixels.
+                    def pixels(path):
+                        return subprocess.check_output([
+                            "ffmpeg", "-nostdin", "-v", "error", "-i", path, "-pix_fmt", "rgb48le",
+                            "-f", "rawvideo", "-",
+                        ])
+
+                    expected = pixels(original)
+                    self.assertEqual(len(expected), 96 * 64 * 6)
+                    self.assertTrue(expected == pixels(root / "blobs" / after[2]))
+                    self.assertEqual(db.db.execute("SELECT count(*) FROM attempts WHERE ended IS NULL").fetchone()[0], 0)
+                    film = assemble(db, job, root)
+            with closing(Journal(root / "cancelled.db")) as db:
+                key = db.submit(job)
+                lease = db.claim(key, "cancelled")[0]
+                db.cancel(key)
+                with patch.object(Worker, "render") as stopped:
+                    self.assertEqual(reference_run(job, root, db)["state"], "CANCELLED")
+                    stopped.assert_not_called()
+                with self.assertRaises(ValueError):
+                    db.finish(lease, digest=before[1])
+            info = json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", film,
+            ]))
+            streams = {s["codec_type"]: s for s in info["streams"]}
+            self.assertEqual(streams["video"]["nb_read_frames"], "6")
+            self.assertEqual(streams["video"]["r_frame_rate"], "24/1")
+            self.assertGreater(int(streams["audio"]["nb_read_frames"]), 0)
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", film,
+                            "-map", "0:v", "-map", "0:a", "-f", "null", "-"], check=True)

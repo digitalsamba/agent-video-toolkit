@@ -32,7 +32,7 @@ Status, logs, report, resume, cancel and resource audit must work from durable I
 
 ## Release criteria
 
-Demonstrate an assembled animation, recovery without manual frame tracking, complete validated coverage, preservation of every still-valid frame, no unresolved orphan, automated regression and fault tests, and documented operation and security review. Compare matched workloads including failures and explain savings or limitations. Require one viable new provider or evidence rejecting both. Record decisions, validation, costs and handoff before closing required tasks. Aim for 10 workers, 30 to 60 percent savings and estimates within 20 percent on comparable established jobs. These remain unmeasured targets.
+Demonstrate an assembled animation, recovery without manual frame tracking, complete validated coverage, preservation of every still-valid frame, no unresolved orphan, automated regression and fault tests, and documented operation and security review. Compare matched workloads including failures and explain savings or limitations. Require one viable new provider or evidence rejecting both. Record decisions, validation, costs and handoff before closing required tasks. Aim for 10 workers, 30 to 60 percent savings and estimates within 20 percent on comparable established jobs. Ten overlapping workers were demonstrated on the public sample. Savings and estimate accuracy remain unproven. See the [release review](RELEASE.md).
 
 ## Implemented offline interface
 

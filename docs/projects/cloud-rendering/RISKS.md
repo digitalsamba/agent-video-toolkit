@@ -23,7 +23,7 @@ Initial qualitative ratings on 2026-12-17. All remain open until mitigations hav
 
 ## Live transfer observation
 
-R15. Late writes after instance removal. Observed in the Vast trial. High impact for private data. CR-STOR-003 covers restart and repeat cleanup. CR-STOR-006 runs due sweeps before dispatch and supports a bounded final wait. Scheduling while offline, legacy staging and input retention remain open under CR-TEST-002. Restrict keys to the attempt, keep the lease fenced, and repeat deletion and listings after signed links expire. Until then use public inputs only.
+R20. Late writes after instance removal. Observed in the Vast trial. High impact for private data. CR-STOR-003 covers restart and repeat cleanup. CR-STOR-006 runs due sweeps before dispatch and supports a bounded final wait. Scheduling while offline, legacy staging and input retention remain open under CR-TEST-002. Restrict keys to the attempt, keep the lease fenced, and repeat deletion and listings after signed links expire. Until then use public inputs only.
 
 ## Trust and placement
 
@@ -31,7 +31,7 @@ Before upload classify assets, including faces, voices, metadata and embedded fi
 
 Managed services still handle plaintext. A consumer or marketplace host may observe inputs and executable state or forge results. Signed URLs limit scope and duration only. Use public fixtures for those trials. Separate credentials per controller, disable public fallbacks, scrub query strings and headers and never put secrets in images, logs or job JSON. Expire grants on cancellation and reconcile staged objects.
 
-R16. Controller and watchdog share a machine and credentials. Medium likelihood, high impact. A network or host outage can disable both. Keep CR-TEST-004 supervised, retain the receipt and budget hold, and check inventory from another machine if necessary. Test independent expiry before any unattended fleet. Open under CR-TEST-002.
+R21. Controller and watchdog share a machine and credentials. Medium likelihood, high impact. A network or host outage can disable both. Keep CR-TEST-004 supervised, retain the receipt and budget hold, and check inventory from another machine if necessary. Test independent expiry before any unattended fleet. Open under CR-TEST-002 and CR-SEC-002.
 
 R17. An uncertain request can exhaust cleanup retries without a provider ID. Observed on Vast, high impact. Keep the hold and block new rentals. CR-VAST-002 requires an account check and follow-up billing audit. No evidence of a current rental. Open.
 
