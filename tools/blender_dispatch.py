@@ -1,0 +1,237 @@
+"""Cooperative controller. Only the scheduler writes SQLite and publishes frames."""
+
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+from uuid import uuid4
+
+import blender_render
+from blender_batch import request, worker_session
+from blender_session import Local, lock
+from blender_state import StaleLease
+from blender_storage import Outputs, verify_tree
+
+
+def failure(exc):
+    if isinstance(exc, TimeoutError):
+        return "TIMEOUT"
+    if isinstance(exc, MemoryError) or "out of memory" in str(exc).lower():
+        return "OOM"
+    if isinstance(exc, (ValueError, SyntaxError)):
+        return "INVALID_OUTPUT"
+    if isinstance(exc, OSError) and not isinstance(exc, BrokenPipeError):
+        return "TRANSFER"
+    return "WORKER_LOST"
+
+
+def metrics(result):
+    fields = ("latency_s", "render_s", "cpu_s", "evaluation_s", "overhead_s", "peak_mib", "estimated_usd")
+    return {k: result[k] for k in fields if k in result and type(result[k]) in (int, float)}
+
+
+def dispatch(db, job, outputs, workers, *, reference=False, persistent=True):
+    """Run independent, bounded worker calls. Never renew a lost lease or publish stale data."""
+    doc = job.to_dict()
+    key = doc["id"]
+    opts = doc["execution"]
+    if not 1 <= len(workers) <= opts["max_workers"]:
+        raise ValueError("Invalid worker count")
+    outputs.inspect(db)
+    pending = {}
+    waiting = {uuid4().hex: (worker, []) for worker in workers}
+    interval = min(0.5, opts["lease_seconds"] / 4)
+    with ThreadPoolExecutor(max_workers=len(workers)) as pool:
+        while db.row(key)["state"] in ("QUEUED", "RENDERING"):
+            for owner, (worker, queue) in list(waiting.items()):
+                if not queue:
+                    queue.extend(db.claim(key, owner))
+                if not queue:
+                    continue
+                lease = queue.pop(0)
+                msg = request(job, lease.frame, local_reference=reference, persistent=persistent)
+                future = pool.submit(worker.render, msg)
+                pending[future] = (owner, worker, lease, queue)
+                del waiting[owner]
+            if not pending:
+                if db.row(key)["state"] == "RENDERING":
+                    time.sleep(interval)  # previous controller's leases must expire
+                continue
+            done, _ = wait(pending, timeout=interval, return_when=FIRST_COMPLETED)
+            for future in done:
+                owner, worker, lease, queue = pending.pop(future)
+                try:
+                    result = future.result()
+                    if result["frame"] != lease.frame:
+                        raise ValueError("Frame number mismatch")
+                    outputs.publish(db, lease, Path(result["path"]), metrics(result))
+                except StaleLease:
+                    queue.clear()
+                except Exception as exc:
+                    code = failure(exc)
+                    try:
+                        db.finish(lease, error=code)
+                    except StaleLease:
+                        queue.clear()
+                    if code in ("WORKER_LOST", "TIMEOUT", "OOM"):
+                        # Release unstarted work without consuming a frame retry.
+                        db.release(queue)
+                        if not pending and not waiting:
+                            raise RuntimeError("No healthy workers remain. Resume the job.") from None
+                        continue
+                waiting[owner] = worker, queue
+            for _, _, lease, queue in pending.values():
+                try:
+                    db.renew([lease, *queue])
+                except StaleLease:
+                    queue.clear()
+            for _, queue in waiting.values():
+                if queue:
+                    try:
+                        db.renew(queue)
+                    except StaleLease:
+                        queue.clear()
+    return db.status(key)
+
+
+def assemble(db, job, root, *, clips=False):
+    """Only assemble complete shots. A silent or sparse test must not replace a full film."""
+    outputs = Outputs(root, job)
+    doc = job.to_dict()
+    checks = json.loads((root / "checks.json").read_text())
+    picture = doc["picture"]
+    if (
+        checks["fps"] != picture["fps"]
+        or checks["resolution"] != picture["resolution"]
+        or checks["alpha"] != picture["alpha"]
+        or picture["scale"] != 100
+        or [(s["id"], s["frames"]) for s in checks["shots"]]
+        != [(s["id"], s["frames"]) for s in picture["shots"]]
+    ):
+        raise ValueError("Assembly metadata mismatch")
+    if not clips and (picture["alpha"] or doc["frames"] != list(range(1, checks["frames"] + 1))):
+        raise ValueError("Film requires an opaque complete timeline")
+    selected = set(doc["frames"])
+    wanted = []
+    for shot in picture["shots"]:
+        a, b = shot["frames"]
+        span = range(a, b + 1)
+        if selected.intersection(span):
+            if not selected.issuperset(span):
+                raise ValueError("Clips require whole shots")
+            wanted.append(shot["id"])
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        stage = Path(tmp)
+        rows = outputs.sequence(db, stage / "frames")
+        for name in ("events.json", "still_points.json"):
+            shutil.copyfile(root / name, stage / name)
+        if clips:
+            made = blender_render.encode_clips(stage, checks, wanted, False, True, doc["id"], True)
+            blender_render.merge_clips(stage / "clips" / "clips.json", made, doc["id"], True)
+            target = root / ("clips-" + uuid4().hex[:8])
+            (stage / "clips").rename(target)
+        else:
+            import sound
+
+            heard = json.loads((stage / "events.json").read_text())
+            for row in rows:
+                name = f"f_{row['number']:04d}.png"
+                os.link(stage / "frames" / row["shot"] / name, stage / name)
+            silent = stage / "silent.mp4"
+            blender_render.ffmpeg(
+                "-framerate",
+                picture["fps"],
+                "-start_number",
+                1,
+                "-i",
+                stage / "f_%04d.png",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                16,
+                silent,
+            )
+            final = silent
+            if heard["events"] or heard["score"]:
+                sound.render(stage / "events.json", stage / "sound.wav")
+                final = stage / "film.mp4"
+                blender_render.ffmpeg(
+                    "-i",
+                    silent,
+                    "-i",
+                    stage / "sound.wav",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-shortest",
+                    final,
+                )
+            frames = subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "v:0",
+                    "-count_frames",
+                    "-show_entries",
+                    "stream=nb_read_frames",
+                    "-of",
+                    "csv=p=0",
+                    final,
+                ]
+            )
+            if int(frames) != len(rows):
+                raise ValueError("Encoded frame count mismatch")
+            target = root / "film.mp4"
+            os.replace(final, target)
+    return target
+
+
+def report(db, key):
+    status = db.status(key)
+    valid = status["counts"].get("COMPLETED", 0)
+    elapsed = status["elapsed_s"]
+    workers = [dict(w) for w in db.db.execute("SELECT * FROM workers WHERE job=?", (key,))]
+    posted = (
+        sum(w["billed"] for w in workers) / 1e6
+        if workers and all(w["billed"] is not None for w in workers)
+        else None
+    )
+    status.update(
+        valid=valid,
+        frames_per_minute=60 * valid / elapsed if elapsed else None,
+        eta_s=status["outstanding"] * elapsed / valid if valid else None,
+        budget_usd=db.load(key).to_dict()["execution"]["budget_usd"],
+        reserved_usd=sum(w["reserved"] for w in workers) / 1e6,
+        posted_usd=posted,
+        posted_per_frame_usd=posted / valid if valid and posted is not None else None,
+        workers=[{k: w[k] for k in ("provider", "gpu", "state", "seen", "deadline")} for w in workers],
+    )
+    return status
+
+
+def reference_run(job, root, db):
+    """One bounded CPU reference, isolated from GPU results. Never creates a cloud worker."""
+    key = db.submit(job)
+    doc = job.to_dict()
+    verify_tree(root, doc["inputs"]["files"])
+    outputs = Outputs(root, job)
+    with lock(root / "reference.lock"):
+        outputs.inspect(db)
+        if db.row(key)["state"] in ("QUEUED", "RENDERING"):
+            deadline = time.monotonic() + doc["execution"]["max_seconds"]
+            with worker_session(job, root, root, Local(), deadline, reference=True) as worker:
+                dispatch(db, job, outputs, [worker], reference=True)
+        if db.row(key)["state"] == "FINALISING" and not outputs.inspect(db):
+            db.complete(key)
+    return report(db, key)

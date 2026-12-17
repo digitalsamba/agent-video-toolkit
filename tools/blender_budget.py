@@ -1,0 +1,195 @@
+"""Conservative local spend reservations. Values in SQLite are integer micro-USD."""
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_CEILING
+from uuid import uuid4
+
+from blender_job import _utc
+from blender_provider import assess
+
+
+@dataclass(frozen=True)
+class Approval:
+    job_id: str
+    picture_hash: str
+    provider: str
+    region: str
+    ceiling_usd: float
+    expires: str
+    allow_private: bool = False
+
+
+def units(value, *, reserve=False):
+    if type(value) not in (int, float, Decimal) or not 0 <= value <= 10**12:
+        raise ValueError("Invalid USD value")
+    scaled = Decimal(str(value)) * 1_000_000
+    return int(scaled.to_integral_value(rounding=ROUND_CEILING)) if reserve else int(scaled)
+
+
+def exposure(row):
+    # Partial and delayed receipts cannot release a reservation.
+    return max(row["reserved"], row["billed"] or 0)
+
+
+class Budget:
+    def __init__(self, journal):
+        self.journal = journal
+
+    def reserve(self, key, offer, approval):
+        with self.journal.transaction() as db:
+            job = self.journal.load(key)
+            doc = job.to_dict()
+            opts = doc["execution"]
+            now = self.journal.clock()
+            dt = datetime.fromtimestamp(now, timezone.utc)
+            if (
+                not isinstance(approval, Approval)
+                or approval.job_id != key
+                or approval.picture_hash != job.picture_hash
+                or approval.provider != offer.get("provider")
+                or approval.region != offer.get("region")
+                or (opts["sensitivity"] != "public" and approval.allow_private is not True)
+                or assess(doc, offer, dt)
+            ):
+                raise ValueError("Missing approval, unsafe placement or invalid quote")
+            row = self.journal.row(key)
+            if row["state"] not in ("QUEUED", "RENDERING"):
+                raise ValueError("Job closed")
+            end = (row["started"] if row["started"] is not None else now) + opts["max_seconds"]
+            if "deadline" in opts:
+                end = min(end, _utc(opts["deadline"]).timestamp())
+            end = min(end, _utc(approval.expires).timestamp())
+            if end <= now + offer["startup_s"] or offer["startup_s"] > opts["provision_seconds"]:
+                raise ValueError("Insufficient time to provision")
+            # Offer must bound all ancillary costs, including failed transfers and cleanup.
+            if offer.get("bounded_extras") is not True:
+                raise ValueError("Unbounded ancillary charges")
+            rate = Decimal(str(opts["max_hourly_usd"])) + Decimal(str(offer["extra_usd_h"]))
+            amount = units(
+                rate * Decimal(str(end - now)) / 3600 + Decimal(str(offer["fixed_usd"])), reserve=True
+            )
+            workers = list(db.execute("SELECT * FROM workers"))
+            if any(w["state"] in ("INTENT", "CLEANUP_REQUIRED") for w in workers):
+                raise ValueError("Reconcile pending workers first")
+            own = [w for w in workers if w["job"] == key]
+            active = [w for w in own if w["state"] != "CLOSED"]
+            if (
+                len(active) >= opts["max_workers"]
+                or any(w["provider"] != approval.provider for w in active)
+                or sum(w["gpu"] == offer["gpu"] for w in active) >= offer["capacity"]
+            ):
+                raise ValueError("Worker limit or provider conflict")
+            if sum(map(exposure, own)) + amount > units(opts["budget_usd"]) or sum(
+                map(exposure, workers)
+            ) + amount > min(units(opts["project_budget_usd"]), units(approval.ceiling_usd)):
+                raise ValueError("Budget exhausted")
+            worker = "studio-" + uuid4().hex[:16]
+            db.execute("UPDATE jobs SET started=coalesce(started,?) WHERE id=?", (now, key))
+            db.execute(
+                """INSERT INTO workers(id,job,provider,gpu,state,started,deadline,seen,reserved)
+                          VALUES(?,?,?,?,'INTENT',?,?,?,?)""",
+                (worker, key, approval.provider, offer["gpu"], now, end, now, amount),
+            )
+            self.journal.event(key, "RESERVED")
+            return worker
+
+    def reject(self, worker, receipt):
+        """Release only a definite pre-allocation denial recorded by the studio lease."""
+        from blender_pod import rejected
+
+        if not (
+            receipt.get("name") == worker
+            and rejected(receipt)
+            and receipt.get("http_status") in (400, 401, 402, 403, 404, 405, 409, 413, 415, 422, 429)
+        ):
+            raise ValueError("No definite rejection")
+        with self.journal.transaction() as db:
+            row = db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
+            if (
+                not row
+                or row["provider"] not in ("runpod", "runpod-community")
+                or row["handle"]
+                or row["billed"]
+                or row["state"] not in ("INTENT", "CLEANUP_REQUIRED")
+            ):
+                raise ValueError("Cannot release allocated worker")
+            db.execute(
+                "UPDATE workers SET state='CLOSED',reserved=0,billed=0,ended=? WHERE id=?",
+                (self.journal.clock(), worker),
+            )
+            self.journal.event(row["job"], "REJECTED")
+
+    def record(self, worker, state, *, handle=None, billed=None):
+        with self.journal.transaction() as db:
+            row = db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
+            allowed = {
+                "INTENT": {"PROVISIONING", "CLEANUP_REQUIRED"},
+                "PROVISIONING": {"READY", "CLEANUP_REQUIRED", "CLOSED"},
+                "READY": {"BUSY", "CLEANUP_REQUIRED", "CLOSED"},
+                "BUSY": {"READY", "BUSY", "CLEANUP_REQUIRED", "CLOSED"},
+                "CLEANUP_REQUIRED": {"CLEANUP_REQUIRED", "CLOSED"},
+                "CLOSED": {"CLOSED"},
+            }
+            if not row or state not in allowed[row["state"]]:
+                raise ValueError("Invalid worker transition")
+            if handle and row["handle"] and handle != row["handle"]:
+                raise ValueError("Worker ID changed")
+            handle = handle or row["handle"]
+            if state != "CLEANUP_REQUIRED" and not handle:
+                raise ValueError("Unknown provider ID")
+            now = self.journal.clock()
+            if state in ("READY", "BUSY") and self.due(row, now):
+                raise ValueError("Worker must be retired")
+            charge = row["billed"] if billed is None else max(row["billed"] or 0, units(billed, reserve=True))
+            db.execute(
+                """UPDATE workers SET state=?,handle=?,seen=?,billed=?,ended=coalesce(ended,?)
+                          WHERE id=?""",
+                (state, handle, now, charge, now if state == "CLOSED" else None, worker),
+            )
+            self.journal.event(row["job"], state)
+
+    def due(self, row, now):
+        job = self.journal.row(row["job"])
+        opts = self.journal.load(row["job"]).to_dict()["execution"]
+        return (
+            job["state"] not in ("QUEUED", "RENDERING")
+            or now >= row["deadline"]
+            or (
+                row["state"] in ("INTENT", "PROVISIONING")
+                and now - row["started"] >= opts["provision_seconds"]
+            )
+            or (row["state"] == "READY" and now - row["seen"] >= opts["idle_seconds"])
+        )
+
+    def audit(self, provider, inventory, terminate=None):
+        """Pass a complete inventory function. Only remove matching, owned, overdue rentals."""
+        now = self.journal.clock()
+        resources = inventory()
+        rows = list(self.journal.db.execute("SELECT * FROM workers WHERE provider=?", (provider,)))
+        report = []
+        for row in rows:
+            matches = [p for p in resources if p["name"] == row["id"] or p["id"] == row["handle"]]
+            exact = (
+                len(matches) == 1
+                and matches[0]["name"] == row["id"]
+                and matches[0]["id"] == row["handle"]
+                and bool(row["handle"])
+            )
+            if not matches and row["state"] == "CLOSED":
+                continue
+            if exact and row["state"] in ("READY", "BUSY", "PROVISIONING") and not self.due(row, now):
+                continue
+            status = "UNRESOLVED"
+            if row["state"] != "CLOSED":
+                self.record(row["id"], "CLEANUP_REQUIRED")
+                if exact and terminate:
+                    try:
+                        terminate(row["handle"])
+                        if not any(p["id"] == row["handle"] or p["name"] == row["id"] for p in inventory()):
+                            self.record(row["id"], "CLOSED")
+                            status = "CLOSED"
+                    except (RuntimeError, OSError):
+                        pass
+            report.append(dict(worker=row["id"], status=status))
+        return report

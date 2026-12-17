@@ -1,4 +1,5 @@
 """Small offline compiler and worker proof, no cloud key required."""
+
 from contextlib import contextmanager
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ import unittest
 from unittest.mock import patch, Mock
 
 from test_blender_job import fixture, RenderJob
-from blender_batch import worker_session, request, prepare, SecureRental
+from blender_batch import worker_session, request, prepare, PodRental
 from blender_session import Local
 import blender_render
 from PIL import Image
@@ -17,27 +18,37 @@ from PIL import Image
 
 def config():
     args = fixture()
-    return dict(project="offline", execution=args["execution"], toolkit_revision="test",
-                image_sha256="b"*64, independence="independent")
+    return dict(
+        project="offline",
+        execution=args["execution"],
+        toolkit_revision="test",
+        image_sha256="b" * 64,
+        independence="independent",
+    )
 
 
 def tiny_spec():
-    return dict(fps=24, resolution="96x64", engine="cycles", samples=80,
-                cast=[dict(id="dev")], shots=[dict(id="wide", dur=0.125, type="wide"),
-                                              dict(id="face", dur=0.125, type="closeup")])
+    return dict(
+        fps=24,
+        resolution="96x64",
+        engine="cycles",
+        samples=80,
+        cast=[dict(id="dev")],
+        shots=[dict(id="wide", dur=0.125, type="wide"), dict(id="face", dur=0.125, type="closeup")],
+    )
 
 
 @unittest.skipUnless(blender_render.installed_blender(), "Blender required")
 class LocalReferenceTests(unittest.TestCase):
     def test_prepare_and_replay(self):
         with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp)/"spec.json"
+            src = Path(tmp) / "spec.json"
             src.write_text(json.dumps({**tiny_spec(), "transparent": True}))
-            root = Path(tmp)/"job"
+            root = Path(tmp) / "job"
             job = prepare(src, root, config())
-            self.assertTrue((root/"still_points.json").is_file())
-            self.assertFalse((root/"silent.mp4").exists())
-            with worker_session(job, root, root, Local(), time.monotonic()+120, reference=True) as worker:
+            self.assertTrue((root / "still_points.json").is_file())
+            self.assertFalse((root / "silent.mp4").exists())
+            with worker_session(job, root, root, Local(), time.monotonic() + 120, reference=True) as worker:
                 with self.assertRaisesRegex(ValueError, "CPU"):
                     worker.render(request(job, 1))
                 for n, camera in [(5, "face"), (1, "wide"), (5, "face")]:
@@ -49,7 +60,7 @@ class LocalReferenceTests(unittest.TestCase):
                         img.load()
                 for key, value in (("seed", 7), ("expected_camera", "wide"), ("build", "bad")):
                     with self.assertRaises(ValueError):
-                        worker.render({**msg, key:value})
+                        worker.render({**msg, key: value})
                 msg["settings"]["motion_blur"] = not msg["settings"]["motion_blur"]
                 with self.assertRaises(ValueError):
                     worker.render(msg)
@@ -60,27 +71,52 @@ class RentalTests(unittest.TestCase):
         args = fixture()
         args["execution"]["gpu"] = "4090"
         job = RenderJob.resolve(**args, frames=[1])
-        options = SimpleNamespace(gpu="4090", image="example@sha256:"+"b"*64,
-                                  **{k:args["execution"][k] for k in (
-                                      "max_seconds","max_hourly_usd","budget_usd","project_budget_usd")},
-                                  provision_timeout=120)
+        options = SimpleNamespace(
+            gpu="4090",
+            authorize_spend=True,
+            temporary_key=True,
+            image="example@sha256:" + "b" * 64,
+            **{
+                k: args["execution"][k]
+                for k in ("max_seconds", "max_hourly_usd", "budget_usd", "project_budget_usd")
+            },
+            provision_timeout=120,
+        )
         events = []
 
         @contextmanager
-        def lease(*args):
+        def lease(*args, batch):
+            batch.allocated("pod")
             events.append("allocate")
             try:
                 yield Mock()
             finally:
                 events.append("delete")
 
-        with patch("blender_pod.lease", lease), patch("blender_batch.Worker") as worker:
+        with (
+            patch("blender_pod.lease", lease),
+            patch("blender_batch.Worker") as worker,
+            patch("blender_storage.verify_tree"),
+            patch("blender_pod.pods", return_value=[]),
+            patch(
+                "blender_batch.read", return_value=[dict(name="studio-one", id="pod", status="terminated")]
+            ),
+        ):
             proc = worker.return_value
-            proc.start.return_value = dict(blender="5.3.0", build="02f0899d78e3", device="OPTIX configured: 4090")
-            rental = SecureRental(options, Path("."), Path("."))
+            proc.start.return_value = dict(
+                blender="5.3.0", build="02f0899d78e3", device="OPTIX configured: 4090"
+            )
+            budget = Mock()
+            budget.reserve.return_value = "studio-one"
+            budget.journal.load.return_value = job
+            budget.journal.clock.return_value = 0
+            budget.journal.db.execute.return_value.fetchone.side_effect = [(600,), dict(handle="pod")] * 3
+            approval = SimpleNamespace(provider="runpod", region="EU")
+            offer = dict(gpu="4090", backend="OPTIX", extra_usd_h=0.01)
+            rental = PodRental(options, Path("."), Path("."), budget, approval, offer)
             with rental.open(job) as handle:
                 handle.render(request(job, 1))
-            self.assertEqual(events, ["allocate","delete"])
+            self.assertEqual(events, ["allocate", "delete"])
             proc.render.assert_called_once()
             proc.close.assert_called_once()
             proc.start.return_value["device"] = "CPU"
@@ -89,8 +125,140 @@ class RentalTests(unittest.TestCase):
             proc.start.side_effect = TimeoutError
             with self.assertRaises(TimeoutError), rental.open(job):
                 pass
-            self.assertEqual(events, ["allocate","delete"]*3)
+            self.assertEqual(events, ["allocate", "delete"] * 3)
             options.max_seconds += 1
             with self.assertRaises(ValueError), rental.open(job):
                 pass
             self.assertEqual(len(events), 6)
+
+
+class DistributedTests(unittest.TestCase):
+    def setUp(self):
+        from blender_state import Journal
+        from blender_storage import Outputs
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        args = fixture()
+        args["settings"]["depth"] = 8
+        args["checks"]["resolution"] = [64, 32]
+        args["execution"].update(batch_size=2, max_retries=2, max_workers=10)
+        self.job = RenderJob.resolve(**args, frames=list(range(1, 31)))
+        self.db = Journal(self.root / "state.db")
+        self.addCleanup(self.db.close)
+        self.key = self.db.submit(self.job)
+        self.outputs = Outputs(self.root, self.job)
+        self.calls = []
+
+    def frame(self, msg):
+        n = msg["frame"]
+        self.calls.append(n)
+        path = self.root / f"{n}.png"
+        Image.new("RGBA", (64, 32), (n, 0, 0, 255)).save(path)
+        return dict(path=str(path), frame=n)
+
+    def test_ten_workers_with_failure(self):
+        from blender_dispatch import dispatch
+        import threading
+
+        first = threading.Barrier(10, timeout=10)
+
+        def run(msg):
+            n = msg["frame"]
+            if n <= 19 and n % 2 and n not in self.calls:
+                first.wait()
+                if n == 1:
+                    self.calls.append(n)
+                    raise BrokenPipeError()
+                if n == 3:
+                    self.calls.append(n)
+                    raise MemoryError()
+            return self.frame(msg)
+
+        result = dispatch(self.db, self.job, self.outputs, [SimpleNamespace(render=run) for i in range(10)])
+        self.assertEqual(result["state"], "FINALISING")
+        self.assertEqual(result["counts"], {"COMPLETED": 30})
+        self.assertEqual(result["retries"], 2)
+        self.assertEqual(len(self.calls), 32)
+        self.assertEqual(set(self.calls), set(range(1, 31)))
+
+    def test_resume_after_worker_loss(self):
+        from blender_dispatch import dispatch
+
+        def crash(msg):
+            if msg["frame"] == 2:
+                raise BrokenPipeError()
+            return self.frame(msg)
+
+        with self.assertRaises(RuntimeError):
+            dispatch(self.db, self.job, self.outputs, [SimpleNamespace(render=crash)])
+        from blender_state import Journal
+        from contextlib import closing
+
+        with closing(Journal(self.root / "state.db")) as db:
+            result = dispatch(db, self.job, self.outputs, [SimpleNamespace(render=self.frame)])
+            self.assertEqual(result["outstanding"], 0)
+            self.assertEqual(self.calls.count(1), 1)
+
+
+@unittest.skipUnless(
+    blender_render.installed_blender()
+    and __import__("shutil").which("ffmpeg")
+    and __import__("shutil").which("ffprobe"),
+    "Blender and FFmpeg required",
+)
+class AssemblyTests(unittest.TestCase):
+    def test_real_animation_repair_and_audio(self):
+        import subprocess
+        from contextlib import closing
+        from blender_dispatch import assemble, reference_run
+        from blender_state import Journal
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "spec.json"
+            spec = tiny_spec()
+            spec["score"] = [{"from": 0, "to": 0.25, "mood": "calm"}]
+            src.write_text(json.dumps(spec))
+            root = Path(tmp) / "job"
+            job = prepare(src, root, config())
+            with closing(Journal(root / "reference.sqlite")) as db:
+                report = reference_run(job, root, db)
+                self.assertEqual(report["valid"], 6)
+                victim = db.db.execute("SELECT digest FROM frames WHERE number=2").fetchone()[0]
+                (root / "blobs" / victim).unlink()
+                report = reference_run(job, root, db)
+                self.assertEqual(report["valid"], 6)
+                self.assertGreaterEqual(report["retries"], 1)
+                film = assemble(db, job, root)
+                info = json.loads(
+                    subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", film])
+                )
+                self.assertEqual({s["codec_type"] for s in info["streams"]}, {"video", "audio"})
+                self.assertEqual(info["streams"][0]["r_frame_rate"], "24/1")
+                clips = assemble(db, job, root, clips=True)
+                self.assertTrue((clips / "clips.json").is_file())
+
+
+class FrameQualityTests(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "FFmpeg required")
+    def test_numeric_gate(self):
+        from blender_benchmark import compare_png
+
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a.png", Path(tmp) / "b.png"
+            Image.new("RGB", (64, 32), "red").save(a)
+            Image.new("RGB", (64, 32), "green").save(b)
+            self.assertTrue(compare_png(a, a)["passes_numeric_gate"])
+            self.assertFalse(compare_png(a, b)["passes_numeric_gate"])
+
+    def test_economics(self):
+        from blender_benchmark import economics
+
+        failed = dict(provider="p", estimated_usd=0.1)
+        good = dict(provider="p", posted_usd=0.2, frames=[dict(frame=1, passes_numeric_gate=True)])
+        self.assertIsNone(economics([failed])["p"]["usd_per_valid"])
+        result = economics([failed, good, good])["p"]
+        self.assertAlmostEqual(result["usd_per_valid"], 0.5)
+        self.assertTrue(result["provisional"])
+        self.assertIsNone(economics([good, dict(provider="p")])["p"]["usd"])

@@ -9,3 +9,6 @@
 
 * CR-CORE-001 added immutable JSON jobs and picture identity under D09. All 13 new tests, 47 focused existing Blender tests and 17 Modal tests passed. No provider calls or paid resources.
 * CR-CORE-002, CR-ARCH-002, CR-WORK-001 and CR-RUN-001 added the restartable journal, offline CLI, final compiler mode and a Secure rental wrapper. A real CPU reference caught a duplicate camera field in the response. Separated requested and reported names and verified shuffled playback. Mocked rental cleanup and the existing studio tests passed. NVIDIA evidence remains pending.
+
+* CR-CORE-003, CR-SCHED-001 and CR-TEST-001 added validated storage, local recovery and assembly. CR-COST-001 and CR-RUN-002 exercised reservations and reconciliation. 87 focused tests passed.
+* CR-BENCH-002, CR-RUN-003, CR-RUN-004 and CR-MOD-001 recorded the [public comparison](benchmarks/PILOT.md). D10 and D11 cover location and output transport. Both Pods and both functions stopped. No deployment.

@@ -2,11 +2,13 @@
 
 from contextlib import contextmanager
 import json
+import math
+from types import SimpleNamespace
 from pathlib import Path
 import time
 
 from blender_job import RenderJob, _unique
-from blender_provider import plan, providers
+from blender_provider import inventory, plan, providers
 from blender_session import Local, Worker, assets, digest, write
 
 
@@ -16,6 +18,7 @@ def read(path):
 
 def prepare(spec, out, config, *, engine=None, res=None):
     import blender_render
+
     spec, out = Path(spec).resolve(), Path(out).resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     checks = blender_render.run_compiler(spec, out, "prepare", res, engine)
@@ -29,12 +32,26 @@ def prepare(spec, out, config, *, engine=None, res=None):
         files = assets(scene, info["dependencies"], remote=True)
     finally:
         worker.close()
-    inputs = dict(blend=scene.name, files=files, scene=final["scene"], source_sha256=digest(spec),
-                  blender_version=checks["blender"], blender_build=final["build"],
-                  compiler_version=digest(blender_render.COMPILER), toolkit_revision=config["toolkit_revision"],
-                  independence=config["independence"], image_sha256=config["image_sha256"])
-    job = RenderJob.resolve(checks, project=config["project"], inputs=inputs, settings=final["settings"],
-                            execution=config["execution"], frames=config.get("frames"))
+    inputs = dict(
+        blend=scene.name,
+        files=files,
+        scene=final["scene"],
+        source_sha256=digest(spec),
+        blender_version=checks["blender"],
+        blender_build=final["build"],
+        compiler_version=digest(blender_render.COMPILER),
+        toolkit_revision=config["toolkit_revision"],
+        independence=config["independence"],
+        image_sha256=config["image_sha256"],
+    )
+    job = RenderJob.resolve(
+        checks,
+        project=config["project"],
+        inputs=inputs,
+        settings=final["settings"],
+        execution=config["execution"],
+        frames=config.get("frames"),
+    )
     write(out / "job.json", job.to_dict())
     return job
 
@@ -45,10 +62,18 @@ def request(job, frame, *, local_reference=False, persistent=True):
         raise ValueError("Frame outside job")
     picture = doc["picture"]
     shot = next(s for s in picture["shots"] if s["frames"][0] <= frame <= s["frames"][1])
-    return dict(mode="final", frame=frame, seed=picture["seed"], scene=doc["inputs"]["scene"],
-                build=doc["inputs"]["blender_build"], expected_camera=shot["camera"], edits={},
-                settings={k: v for k, v in picture.items() if k != "shots"},
-                local_reference=local_reference, persistent=persistent)
+    return dict(
+        mode="final",
+        frame=frame,
+        seed=picture["seed"],
+        scene=doc["inputs"]["scene"],
+        build=doc["inputs"]["blender_build"],
+        expected_camera=shot["camera"],
+        edits={},
+        settings={k: v for k, v in picture.items() if k != "shots"},
+        local_reference=local_reference,
+        persistent=persistent,
+    )
 
 
 @contextmanager
@@ -63,41 +88,113 @@ def worker_session(job, root, folder, provider, deadline, *, reference=False):
             raise ValueError("Worker Blender version or build mismatch")
         if not reference:
             opts = job.to_dict()["execution"]
-            if (info["device"].split()[0] not in opts["backends"]
-                    or opts.get("gpu", "") not in info["device"]):
+            if info["device"].split()[0] not in opts["backends"] or opts.get("gpu", "") not in info["device"]:
                 raise ValueError("Unexpected GPU model or backend")
         yield worker
     finally:
         worker.close()
 
 
-class SecureRental:
+class PodRental:
     """Retain the studio's exclusive lock, ledger, quote, timer and cleanup path."""
 
-    def __init__(self, args, root, folder):
+    def __init__(self, args, root, folder, budget, approval, offer):
+        self.budget, self.approval, self.offer = budget, approval, offer
         self.args, self.root, self.folder = args, root, folder
 
     @contextmanager
     def open(self, job):
         import blender_pod
+
         doc = job.to_dict()
         opts, inputs = doc["execution"], doc["inputs"]
         args = self.args
-        if ("runpod" not in opts["providers"] or "OPTIX" not in opts["backends"]
-                or args.gpu != opts.get("gpu") or not args.image.endswith("@sha256:" + inputs["image_sha256"])
-                or args.max_seconds > opts["max_seconds"] or args.provision_timeout > opts["provision_seconds"]
-                or args.max_hourly_usd > opts["max_hourly_usd"] or args.budget_usd > opts["budget_usd"]
-                or args.project_budget_usd > opts["project_budget_usd"]):
+        provider_id = self.approval.provider
+        if provider_id not in ("runpod", "runpod-community"):
+            raise ValueError("Expected RunPod approval")
+        cloud = "COMMUNITY" if provider_id == "runpod-community" else "SECURE"
+        if opts["sensitivity"] != "public" and (cloud != "SECURE" or self.approval.region == "ANY"):
+            raise ValueError("Private scenes require an explicit Secure location")
+        if (
+            provider_id not in opts["providers"]
+            or "OPTIX" not in opts["backends"]
+            or args.gpu != opts.get("gpu")
+            or not args.image.endswith("@sha256:" + inputs["image_sha256"])
+            or args.max_seconds > opts["max_seconds"]
+            or args.provision_timeout > opts["provision_seconds"]
+            or args.max_hourly_usd > opts["max_hourly_usd"]
+            or args.budget_usd > opts["budget_usd"]
+            or args.project_budget_usd > opts["project_budget_usd"]
+        ):
             raise ValueError("Studio request outside batch limits")
-        deadline = time.monotonic() + args.max_seconds
-        with blender_pod.lease(args, self.folder, inputs["files"], deadline) as provider:
-            with worker_session(job, self.root, self.folder, provider, deadline) as worker:
-                yield worker
+        from blender_storage import verify_tree
+
+        if (
+            not args.authorize_spend
+            or not args.temporary_key
+            or self.offer["gpu"] != args.gpu
+            or self.offer["backend"] != "OPTIX"
+            or self.offer["extra_usd_h"] < blender_pod.STORAGE
+            or inputs["image_sha256"] == "0" * 64
+            or inputs["blend"] != "scene.blend"
+        ):
+            raise ValueError("Unapproved Pod worker configuration")
+        verify_tree(self.root, inputs["files"])
+        key = doc["id"]
+        db = self.budget.journal
+        if db.load(key) != job:
+            raise ValueError("Job changed")
+        self.name = self.budget.reserve(key, self.offer, self.approval)
+        reserved = db.db.execute("SELECT deadline FROM workers WHERE id=?", (self.name,)).fetchone()[0]
+        deadline = time.monotonic() + min(args.max_seconds, reserved - db.clock())
+        placement = SimpleNamespace(
+            name=self.name,
+            cloud=cloud,
+            region=self.approval.region,
+            ram=math.ceil(opts["ram_gib"] * 2**30 / 10**9),
+            cpu=math.ceil(opts["cpu_cores"]),
+            allocated=lambda handle: self.budget.record(self.name, "PROVISIONING", handle=handle),
+        )
+        try:
+            with blender_pod.lease(args, self.folder, inputs["files"], deadline, batch=placement) as provider:
+                with worker_session(job, self.root, self.folder, provider, deadline - 10) as worker:
+                    self.budget.record(self.name, "READY")
+                    self.budget.record(self.name, "BUSY")
+                    yield worker
+        finally:
+            row = db.db.execute("SELECT handle FROM workers WHERE id=?", (self.name,)).fetchone()
+            self.budget.record(self.name, "CLEANUP_REQUIRED")
+            ledger = self.folder.parent / "pod-receipts.json"
+            entries = read(ledger) if ledger.is_file() or row["handle"] else []
+            denied = [e for e in entries if e.get("name") == self.name and blender_pod.rejected(e)]
+            if not row["handle"] and len(denied) == 1:
+                self.budget.reject(self.name, denied[0])
+            if row["handle"]:
+                closed = any(
+                    e.get("id") == row["handle"]
+                    and e.get("name") == self.name
+                    and e["status"] == "terminated"
+                    for e in entries
+                )
+                if closed and not any(
+                    p["id"] == row["handle"] or p["name"] == self.name for p in blender_pod.pods()
+                ):
+                    self.budget.record(self.name, "CLOSED")
+                else:
+                    raise RuntimeError("Verify Pod cleanup before another start")
 
 
 def add_parser(sub):
     batch = sub.add_parser("batch", help="prepare and plan Cycles frames offline")
     actions = batch.add_subparsers(dest="action", required=True)
+    for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
+        parser = actions.add_parser(op, help="Local CPU reference job: " + op)
+        parser.add_argument("job")
+        if op == "assemble":
+            parser.add_argument("--clips", action="store_true")
+    actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
+        "job"
+    )
     actions.add_parser("providers", help="list known provider capabilities")
     gpus = actions.add_parser("gpus", help="inspect a local offer snapshot")
     gpus.add_argument("offers")
@@ -117,12 +214,47 @@ def main(args):
         if args.action == "providers":
             result = providers()
         elif args.action == "gpus":
-            result = read(args.offers)
+            result = inventory(read(args.offers))
+        elif args.action == "benchmark":
+            from blender_benchmark import benchmark
+
+            path = Path(args.job).resolve()
+            result = benchmark(RenderJob(path.read_text()), path.parent)
         elif args.action == "prepare":
             job = prepare(args.spec, args.out, read(args.config), engine=args.engine, res=args.res)
             result = dict(job=str(Path(args.out) / "job.json"), picture_hash=job.picture_hash)
-        else:
+        elif args.action == "plan":
             result = plan(RenderJob(Path(args.job).read_text()), read(args.offers) if args.offers else [])
+        else:
+            from contextlib import closing
+            from blender_state import Journal
+            from blender_dispatch import assemble, reference_run, report
+
+            path = Path(args.job).resolve()
+            root = path.parent
+            job = RenderJob(path.read_text())
+            key = job.to_dict()["id"]
+            db_path = root / "reference.sqlite"
+            if args.action != "reference" and not db_path.is_file():
+                raise ValueError("Start a local reference job first")
+            with closing(Journal(db_path)) as db:
+                if args.action != "reference" and db.load(key) != job:
+                    raise ValueError("Job document changed")
+                if args.action in ("reference", "resume"):
+                    result = reference_run(job, root, db)
+                elif args.action == "logs":
+                    result = [
+                        dict(row)
+                        for row in db.db.execute("SELECT * FROM events WHERE job=? ORDER BY seq", (key,))
+                    ]
+                elif args.action == "assemble":
+                    result = dict(output=str(assemble(db, job, root, clips=args.clips)))
+                else:
+                    if args.action == "cancel":
+                        db.cancel(key)
+                        if db.row(key)["state"] == "CANCELLED":
+                            (root / "cancel").touch()
+                    result = report(db, key)
         print(json.dumps(result, indent=2, allow_nan=False))
         return 0
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:

@@ -211,3 +211,16 @@ class Journal:
             if status["state"] != "FINALISING" or status["outstanding"]:
                 raise ValueError("Incomplete job")
             self._stop(key, "COMPLETED")
+
+    def release(self, leases):
+        """Unstarted batch members keep unique tokens but don't count as render failures."""
+        with self.transaction() as db:
+            for lease in leases:
+                try:
+                    row = self._owned(lease)
+                except StaleLease:
+                    continue
+                db.execute("DELETE FROM attempts WHERE token=?", (row["token"],))
+                db.execute("UPDATE frames SET generation=generation-1,state='PENDING' WHERE job=? AND number=?",
+                           (lease.job,lease.frame))
+                self.event(lease.job,"RELEASED",lease.frame)

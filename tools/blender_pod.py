@@ -182,7 +182,7 @@ def resolve(root, name):
         return {key: entry[key] for key in ("name", "status", "released_usd")}
 
 
-def reconcile(root):
+def reconcile(root, *, only=None):
     """Fetch one filtered total per terminated lease. An empty bucket is still pending."""
     from blender_session import lock, read, write
 
@@ -191,6 +191,8 @@ def reconcile(root):
         entries = read(ledger) if ledger.exists() else []
         results = []
         for entry in entries:
+            if only is not None and entry.get("id") != only:
+                continue
             if rejected(entry):
                 continue
             if entry["status"] != "terminated" or not entry.get("id"):
@@ -237,12 +239,14 @@ def reconcile(root):
         return results
 
 
-def inspect_cloud(args, *, locations=False):
+def inspect_cloud(args, *, locations=False, cloud="SECURE"):
     if args.op == "pods":
         return pods()
     model = "NVIDIA GeForce RTX " + args.gpu
-    data = api("GET", "catalog/gpus/" + quote(model) + "?include=AVAILABILITY&product=POD&cloud=SECURE")
-    price = float(data["price"]["secure"])
+    if cloud not in ("SECURE","COMMUNITY"):
+        raise ValueError("Invalid cloud")
+    data = api("GET", "catalog/gpus/" + quote(model) + "?include=AVAILABILITY&product=POD&cloud=" + cloud)
+    price = float(data["price"][cloud.lower()])
     if not math.isfinite(price) or price <= 0 or data["id"] != model or args.max_seconds <= 0:
         raise ValueError("Invalid GPU quote or duration")
     return dict(
@@ -384,7 +388,7 @@ def allocation_lock():
 
 
 @contextlib.contextmanager
-def lease(args, folder, files, deadline, *, progress=None):
+def lease(args, folder, files, deadline, *, progress=None, batch=None):
     from blender_session import lock, read, write
 
     timeout = getattr(args, "provision_timeout", 240)
@@ -398,7 +402,7 @@ def lease(args, folder, files, deadline, *, progress=None):
         entries = read(ledger) if ledger.exists() else []
         if any(e["status"] != "terminated" and not rejected(e) for e in entries) or pods():
             raise RuntimeError("Reconcile outstanding studio Pods and receipts before another start")
-        plan = inspect_cloud(args)
+        plan = inspect_cloud(args, cloud=batch.cloud) if batch else inspect_cloud(args)
         amount = reserve(args, plan, sum(max(e["reserved_usd"], e.get("billed_usd", 0)) for e in entries))
         if (folder / "cancel").exists():
             raise InterruptedError("Cancelled")
@@ -413,7 +417,7 @@ def lease(args, folder, files, deadline, *, progress=None):
                 timeout=10,
             )
             extra["env"] = {"PUBLIC_KEY": identity.with_suffix(".pub").read_text().strip()}
-        name = "studio-" + uuid.uuid4().hex[:16]
+        name = batch.name if batch else "studio-" + uuid.uuid4().hex[:16]
         entry = dict(
             name=name,
             status="pending",
@@ -436,6 +440,13 @@ def lease(args, folder, files, deadline, *, progress=None):
             stopAt=when,
             **extra,
         )
+
+        if batch:
+            request["cloud"] = batch.cloud
+            if batch.region != "ANY":
+                request["dataCenterIds"] = [batch.region]
+            entry.update(cloud=batch.cloud, region=batch.region)
+            request["gpu"].update(minRamPerGpu=batch.ram, minVcpuCountPerGpu=batch.cpu)
 
         def cleanup(path):
             with defer_shutdown():
@@ -475,6 +486,8 @@ def lease(args, folder, files, deadline, *, progress=None):
             stack.callback(cleanup, path)
             entry.update(id=created["id"], status="allocated")
             write(ledger, entries)
+            if batch:
+                batch.allocated(created["id"])
         # Only report observed milestones. A missing port alone cannot tell
         # us whether the image is downloading or the container has failed.
         def report(stage, *, timed_out=False):
@@ -523,6 +536,10 @@ def lease(args, folder, files, deadline, *, progress=None):
                 or pod["gpu"]["count"] != 1
             ):
                 raise RuntimeError("Pod exceeds quote or GPU mismatch")
+            if batch:
+                if pod.get("cloud") != batch.cloud or (batch.region != "ANY" and pod.get("dataCenterId") != batch.region):
+                    raise RuntimeError("Unexpected or unknown placement. No scene transferred")
+                entry["actual_region"] = pod.get("dataCenterId")
             direct = (pod.get("ssh") or {}).get("direct")
             if direct and direct.get("host") and direct.get("port"):
                 report("waiting_for_host_key")

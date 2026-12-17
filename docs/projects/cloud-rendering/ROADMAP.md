@@ -1,6 +1,6 @@
 # Delivery gates
 
-Phase 0 complete. Phase 1 passed offline. Phase 2 starts with spend and placement gates. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
+Phase 0 complete. Phase 1 passed offline. Phase 2 recovery tested locally. Phase 3 public pilots ran early for a self-contained fixture under D10 and D11. General asset support and production transfer gates remain open. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
 
 | Phase | Requires | Exit evidence |
 |---|---|---|

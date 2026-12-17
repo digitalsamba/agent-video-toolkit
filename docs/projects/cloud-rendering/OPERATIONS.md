@@ -44,3 +44,22 @@ Offers are a local JSON array. Use sanitised snapshots without credentials. The 
 ```
 
 All plans are provisional. No supplied offers means unknown prices. Inspect rejected entries, especially missing rates, placement, capacity and time limits. Manual mode requires one provider and an explicit gpu. The planner makes no network requests.
+
+## Local reference and recovery
+
+With the example above, substitute a full timeline before attempting film assembly. Use Blender 5.3.0, FFmpeg and ffprobe. Pass the same immutable job path to every command.
+
+```sh
+job=scratch/demo-batch/job.json
+uv run tools/blender_render.py batch benchmark "$job"
+uv run tools/blender_render.py batch reference "$job"
+uv run tools/blender_render.py batch status "$job"
+uv run tools/blender_render.py batch logs "$job"
+uv run tools/blender_render.py batch resume "$job"
+uv run tools/blender_render.py batch report "$job"
+uv run tools/blender_render.py batch assemble "$job"
+```
+
+Benchmark records fresh, persistent and reverse CPU passes separately. Reference uses reference.sqlite and a blobs directory beside job.json. Keep these together on a private local filesystem. Resume checks stored hashes and repairs missing outputs within retry and time limits. After a crash wait for outstanding leases to expire. Use `batch cancel "$job"` to stop the reference permanently. Start a new job after cancellation. Sparse pilots cannot produce a complete movie. Use `assemble "$job" --clips` for whole selected shots. Sound and frame timing use the compiler metadata.
+
+Only trusted, independently renderable toolkit specs are supported. Keep external caches, scripts, linked libraries and unbaked simulations out of trials. No automatic discovery of arbitrary blend dependencies. Object storage uses simulated S3 in tests. Revocation prevents accepting a returned attempt, but already issued signed links remain usable until expiry. Never put tokens or signed URLs in offer snapshots. Use plain source labels. The studio allocation lock still permits one live Pod at a time. Do not run studio lease tests during a rental. Failed termination or an ambiguous create requires reconciliation before another rental. See the [pilot](benchmarks/PILOT.md).

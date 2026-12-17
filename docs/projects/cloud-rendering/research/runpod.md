@@ -7,3 +7,7 @@ Use the authenticated [catalog](https://docs.runpod.io/api-reference-v2/catalog/
 Keep the [studio workflow](../../../blender-cloud-studio.md) as the first adapter. Reuse inspect_cloud, reserve, lease, Worker and reconcile. [Create](https://docs.runpod.io/api-reference-v2/pods/create-a-pod) with a unique name, timer and ephemeral disk. Check allocation and timer before SSH. Journal intent before calling. On lost replies inspect every [list page](https://docs.runpod.io/api-reference-v2/pods/list-pods) and block ambiguous retries. [Terminate](https://docs.runpod.io/api-reference-v2/pods/terminate-a-pod), verify absence and revisit delayed receipts. Preserve studio exclusivity until the aggregate ledger passes concurrency tests.
 
 Test three public frames against local references, capture OptiX kernel evidence and compare compute plus storage with [historical receipts](../../../blender/benchmarks/workloads.md). Managed infrastructure still receives plaintext at runtime. Check region and asset approval. Treat Community as a separate trust decision.
+
+## 17 December pilot
+
+The [public comparison](../benchmarks/PILOT.md) used the same pinned public image, temporary SSH credentials and explicit placement checks. Secure ran in EU-RO-1. Community at $0.34 per hour showed stock but did not expose a direct port within 360 seconds. No evidence distinguishes image pull, port forwarding or host startup. Both leases were removed and inventory checked. Keep both tiers available for public benchmarking. A single timeout cannot estimate provider reliability.
