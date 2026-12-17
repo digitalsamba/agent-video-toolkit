@@ -121,9 +121,11 @@ def _run(approval, job, offers, terms, channel, sleep, path):
     errors = [future.exception() for future in futures if future.exception()]
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
         raise RuntimeError("Reconcile paired rentals before retrying")
-    if errors:
-        raise next((e for e in errors if not isinstance(e, (threading.BrokenBarrierError, InterruptedError))), errors[0])
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):
         db.complete(key)
+    if errors:
+        # Keep a completed job even when one worker failed. Surface the failed call separately.
+        secondary = (threading.BrokenBarrierError, InterruptedError)
+        raise next((e for e in errors if not isinstance(e, secondary)), errors[0])
     return db.status(key)

@@ -779,3 +779,27 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertEqual(result["state"], "CANCELLED")
         for api in self.connections:
             api.destroy.assert_called_once()
+
+    def test_pair_survivor_retries_without_rental(self):
+        import threading
+
+        failed = threading.Event()
+        render = Channel.render
+
+        def lose_one(channel, lease, waiting, **kwargs):
+            if lease.frame == 1 and not failed.is_set():
+                channel.db.finish(lease, error="WORKER_LOST")
+                failed.set()
+                raise RuntimeError("Simulated interruption")
+            self.assertTrue(failed.wait(timeout=5))
+            return render(channel, lease, waiting, **kwargs)
+
+        with patch.object(Channel, "render", lose_one), self.assertRaisesRegex(RuntimeError, "Simulated"):
+            self.pair()
+        for api in self.connections:
+            api._create.assert_called_once()
+            api.destroy.assert_called_once()
+        job_id = self.db.db.execute("SELECT job FROM workers LIMIT 1").fetchone()[0]
+        self.assertEqual(self.db.status(job_id)["state"], "COMPLETED")
+        self.assertEqual(self.db.status(job_id)["retries"], 1)
+        self.assertEqual(sorted(self.storage.frames), [1, 2001])
