@@ -36,4 +36,4 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 
 * CR-TEST-003 passed 97 focused tests after PR 399 review. The live preflight and review fixes incurred no GPU charges.
 
-* 99 focused Blender tests passed after CR-STOR-003, including cost replay, transfer revocation across restart and updated discovery filters. Cloud trials ended with no active instances. The marketplace holds total $0.58. These holds are separate from estimated spend and include the rejected request pending final reconciliation.
+* 100 focused Blender tests passed after CR-STOR-003, including cost replay, transfer revocation across restart and updated discovery filters. Cloud trials ended with no active instances. The marketplace holds total $0.58. These holds are separate from estimated spend and include the rejected request pending final reconciliation.

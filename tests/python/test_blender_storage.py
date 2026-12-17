@@ -196,7 +196,7 @@ class StorageTests(unittest.TestCase):
         other = PrivateStore(client, "other", self.job, journal=db, clock=lambda: now)
         self.assertEqual(other.sweep_revoked(), dict(pending=0, verified=0))
         client.head_object.side_effect = OSError("private")
-        with self.assertRaisesRegex(OSError, "^Private object transfer failed$"):
+        with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=0"):
             restarted.sweep_revoked()
         client.head_object.side_effect = head
         objects.add(key)
@@ -204,3 +204,16 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(objects, {"unrelated"})
         with self.assertRaises(ValueError):
             restarted.grants(self.lease, now + 600)
+
+    def test_sweep_continues_after_delete_failure(self):
+        client = Mock()
+        now = 100
+        store = PrivateStore(client, "test", self.job, journal=self.db, clock=lambda: now)
+        store.revoke(self.lease)
+        store.revoke(self.db.claim(self.key, "second")[0])
+        now += 661
+        client.delete_object.side_effect = [OSError("private"), None]
+        client.head_object.return_value = {}
+        with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=1"):
+            store.sweep_revoked()
+        client.head_object.assert_called_once()

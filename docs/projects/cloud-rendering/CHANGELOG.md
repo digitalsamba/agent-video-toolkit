@@ -21,3 +21,5 @@
 
 * CR-VAST-001 and CR-SAL-001 delivered and verified three public frames each. Recorded D13, GPU context, timing, failure costs, image comparisons and teardown. Aligned Salad discovery with the working deployment shape. No paid submission command added.
 * CR-STOR-003 and D14 add durable revocation and repeatable private attempt cleanup after observing late writes. Replayed deletion, reconstruction and access denial in a fake store.
+
+* PR 400 review extended CR-STOR-003 to continue sweeping after a failed deletion and report separate counts for transfer errors and surviving objects.

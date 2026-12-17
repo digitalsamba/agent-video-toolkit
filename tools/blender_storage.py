@@ -166,22 +166,28 @@ class PrivateStore:
             "SELECT token,sweep_after FROM revoked_outputs WHERE job=? AND bucket_hash=?",
             (self.job, self.bucket_hash),
         ).fetchall()
-        pending = verified = 0
+        pending = verified = failures = remaining = 0
         for row in rows:
             if row["sweep_after"] > self.clock():
                 pending += 1
                 continue
             target = dict(Bucket=self.bucket, Key=self._attempt_key(row["token"]))
-            with private_errors():
+            try:
                 self.client.delete_object(**target)
-                try:
-                    self.client.head_object(**target)
-                except Exception as exc:
-                    if getattr(exc, "response", {}).get("Error", {}).get("Code") not in ("404", "NoSuchKey"):
-                        raise
+            except Exception:
+                failures += 1
+                continue
+            try:
+                self.client.head_object(**target)
+            except Exception as exc:
+                if getattr(exc, "response", {}).get("Error", {}).get("Code") in ("404", "NoSuchKey"):
+                    verified += 1
                 else:
-                    raise OSError("Revoked attempt object still present")
-            verified += 1
+                    failures += 1
+            else:
+                remaining += 1
+        if failures or remaining:
+            raise OSError(f"Sweep failed with transfer errors={failures}, objects remaining={remaining}")
         return dict(pending=pending, verified=verified)
 
 
