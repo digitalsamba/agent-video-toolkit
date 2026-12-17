@@ -9,11 +9,57 @@ import time
 
 from blender_job import RenderJob, _unique
 from blender_provider import inventory, plan, providers
-from blender_session import Local, Worker, assets, digest, write
+from blender_session import Local, Worker, digest, write
 
 
 def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique)
+
+
+def _inspect(scene, out, config):
+    from blender_storage import manifest
+
+    baked = config["independence"] == "baked"
+    worker = Worker(Local(), scene, out, time.monotonic() + 120)
+    try:
+        info = worker.start()
+        report = worker.exchange({"mode": "package", "baked": baked})
+    finally:
+        worker.close()
+    return info, report, manifest(scene, report)
+
+
+def package(scene, out, config):
+    """Relocate a trusted, already authored Cycles scene without editing its contents."""
+    import shutil
+    from blender_storage import asset_path
+
+    scene, out = Path(scene).absolute(), Path(out).resolve()
+    if scene.is_symlink() or scene.suffix != ".blend":
+        raise ValueError("Expected a regular .blend file")
+    scene = scene.resolve(strict=True)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    info, report, files = _inspect(scene, out, config)
+    for name in files:
+        dest = out / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with asset_path(scene.parent, name).open("rb") as source, dest.open("xb") as target:
+            shutil.copyfileobj(source, target)
+    checks = {k: report[k] for k in ("engine", "fps", "resolution", "alpha", "frames")}
+    shots = config.get("shots", [{"id": "scene", "camera": report["camera"], "frames": [1, report["frames"]]}])
+    checks.update(passed=True, blender=info["blender"], shots=[dict(s, passed=True) for s in shots])
+    inputs = dict(blend=scene.name, files=files, scene=report["scene"], source_sha256=files[scene.name],
+                  blender_version=info["blender"], blender_build=info["build"], compiler_version="authored",
+                  toolkit_revision=config["toolkit_revision"], independence=config["independence"],
+                  image_sha256=config["image_sha256"])
+    job = RenderJob.resolve(checks, project=config["project"], inputs=inputs, settings=report["settings"],
+                            execution=config["execution"], frames=config.get("frames"))
+    job = preflight(job, out, out, resolve=True)
+    write(out / "checks.json", checks)
+    write(out / "events.json", {"events": [], "score": []})
+    write(out / "still_points.json", {"objects": [], "shots": {}})
+    write(out / "job.json", job.to_dict())
+    return job
 
 
 def prepare(spec, out, config, *, engine=None, res=None):
@@ -26,12 +72,7 @@ def prepare(spec, out, config, *, engine=None, res=None):
         raise ValueError("Scene checks failed")
     final = checks["final"]
     scene = out / "scene.blend"
-    worker = Worker(Local(), scene, out, time.monotonic() + 120)
-    try:
-        info = worker.start()
-        files = assets(scene, info["dependencies"], remote=True)
-    finally:
-        worker.close()
+    _, _, files = _inspect(scene, out, config)
     inputs = dict(
         blend=scene.name,
         files=files,
@@ -52,6 +93,7 @@ def prepare(spec, out, config, *, engine=None, res=None):
         execution=config["execution"],
         frames=config.get("frames"),
     )
+    job = preflight(job, out, out, resolve=True)
     write(out / "job.json", job.to_dict())
     return job
 
@@ -60,7 +102,13 @@ def request(job, frame, *, local_reference=False, persistent=True):
     doc = job.to_dict()
     if frame not in doc["frames"]:
         raise ValueError("Frame outside job")
+    return _request(doc, frame, local_reference, persistent)
+
+
+def _request(doc, frame, local_reference, persistent):
     picture = doc["picture"]
+    settings = {k: v for k, v in picture.items() if k not in ("shots", "exposure_by_frame")}
+    settings["exposure"] = picture.get("exposure_by_frame", {}).get(str(frame), picture["exposure"])
     shot = next(s for s in picture["shots"] if s["frames"][0] <= frame <= s["frames"][1])
     return dict(
         mode="final",
@@ -70,7 +118,7 @@ def request(job, frame, *, local_reference=False, persistent=True):
         build=doc["inputs"]["blender_build"],
         expected_camera=shot["camera"],
         edits={},
-        settings={k: v for k, v in picture.items() if k != "shots"},
+        settings=settings,
         local_reference=local_reference,
         persistent=persistent,
     )
@@ -93,6 +141,34 @@ def worker_session(job, root, folder, provider, deadline, *, reference=False):
         yield worker
     finally:
         worker.close()
+
+
+def preflight(job, root, folder, *, resolve=False):
+    """Only preparation may resolve animated exposure. Dispatch must match exactly."""
+    from blender_storage import verify_tree
+
+    doc = job.to_dict()
+    verify_tree(root, doc["inputs"]["files"])
+    deadline = time.monotonic() + 120 + len(doc["frames"])
+    overrides = {}
+    with worker_session(job, root, folder, Local(), deadline, reference=True) as worker:
+        inputs = doc["inputs"]
+        report = worker.exchange({"mode": "package", "baked": inputs["independence"] == "baked"})
+        if {inputs["blend"], *report["dependencies"]} != set(inputs["files"]):
+            raise ValueError("Package manifest does not match scene dependencies")
+        for frame in doc["frames"]:
+            msg = _request(doc, frame, True, False)
+            msg.update(mode="preflight", resolve_exposure=resolve)
+            try:
+                value = worker.exchange(msg)["exposure"]
+            except ValueError as exc:
+                raise ValueError(f"Preflight frame {frame}: {exc}") from exc
+            if value != doc["picture"]["exposure"]:
+                overrides[str(frame)] = value
+    if resolve and overrides:
+        doc["picture"]["exposure_by_frame"] = overrides
+        return RenderJob(json.dumps(doc))
+    return job
 
 
 class PodRental:
@@ -127,7 +203,6 @@ class PodRental:
             or args.project_budget_usd > opts["project_budget_usd"]
         ):
             raise ValueError("Studio request outside batch limits")
-        from blender_storage import verify_tree
 
         if (
             not args.authorize_spend
@@ -136,10 +211,11 @@ class PodRental:
             or self.offer["backend"] != "OPTIX"
             or self.offer["extra_usd_h"] < blender_pod.STORAGE
             or inputs["image_sha256"] == "0" * 64
-            or inputs["blend"] != "scene.blend"
+            or Path(inputs["blend"]).name != inputs["blend"]
         ):
             raise ValueError("Unapproved Pod worker configuration")
-        verify_tree(self.root, inputs["files"])
+        blender_pod.validate_asset_names(inputs["files"])
+        preflight(job, self.root, self.folder)
         key = doc["id"]
         db = self.budget.journal
         if db.load(key) != job:
@@ -216,6 +292,10 @@ def add_parser(sub):
     build.add_argument("--config", required=True)
     build.add_argument("--engine", choices=["cycles"])
     build.add_argument("--res")
+    pack = actions.add_parser("package", help="copy a trusted Cycles blend and relative dependencies")
+    pack.add_argument("scene")
+    pack.add_argument("--out", required=True)
+    pack.add_argument("--config", required=True)
     estimate = actions.add_parser("plan", help="compare a job against a local offer snapshot")
     estimate.add_argument("job")
     estimate.add_argument("--offers")
@@ -238,6 +318,9 @@ def main(args):
 
             path = Path(args.job).resolve()
             result = benchmark(RenderJob(path.read_text()), path.parent)
+        elif args.action == "package":
+            job = package(args.scene, args.out, read(args.config))
+            result = dict(job=str(Path(args.out) / "job.json"), picture_hash=job.picture_hash)
         elif args.action == "prepare":
             job = prepare(args.spec, args.out, read(args.config), engine=args.engine, res=args.res)
             result = dict(job=str(Path(args.out) / "job.json"), picture_hash=job.picture_hash)

@@ -14,17 +14,42 @@ from PIL import Image
 from blender_session import digest
 
 
-def verify_tree(root, files):
+def manifest(scene, info):
+    """Hash only identified dependencies and required disk cache files."""
+    from blender_job import ASSET_SUFFIXES
+
+    files = {}
+    seen = set()
+    for name in sorted({scene.name, *info["dependencies"]}):
+        if not name.lower().endswith(ASSET_SUFFIXES) or name.casefold() in seen:
+            raise ValueError("Unsupported or ambiguous dependency")
+        seen.add(name.casefold())
+        path = asset_path(scene.parent, name)
+        if path.suffix.lower() == ".bphys":
+            with path.open("rb") as stream:
+                if stream.read(8) != b"BPHYSICS":
+                    raise ValueError("Invalid disk bake")
+        files[name] = digest(path)
+    return files
+
+
+def asset_path(root, name):
     root = Path(root).resolve(strict=True)
+    path = root
+    for part in name.split("/"):
+        if part in ("", ".", "..") or "\\" in part or ":" in part or not part.isprintable():
+            raise ValueError("Unsafe dependency")
+        path = path / part
+        if path.is_symlink():
+            raise ValueError("Linked dependency outside package policy")
+    if not path.is_file() or not path.resolve().is_relative_to(root):
+        raise ValueError("Missing or changed asset")
+    return path
+
+
+def verify_tree(root, files):
     for name, sha in files.items():
-        path = root
-        for part in name.split("/"):
-            if part in ("", ".", "..") or "\\" in part or ":" in part:
-                raise ValueError("Unsafe dependency")
-            path = path / part
-            if path.is_symlink():
-                raise ValueError("Linked dependency outside package policy")
-        if not path.is_file() or not path.resolve().is_relative_to(root) or digest(path) != sha:
+        if digest(asset_path(root, name)) != sha:
             raise ValueError("Missing or changed asset")
 
 

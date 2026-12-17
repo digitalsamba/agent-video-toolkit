@@ -55,6 +55,12 @@ def _digest(value):
     _require(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value), "SHA256")
 
 
+ASSET_SUFFIXES = (
+    ".blend", ".png", ".jpg", ".jpeg", ".exr", ".hdr", ".webp", ".tif", ".tiff",
+    ".ttf", ".otf", ".abc", ".vdb", ".mdd", ".pc2", ".bphys", ".obj", ".ply", ".stl",
+)
+
+
 def _inputs(inputs):
     _fields(inputs, "inputs", "scene blend files source_sha256 toolkit_revision compiler_version "
             "blender_version blender_build image_sha256 independence")
@@ -70,14 +76,14 @@ def _inputs(inputs):
     for name, digest in files.items():
         _require(_text(name) and not any(c in name for c in ":\\")
                  and all(part not in ("", ".", "..") for part in name.split("/")), "asset path")
-        _require(name.lower().endswith((".blend", ".png", ".jpg", ".jpeg", ".exr", ".hdr", ".webp")),
+        _require(name.lower().endswith(ASSET_SUFFIXES),
                  "supported asset")
         _digest(digest)
 
 
 def _picture(picture):
     _fields(picture, "picture", "engine fps resolution scale samples adaptive threshold seed animated_seed "
-            "denoiser view look exposure gamma alpha motion_blur format depth shots")
+            "denoiser view look exposure gamma alpha motion_blur format depth shots", "exposure_by_frame")
     _require(picture["engine"] == "CYCLES" and picture["format"] == "PNG", "Cycles PNG settings")
     _require(picture["depth"] in (8, 16) and type(picture["depth"]) is int, "depth")
     # Blender 5.3 RNA hard limits. Refuse values Blender would silently clamp.
@@ -120,6 +126,14 @@ def _picture(picture):
         _integer(last, "shot end")
         _require(first == previous + 1 and first <= last <= 1_048_574, "contiguous Blender shot range")
         previous = last
+
+    overrides = picture.get("exposure_by_frame", {})
+    _require(isinstance(overrides, dict), "animated exposure")
+    for key, value in overrides.items():
+        _require(isinstance(key, str) and re.fullmatch(r"[1-9][0-9]{0,6}", key)
+                 and int(key) <= previous, "exposure frame")
+        _require(type(value) in (float, int) and -32 <= value <= 32, "frame exposure")
+        overrides[key] = float(value) if value else 0.0
 
 
 def _execution(options, created):

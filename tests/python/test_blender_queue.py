@@ -1,0 +1,177 @@
+"""Simulate queue retries and worker disappearance without credentials or network access."""
+
+import io
+import ssl
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "lib/blender")]
+
+from blender_queue import QueueTransfers
+from blender_session import digest
+from blender_state import Journal, StaleLease
+from blender_storage import Outputs, PrivateStore
+from frame_upload import upload
+from test_blender_job import RenderJob, fixture
+
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        args = fixture()
+        args["settings"]["depth"] = 8
+        args["checks"]["resolution"] = [64, 32]
+        args["execution"].update(batch_size=1, max_retries=1, lease_seconds=30)
+        self.job = RenderJob.resolve(**args, frames=[1, 2001])
+        self.now = 100
+        self.client = Mock()
+        self.client.generate_presigned_url.return_value = (
+            "https://bucket.invalid/object?private"
+        )
+        self.restart()
+        self.lease = self.db.claim(self.key, "one")[0]
+        self.image = self.root / "source.png"
+        Image.new("RGBA", (64, 32), "blue").save(self.image)
+        self.data = self.image.read_bytes()
+        self.sha = digest(self.image)
+        self.url = self.queue.issue(self.lease, self.sha, len(self.data))
+
+    def restart(self):
+        self.db = Journal(self.root / "state", clock=lambda: self.now)
+        self.addCleanup(self.db.close)
+        self.key = self.db.submit(self.job)
+        self.outputs = Outputs(self.root, self.job)
+        store = PrivateStore(
+            self.client, "bucket", self.job, journal=self.db, clock=lambda: self.now
+        )
+        self.queue = QueueTransfers(store, self.outputs)
+
+    def test_lost_reply_and_recovery(self):
+        args = self.client.generate_presigned_url.call_args.kwargs
+        self.assertEqual(args["Params"]["IfNoneMatch"], "*")
+        self.assertEqual(args["Params"]["ContentLength"], len(self.data))
+        self.assertEqual(args["ExpiresIn"], 30)
+        conn = Mock()
+        conn.getresponse.side_effect = [ConnectionResetError(), Mock(status=412)]
+        result = upload(
+            self.url,
+            self.data,
+            20,
+            clock=lambda: 0,
+            connect=Mock(return_value=conn),
+            sleep=Mock(),
+        )
+        self.assertEqual(result, {"attempts": 2, "already_present": True})
+        self.assertEqual(conn.request.call_args_list[0], conn.request.call_args_list[1])
+        self.assertEqual(
+            conn.request.call_args.kwargs["headers"], {"If-None-Match": "*"}
+        )
+        self.client.get_object.side_effect = [
+            OSError("private"),
+            {"Body": io.BytesIO(b"partial")},
+            {"Body": io.BytesIO(self.data)},
+        ]
+        self.assertEqual(self.queue.collect(self.lease), "pending")
+        self.assertEqual(self.queue.collect(self.lease), "pending")
+        self.assertEqual(self.db.status(self.key)["outstanding"], 2)
+        self.db.close()
+        self.restart()
+        self.client.delete_object.side_effect = [OSError("lost response"), None]
+        self.assertEqual(self.queue.recover()["cleanup_failed"], 1)
+        self.assertEqual(self.db.status(self.key)["counts"]["COMPLETED"], 1)
+        self.db.close()
+        self.restart()
+        self.assertEqual(self.queue.recover()["accepted"], 1)
+        self.assertEqual(self.queue.collect(self.lease), "accepted")
+        self.assertEqual(self.client.get_object.call_count, 3)
+        self.assertEqual(self.db.claim(self.key, "two")[0].frame, 2001)
+        self.assertEqual(digest(self.outputs.blobs / self.sha), self.sha)
+
+    def test_redelivery_limit_expiry_and_cancel(self):
+        with self.assertRaises(ValueError):
+            self.queue.issue(self.lease, "b" * 64, len(self.data))
+        for _ in range(3):
+            self.queue.issue(self.lease, self.sha, len(self.data))
+        self.db.close()
+        self.restart()
+        with self.assertRaises(ValueError):
+            self.queue.issue(self.lease, self.sha, len(self.data))
+        self.now += 31
+        retry = self.db.claim(self.key, "two")[0]
+        self.assertEqual(retry.frame, self.lease.frame)
+        self.assertNotEqual(retry.token, self.lease.token)
+        self.assertEqual(self.queue.collect(self.lease), "discarded")
+        with self.assertRaises(StaleLease):
+            self.queue.issue(self.lease, self.sha, len(self.data))
+        self.queue.issue(retry, self.sha, len(self.data))
+        self.db.cancel(self.key)
+        self.assertEqual(self.queue.recover()["discarded"], 1)
+        self.assertEqual(self.client.delete_object.call_count, 2)
+        self.client.get_object.assert_not_called()
+
+    def test_interruption_preserves_frames(self):
+        self.client.get_object.return_value = {"Body": io.BytesIO(self.data)}
+        self.assertEqual(self.queue.collect(self.lease), "accepted")
+        lost = self.db.claim(self.key, "one")[0]
+        self.queue.issue(lost, self.sha, len(self.data))
+        self.client.get_object.side_effect = [
+            OSError(),
+            {"Body": io.BytesIO(self.data)},
+        ]
+        self.assertEqual(self.queue.collect(lost), "pending")
+        self.db.close()
+        self.now += 31
+        self.restart()
+        self.assertEqual(self.queue.recover()["discarded"], 1)
+        retry = self.db.claim(self.key, "two")[0]
+        self.assertEqual(retry.frame, 2001)
+        self.queue.issue(retry, self.sha, len(self.data))
+        self.assertEqual(self.queue.collect(retry), "accepted")
+        self.assertEqual(self.db.claim(self.key, "two"), [])
+        self.db.complete(self.key)
+        self.assertEqual(self.db.status(self.key)["retries"], 1)
+        self.assertEqual(len(self.outputs.sequence(self.db, self.root / "frames")), 2)
+
+    def test_bad_image_consumes_retry_and_never_completes(self):
+        import hashlib
+
+        self.now += 31
+        retry = self.db.claim(self.key, "two")[0]
+        bad = b"broken"
+        self.queue.issue(retry, hashlib.sha256(bad).hexdigest(), len(bad))
+        self.client.get_object.return_value = {"Body": io.BytesIO(bad)}
+        self.assertEqual(self.queue.collect(retry), "discarded")
+        self.assertEqual(self.db.status(self.key)["counts"]["FAILED"], 1)
+        self.assertEqual(self.db.claim(self.key, "three")[0].frame, 2001)
+
+    def test_worker_stops(self):
+        for error, count in [
+            (ssl.SSLCertVerificationError(), 1),
+            (OSError("private"), 3),
+            (None, 1),
+        ]:
+            conn = Mock()
+            conn.getresponse.side_effect = error
+            conn.getresponse.return_value.status = 403
+            with self.assertRaisesRegex(OSError, "^Frame upload failed$"):
+                upload(
+                    self.url,
+                    self.data,
+                    20,
+                    clock=lambda: 0,
+                    connect=Mock(return_value=conn),
+                    sleep=Mock(),
+                )
+            self.assertEqual(conn.request.call_count, count)
+        connect = Mock()
+        with self.assertRaises(OSError):
+            upload(self.url, self.data, 10, clock=lambda: 10, connect=connect)
+        connect.assert_not_called()

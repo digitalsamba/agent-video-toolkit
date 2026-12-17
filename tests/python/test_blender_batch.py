@@ -96,7 +96,7 @@ class RentalTests(unittest.TestCase):
         with (
             patch("blender_pod.lease", lease),
             patch("blender_batch.Worker") as worker,
-            patch("blender_storage.verify_tree"),
+            patch("blender_batch.preflight") as inspect_job,
             patch("blender_pod.pods", return_value=[]),
             patch(
                 "blender_batch.read", return_value=[dict(name="studio-one", id="pod", status="terminated")]
@@ -114,6 +114,11 @@ class RentalTests(unittest.TestCase):
             approval = SimpleNamespace(provider="runpod", region="EU")
             offer = dict(gpu="4090", backend="OPTIX", extra_usd_h=0.01)
             rental = PodRental(options, Path("."), Path("."), budget, approval, offer)
+            inspect_job.side_effect = ValueError("settings changed")
+            with self.assertRaisesRegex(ValueError, "settings changed"), rental.open(job):
+                pass
+            budget.reserve.assert_not_called()
+            inspect_job.side_effect = None
             with rental.open(job) as handle:
                 handle.render(request(job, 1))
             self.assertEqual(events, ["allocate", "delete"])

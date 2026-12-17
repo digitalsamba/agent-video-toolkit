@@ -36,3 +36,7 @@ Counts overlap across priorities and do not guarantee placement. Requote before 
 ## Blender result
 
 The [marketplace pilot](../benchmarks/MARKETPLACE.md) returned three validated CUDA frames on a desktop 4090 at medium priority. OptiX selection did not succeed on that worker. The API rejected a 30,000,000,000-byte disk during creation after accepting it in availability. Use default storage for both calls. Multiple starts appeared on the failed group even with restart_policy set to never. Bound the group externally. Keep as a candidate for throughput trials. Test queue interruptions separately.
+
+## Offline recovery trial
+
+CR-SAL-002 simulated the four-delivery envelope. See [queue recovery](../OPERATIONS.md). Persisted declaration limits survived a controller restart. Duplicate completion, interrupted transfers and failed cleanup preserved committed frames. This tests the controller contract. No live queue or group was created. Verify actual delivery timing, authentication and termination separately before adoption.

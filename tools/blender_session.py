@@ -211,14 +211,17 @@ class Worker:
                 with (self.folder / "worker.log").open("ab") as log:
                     log.write(line + b"\n")
 
+    def exchange(self, job):
+        payload = memoryview(json.dumps(job).encode() + b"\n")
+        while payload:
+            payload = payload[self.proc.stdin.write(payload) :]
+        return self.receive()
+
     def render(self, job):
         start = clock()
         for attempt in range(2):
             try:
-                payload = memoryview(json.dumps(job).encode() + b"\n")
-                while payload:
-                    payload = payload[self.proc.stdin.write(payload) :]
-                data = self.receive()
+                data = self.exchange(job)
                 break
             except BrokenPipeError:
                 if attempt or job.get("mode") == "final":

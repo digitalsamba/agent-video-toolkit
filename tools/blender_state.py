@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS attempts(
  job TEXT, number INTEGER, generation INTEGER, owner TEXT NOT NULL, token TEXT UNIQUE,
  started REAL NOT NULL, expires REAL NOT NULL, outcome TEXT, ended REAL, metrics TEXT,
  PRIMARY KEY(job,number,generation), FOREIGN KEY(job,number) REFERENCES frames(job,number));
+CREATE TABLE IF NOT EXISTS queue_outputs(
+ token TEXT PRIMARY KEY REFERENCES attempts(token), bucket_hash TEXT NOT NULL,
+ sha TEXT NOT NULL, size INTEGER NOT NULL, grants INTEGER NOT NULL, cleaned INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS events(
  seq INTEGER PRIMARY KEY, job TEXT REFERENCES jobs(id), at REAL, kind TEXT, number INTEGER);
 CREATE TABLE IF NOT EXISTS revoked_outputs(

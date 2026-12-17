@@ -4,11 +4,11 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 26 | 1 | 2 | 5 | 0 | 1 | 2 |
+| 29 | 0 | 1 | 4 | 1 | 1 | 2 |
 
-Next is CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
+Next is CR-ARCH-003 for optional adapters after the offline package and queue checks. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
-The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. CR-BENCH-003 delivered 140 passing frames across six attempts. Queue interruption and dynamic settings in the general job remain open. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
+The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. CR-BENCH-003 delivered 140 passing frames across six attempts. Animated exposure and offline queue interruption checks passed. Live redelivery is unverified. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
 ## Spend
 
@@ -39,3 +39,4 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * 100 focused Blender tests passed after CR-STOR-003, including cost replay, transfer revocation across restart and updated discovery filters. Cloud trials ended with no active instances. The marketplace holds total $0.58. These holds are separate from estimated spend and include the rejected request pending final reconciliation.
 
 * CR-BENCH-003 passed 102 focused tests including repeated accounting and offline request replay. Two full trials per provider. The controller cancelled one allocation and one upload failed. All six rentals confirmed absent.
+* 111 focused tests passed for CR-CORE-004, CR-STOR-001 and CR-SAL-002. Replayed all 30 finalist requests offline. Generated a linked texture fixture and assembled a three-frame cloth bake. Simulated interrupted delivery, late acknowledgement, restart, cancellation and deletion failure. No new cloud use.

@@ -276,6 +276,13 @@ def reserve(args, plan, spent, *, storage=STORAGE):
     return amount
 
 
+def validate_asset_names(files):
+    for name in files:
+        if (not re.fullmatch(r"[a-zA-Z0-9_./ -]+", name)
+                or name.startswith("/") or ".." in Path(name).parts):
+            raise ValueError("Use simple relative asset names")
+
+
 class Pod:
     def __init__(self, path, folder, files, deadline, hourly):
         self.path, self.folder, self.files, self.deadline, self.hourly = (
@@ -338,13 +345,8 @@ class Pod:
         from blender_session import WORKER, digest
 
         start = time.monotonic()
+        validate_asset_names(self.files)
         for name, sha in {**self.files, "worker.py": digest(WORKER)}.items():
-            if (
-                not re.fullmatch(r"[a-zA-Z0-9_./ -]+", name)
-                or name.startswith("/")
-                or ".." in Path(name).parts
-            ):
-                raise ValueError("Use simple relative asset names")
             blob = "/tmp/studio-cache/" + sha
             target = PurePosixPath("/tmp/studio-scene") / name
             check = f"echo '{sha}  {blob}' | sha256sum -c -"

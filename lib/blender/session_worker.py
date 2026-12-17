@@ -189,6 +189,63 @@ def render(scene, job, gpu, output):
         )
 
 
+def package_info(scene, baked):
+    """Report only relocatable dependencies. Blender resolves each linked library base."""
+    if any(text.use_module or text.name.lower().endswith(".py") for text in bpy.data.texts):
+        raise ValueError("Embedded scripts are unsupported")
+    if any(item.is_missing for item in bpy.data.libraries):
+        raise ValueError("Missing linked library")
+    if any(img.source in {"SEQUENCE", "TILED"} for img in bpy.data.images):
+        raise ValueError("Pack or convert image sequences and tiles first")
+    if any(item.is_sequence for item in [*bpy.data.cache_files, *bpy.data.volumes]):
+        raise ValueError("Convert file sequences to a single baked cache")
+    if any(node.type in {"SIMULATION_INPUT", "SIMULATION_OUTPUT", "BAKE", "SCRIPT"}
+           for group in bpy.data.node_groups for node in group.nodes):
+        raise ValueError("Convert simulation or script nodes to external geometry")
+    caches = []
+    if scene.rigidbody_world:
+        caches.append((scene, scene.rigidbody_world.point_cache))
+    for obj in scene.objects:
+        for mod in obj.modifiers:
+            if mod.type in {"FLUID", "DYNAMIC_PAINT", "OCEAN"}:
+                raise ValueError("Convert sequential modifiers to external geometry")
+            if mod.type in {"CLOTH", "SOFT_BODY"}:
+                caches.append((obj, mod.point_cache))
+        caches.extend((obj, system.point_cache) for system in obj.particle_systems)
+    blend = Path(bpy.data.filepath)
+    dependencies = set()
+    for owner, cache in caches:
+        if (not baked or not cache.is_baked or not cache.use_disk_cache or cache.use_external
+                or owner.library or cache.frame_step != 1 or cache.index < 0
+                or cache.frame_start != 1 or cache.frame_end < scene.frame_end):
+            raise ValueError("Sequential simulation needs a full local disk bake")
+        prefix = cache.name or owner.name.encode().hex().upper()
+        if "/" in prefix or "\\" in prefix:
+            raise ValueError("Invalid point cache name")
+        for frame in range(1, scene.frame_end + 1):
+            name = f"blendcache_{blend.stem}/{prefix}_{frame:06d}_{cache.index:02d}.bphys"
+            if name in dependencies:
+                raise ValueError("Ambiguous disk cache")
+            dependencies.add(name)
+    paths = bpy.utils.blend_paths(packed=False)
+    if any(ref and not ref.startswith("//") for ref in paths):
+        raise ValueError("Use Blender relative paths for all unpacked assets")
+    for path in bpy.utils.blend_paths(absolute=True, packed=False):
+        if not path:
+            continue
+        rel = Path(path).relative_to(blend.parent)
+        if ".." in rel.parts:
+            raise ValueError("Dependency outside scene directory")
+        dependencies.add(rel.as_posix())
+    r = scene.render
+    if not scene.camera or scene.frame_start != 1 or scene.frame_step != 1:
+        raise ValueError("Expected an active camera and a unit-step timeline starting at frame 1")
+    return dict(dependencies=sorted(dependencies),
+                scene=scene.name, camera=scene.camera.name, settings=final_settings(scene),
+                fps=r.fps, resolution=[r.resolution_x, r.resolution_y], engine=r.engine,
+                alpha=r.film_transparent, frames=scene.frame_end)
+
+
 if __name__ == "__main__":
     scene = bpy.context.scene
     backend = sys.argv[-1].upper()
@@ -215,6 +272,17 @@ if __name__ == "__main__":
     for line in sys.stdin:
         try:
             job = json.loads(line)
+            if job["mode"] == "package":
+                send(package_info(scene, job["baked"]))
+                continue
+            if job["mode"] == "preflight":
+                scene.frame_set(job["frame"])
+                value = scene.view_settings.exposure
+                if job["resolve_exposure"]:
+                    job["settings"]["exposure"] = value
+                verify_final(scene, job, gpu)
+                send({"exposure": value})
+                continue
             with tempfile.TemporaryDirectory() as folder:
                 send(render(scene, job, gpu, Path(folder) / "frame.png"))
         except Exception as exc:
