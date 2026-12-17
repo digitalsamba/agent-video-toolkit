@@ -675,3 +675,107 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             self.execute(self.vast)
         self.assertIsNone(self.active)
         self.assertEqual(self.db.status(self.key)["counts"], {"COMPLETED": 1, "PENDING": 1})
+
+    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False):
+        from contextlib import nullcontext
+        from dataclasses import replace
+
+        from blender_market import Quote
+        from blender_pair import run_pair
+
+        self.args["execution"].update(max_workers=2, batch_size=1)
+        job = RenderJob.resolve(**self.args, frames=[1, 2001])
+        key = self.db.submit(job)
+        channel = Channel(job, self.root, self.root, PrivateStore(
+            self.storage, "private", job, journal=self.db, clock=self.db.clock
+        ))
+        approval = Approval(key, job.picture_hash, provider, "ANY", budget, "2026-12-17T01:00:00Z")
+        terms = {
+            "startup_s": 20, "load_s": 1, "transfer_s": 3, "idle_s": 0, "seconds_per_frame": 8,
+            "retry_fraction": 0.1, "fixed_usd": 0.01, "bounded_extras": True,
+        }
+        quote = getattr(self, provider).quotes(self.now)[0]
+        if provider == "salad":
+            quote = Quote(dict(quote.offer, capacity=2), quote.address)
+        offers = [quote, quote if duplicate or provider == "salad" else replace(quote, address="456")]
+        connections = []
+        self.connections = connections
+        for i, offer in enumerate(offers):
+            api = Mock(provider=provider)
+            api.quotes.return_value = offers
+            api._create.return_value = str(i + 1)
+            api.find.side_effect = [None, (str(i + 1), True, offer.offer["gpu_usd_h"])]
+            if i and fail_second:
+                api.quotes.return_value = []
+            connections.append(api)
+        with (
+            patch("blender_pair.connect", side_effect=[nullcontext(api) for api in connections]),
+            patch("blender_watchdog.guard") as guard,
+            patch("blender_batch.preflight"),
+        ):
+            guard.return_value.__enter__.return_value.poll.return_value = None
+            return run_pair(approval, job, offers, terms, channel, sleep=lambda _: None)
+
+    def test_pair_salad(self):
+        result = self.pair()
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(sorted(self.storage.frames), [1, 2001])
+        for api in self.connections:
+            api.destroy.assert_called_once()
+        owners = self.db.db.execute("SELECT count(DISTINCT owner) FROM attempts").fetchone()[0]
+        self.assertEqual(owners, 2)
+
+    def test_pair_vast(self):
+        self.assertEqual(self.pair("vast")["state"], "COMPLETED")
+
+    def test_no_partial_budget_start(self):
+        with self.assertRaisesRegex(ValueError, "Budget"):
+            self.pair(budget=0.25)
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_unique_vast_placements(self):
+        with self.assertRaisesRegex(ValueError, "Worker limit"):
+            self.pair("vast", duplicate=True)
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_second_offer_gone(self):
+        with self.assertRaisesRegex(ValueError, "disappeared"):
+            self.pair(fail_second=True)
+        self.connections[0].destroy.assert_called_once()
+        self.connections[1]._create.assert_not_called()
+        self.assertEqual(self.storage.frames, [])
+        self.assertFalse(self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone())
+
+    def test_pair_lock_excludes_single(self):
+        from blender_session import lock
+
+        with lock(self.root / "state.market.lock"):
+            with self.assertRaisesRegex(RuntimeError, "Already busy"):
+                self.execute(self.salad)
+            with self.assertRaisesRegex(RuntimeError, "Already busy"):
+                self.pair()
+        self.assertFalse(self.created)
+
+    def test_pair_idle_expiry(self):
+        import threading
+
+        with (
+            patch.object(threading.Barrier, "wait", side_effect=threading.BrokenBarrierError),
+            self.assertRaises((threading.BrokenBarrierError, RuntimeError, InterruptedError)),
+        ):
+            self.pair()
+        self.assertFalse(self.storage.frames)
+        self.assertFalse(self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone())
+
+    def test_pair_cancellation(self):
+        def cancel(channel, lease, waiting, **kwargs):
+            channel.db.cancel(lease.job)
+            channel.db.renew([lease])
+
+        with patch.object(Channel, "render", cancel):
+            result = self.pair()
+        self.assertEqual(result["state"], "CANCELLED")
+        for api in self.connections:
+            api.destroy.assert_called_once()

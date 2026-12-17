@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS workers(
  id TEXT PRIMARY KEY, job TEXT REFERENCES jobs(id), provider TEXT, gpu TEXT,
  state TEXT, started REAL, deadline REAL, seen REAL, handle TEXT,
  reserved INTEGER NOT NULL, billed INTEGER, ended REAL);
+CREATE TABLE IF NOT EXISTS worker_offers(
+ worker TEXT PRIMARY KEY REFERENCES workers(id), address TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS worker_prices(
  worker TEXT PRIMARY KEY REFERENCES workers(id), hourly REAL, retrieved TEXT, settled INTEGER);
 CREATE TABLE IF NOT EXISTS market_submissions(worker TEXT PRIMARY KEY REFERENCES workers(id));
@@ -163,7 +165,7 @@ class Journal:
                         db.execute("UPDATE jobs SET state='FINALISING' WHERE id=?", (key,))
                         self.event(key, "FINALISING")
 
-    def claim(self, key, owner):
+    def claim(self, key, owner, *, finalise=True):
         with self.transaction() as db:
             row = self.row(key)
             if row["state"] not in ("QUEUED", "RENDERING"):
@@ -193,7 +195,7 @@ class Journal:
                            (key, n, f["generation"] + 1, owner, token, now, min(cutoff, now + options["lease_seconds"])))
                 self.event(key, "LEASED", n)
                 leases.append(Lease(key, n, f["shot"], token))
-            if not leases and not active:
+            if finalise and not leases and not active:
                 counts = self.status(key)["counts"]
                 if counts.get("FAILED"):
                     self._stop(key, "FAILED")

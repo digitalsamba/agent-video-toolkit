@@ -55,7 +55,7 @@ class Marketplace:
                 headers=self.headers,
                 json=body,
                 params=params,
-                timeout=(4, 10),
+                timeout=(4, 30 if method in ("PUT", "POST") else 10),
                 allow_redirects=False,
             )
             if missing and response.status_code == 404:
@@ -336,7 +336,9 @@ def reconcile(api, budget, name, *, sleep=time.sleep):
 
 
 @contextmanager
-def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep):
+def allocation(
+    api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None
+):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
     from blender_watchdog import guard
@@ -351,6 +353,11 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
         or db.load(key) != job
     ):
         raise ValueError("Unapproved marketplace job")
+    def check_peer():
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Paired startup stopped")
+
+    check_peer()
     preflight(job, launch.root, launch.folder)
     # Bind the actual reserved offer to a fresh authenticated lookup.
     now = datetime.fromtimestamp(db.clock(), timezone.utc)
@@ -371,7 +378,8 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
         or doc["inputs"]["image_sha256"] == "0" * 64
     ):
         raise ValueError("Unpinned worker")
-    name = budget.reserve(key, offer, approval)
+    check_peer()
+    name = budget.reserve(key, offer, approval, address=fresh.address)
     submitted = False
     try:
         if api.find(name) is not None:
@@ -383,6 +391,7 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
             with guard(db, name) as child:
                 try:
                     with db.transaction() as conn:
+                        check_peer()
                         if (
                             child.poll() is not None
                             or budget.due(row, db.clock())
@@ -392,11 +401,19 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
                             raise RuntimeError("Worker guard expired")
                         conn.execute("INSERT INTO market_submissions(worker) VALUES(?)", (name,))
                     submitted = True
-                    handle = api._create(fresh, name, image, worker.command, worker.env)
+                    try:
+                        handle = api._create(fresh, name, image, worker.command, worker.env)
+                    except CatalogError as error:
+                        # Keep a safe classification even if teardown raises a second error.
+                        db.event(key, "CREATE_TRANSIENT" if isinstance(error, Transient) else "CREATE_ERROR")
+                        raise
                     if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
                         raise CatalogError("Invalid creation receipt")
                     budget.record(name, "PROVISIONING", handle=handle)
+                    if provisioned is not None:
+                        provisioned.set()
                     while db.clock() < worker.end and not budget.due(row, db.clock()):
+                        check_peer()
                         if child.poll() is not None:
                             raise RuntimeError("Cleanup watchdog exited")
                         try:
@@ -416,12 +433,17 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
                                 raise CatalogError("Allocated rate changed")
                             if current[1]:
                                 budget.record(name, "READY")
-                                budget.record(name, "BUSY")
+                                if stop is None:
+                                    budget.record(name, "BUSY")
                                 worker.watchdog = child
                                 yield worker
                                 return
                         sleep(6)
                     raise TimeoutError("Worker provisioning expired")
+                except BaseException:
+                    if stop is not None:
+                        stop.set()
+                    raise
                 finally:
                     if submitted:
                         reconcile(api, budget, name, sleep=sleep)
@@ -432,8 +454,18 @@ def allocation(api, budget, approval, job, quote, terms, launch, *, sleep=time.s
 
 def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.sleep):
     """Run one bounded public worker. Replan for another start, never silently rent a replacement."""
-    from blender_state import StaleLease
+    from pathlib import Path
 
+    from blender_session import lock
+
+    path = budget.journal.db.execute("PRAGMA database_list").fetchone()[2]
+    if not path:
+        raise ValueError("A durable worker journal is required")
+    with lock(Path(path + ".market.lock")):
+        return _run_one(api, budget, approval, job, quote, terms, channel, sleep)
+
+
+def _run_one(api, budget, approval, job, quote, terms, channel, sleep):
     db = budget.journal
     key = job.to_dict()["id"]
     if channel.db is not db or channel.job != job:
@@ -454,33 +486,42 @@ def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.
     ):
         return db.status(key)
     with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep) as worker:
-        while db.clock() < worker.end:
-            batch = db.claim(key, worker.name)
-            if not batch:
-                break
-            try:
-                while batch:
-                    if worker.watchdog.poll() is not None:
-                        raise RuntimeError("Cleanup watchdog exited")
-                    lease = batch.pop(0)
-                    try:
-                        result = worker.render(lease, batch, sleep=sleep)
-                        if db.row(key)["state"] == "CANCELLED":
-                            return db.status(key)
-                        if result != "accepted":
-                            raise RuntimeError("Invalid worker output")
-                        budget.record(worker.name, "BUSY")
-                    except (Exception, KeyboardInterrupt) as exc:
-                        if isinstance(exc, ValueError) and db.row(key)["state"] == "CANCELLED":
-                            return db.status(key)
-                        try:
-                            db.finish(lease, error="TRANSFER")
-                        except StaleLease:
-                            pass
-                        raise
-            finally:
-                db.release(batch)
+        _render_batches(worker, budget, key, sleep)
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):
         db.complete(key)
     return db.status(key)
+
+
+def _render_batches(worker, budget, key, sleep, *, first=None):
+    from blender_state import StaleLease
+
+    db = budget.journal
+    paired = first is not None
+    while db.clock() < worker.end:
+        batch = first if first is not None else db.claim(key, worker.name, finalise=not paired)
+        first = None
+        if not batch:
+            break
+        try:
+            while batch:
+                if worker.watchdog.poll() is not None:
+                    raise RuntimeError("Cleanup watchdog exited")
+                lease = batch.pop(0)
+                try:
+                    result = worker.render(lease, batch, sleep=sleep)
+                    if db.row(key)["state"] == "CANCELLED":
+                        return db.status(key)
+                    if result != "accepted":
+                        raise RuntimeError("Invalid worker output")
+                    budget.record(worker.name, "BUSY")
+                except (Exception, KeyboardInterrupt) as exc:
+                    if isinstance(exc, ValueError) and db.row(key)["state"] == "CANCELLED":
+                        return db.status(key)
+                    try:
+                        db.finish(lease, error="TRANSFER")
+                    except StaleLease:
+                        pass
+                    raise
+        finally:
+            db.release(batch)

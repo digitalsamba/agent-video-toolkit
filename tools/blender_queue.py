@@ -127,7 +127,11 @@ class QueueTransfers:
         """Poll before claiming more work and after cancellation or a restart."""
         rows = self.db.db.execute(
             """SELECT job,number,shot,token FROM queue_outputs JOIN attempts USING(token)
-            JOIN frames USING(job,number) WHERE job=? AND bucket_hash=? AND cleaned=0""",
+            JOIN frames USING(job,number) WHERE job=? AND bucket_hash=? AND cleaned=0
+               AND NOT EXISTS (
+                 SELECT 1 FROM workers w WHERE w.id=attempts.owner AND w.job=attempts.job
+                 AND w.state IN ('INTENT','PROVISIONING','READY','BUSY')
+               )""",
             (self.store.job, self.store.bucket_hash),
         ).fetchall()
         counts = {

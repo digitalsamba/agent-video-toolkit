@@ -36,7 +36,7 @@ class Budget:
     def __init__(self, journal):
         self.journal = journal
 
-    def reserve(self, key, offer, approval):
+    def reserve(self, key, offer, approval, *, address=None):
         with self.journal.transaction() as db:
             job = self.journal.load(key)
             doc = job.to_dict()
@@ -74,10 +74,15 @@ class Budget:
                 raise ValueError("Reconcile pending workers first")
             own = [w for w in workers if w["job"] == key]
             active = [w for w in own if w["state"] != "CLOSED"]
+            competing = active
+            if approval.provider == "vast" and address:
+                # A Vast listing is one particular GPU. A different listing has its own capacity.
+                taken = dict(db.execute("SELECT worker,address FROM worker_offers"))
+                competing = [w for w in active if taken.get(w["id"], address) == address]
             if (
                 len(active) >= opts["max_workers"]
                 or any(w["provider"] != approval.provider for w in active)
-                or sum(w["gpu"] == offer["gpu"] for w in active) >= offer["capacity"]
+                or sum(w["gpu"] == offer["gpu"] for w in competing) >= offer["capacity"]
             ):
                 raise ValueError("Worker limit or provider conflict")
             if sum(map(exposure, own)) + amount > units(opts["budget_usd"]) or sum(
@@ -95,6 +100,8 @@ class Budget:
                 "INSERT INTO worker_prices(worker,hourly,retrieved) VALUES(?,?,?)",
                 (worker, offer["gpu_usd_h"] + offer["extra_usd_h"], offer["retrieved"]),
             )
+            if approval.provider == "vast" and address:
+                db.execute("INSERT INTO worker_offers VALUES(?,?)", (worker, address))
             self.journal.event(key, "RESERVED")
             return worker
 

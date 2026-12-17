@@ -209,3 +209,17 @@ class QueueTests(unittest.TestCase):
         with self.assertRaises(OSError):
             upload(self.url, self.data, 10, clock=lambda: 10, connect=connect)
         connect.assert_not_called()
+
+    def test_recovery_skips_live_peer(self):
+        self.db.db.execute(
+            """INSERT INTO workers(id,job,state,started,deadline,seen,reserved)
+            VALUES('one',?,'BUSY',100,200,100,1)""", (self.key,)
+        )
+        self.client.get_object.return_value = {"Body": io.BytesIO(self.data)}
+        self.restart()
+        self.assertFalse(any(self.queue.recover().values()))
+        self.client.get_object.assert_not_called()
+        self.client.delete_object.assert_not_called()
+        self.db.db.execute("UPDATE workers SET state='CLOSED' WHERE id='one'")
+        self.assertEqual(self.queue.recover()["accepted"], 1)
+        self.assertEqual(self.db.status(self.key)["outstanding"], 1)

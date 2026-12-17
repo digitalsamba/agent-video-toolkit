@@ -29,3 +29,5 @@
 * CR-ARCH-003 and CR-SCHED-002 added optional public marketplace adapters, private outbound worker handoff, read-only quotes, history and scenario ranking with alternate providers. 135 focused tests and a live quote comparison passed. No paid dispatch CLI.
 
 * CR-TEST-004 added a separate watchdog, exact receipt recovery, slower inventory reads and a cancellation fix. Five attempts and eight passing deliveries under D22. CR-COST-002 added read-only CLI reports and explicit settlement under D23. CR-SCHED-003 demonstrated ten simulated workers under a shared ceiling. See [the drill](benchmarks/CHANNEL.md).
+
+* CR-SCHED-004 added a supervised two-worker controller and isolated upload recovery under D24. [Paired results](benchmarks/PAIR.md) include six valid Salad deliveries, two interrupted starts and 156 passing tests. CR-VAST-002 retains the unmatched Vast hold.
