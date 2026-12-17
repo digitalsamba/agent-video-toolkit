@@ -312,6 +312,50 @@ case.assertAlmostEqual(handle.measure([Vector((1, 0, .3))])["gap"], .2, places=3
 print("contact checks passed")
 """)
 
+    def test_box_clearance(self):
+        self.run_blender("""
+import bpy
+import sys
+import unittest
+from math import pi
+sys.path.insert(0, "lib/blender")
+from contacts import box_clearance
+
+case = unittest.TestCase()
+bpy.ops.object.empty_add(location=(4, -2, 1))
+root = bpy.context.object
+root.rotation_euler.z = pi / 2
+root.scale = (2, 1, .5)
+cube = bpy.data.objects["Cube"]
+cube.parent = root
+cube.scale = (.25, .5, .25)
+cube.location.x = -.25
+cube.keyframe_insert("location", frame=1)
+cube.location.x = 2
+cube.keyframe_insert("location", frame=2)
+bpy.ops.curve.primitive_bezier_circle_add(radius=.5)
+ring = bpy.context.object
+ring.parent = root
+ring.data.bevel_depth = .125
+dg = bpy.context.evaluated_depsgraph_get()
+def check(parts, lo=(-1, -1, -1), hi=(1, 1, 1)):
+    return box_clearance(parts, root, lo, hi, dg)
+
+bpy.context.scene.frame_set(1)
+for face, expected in zip(check([cube])["x"], (.5, 1.0)):
+    case.assertAlmostEqual(face, expected, places=5)
+case.assertAlmostEqual(check([cube, ring])["y"][0], .375, places=4)
+bpy.context.scene.frame_set(2)
+case.assertAlmostEqual(check([cube])["x"][1], -1.25, places=5)
+for bounds in [(1, 0, 0), (0, 0), (0, float("nan"), 0)]:
+    case.assertRaises(ValueError, check, [cube], bounds)
+case.assertRaises(ValueError, check, [])
+root.scale.x = 0
+dg.update()
+case.assertRaises(ValueError, check, [cube])
+print("contact checks passed")
+""")
+
     def run_blender(self, script):
         result = subprocess.run(
             [

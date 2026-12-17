@@ -209,3 +209,37 @@ def swivel_grip(wrist, orientation, centre, axis, radians):
         raise ValueError("Expected a nonzero handle axis and a finite angle")
     turn = Quaternion(axis.normalized(), radians)
     return centre + turn @ (wrist - centre), turn @ orientation
+
+
+def box_clearance(objects, container, lower, upper, depsgraph):
+    """Signed distances to six inner planes in container-local units at this frame.
+
+    Pass explicit mesh or curve parts and an axis-aligned interior in the
+    container's coordinates. Negative values identify protruding geometry.
+    """
+    from math import isfinite
+
+    lower, upper = tuple(lower), tuple(upper)
+    if (len(lower) != 3 or len(upper) != 3
+            or not all(isfinite(x) for x in lower + upper)
+            or any(a >= b for a, b in zip(lower, upper))):
+        raise ValueError("Expected finite, increasing 3D bounds")
+    inverse = container.evaluated_get(depsgraph).matrix_world.inverted()
+    low = [float("inf")] * 3
+    high = [float("-inf")] * 3
+    found = False
+    for part in objects:
+        vertices, _ = geometry(part, depsgraph)
+        if not vertices:
+            raise ValueError(f"No vertices in {part.name}")
+        found = True
+        for vertex in vertices:
+            for i, value in enumerate(inverse @ vertex):
+                if not isfinite(value):
+                    raise ValueError(f"Nonfinite vertex in {part.name}")
+                low[i] = min(low[i], value)
+                high[i] = max(high[i], value)
+    if not found:
+        raise ValueError("Provide at least one part")
+    return {axis: (low[i] - lower[i], upper[i] - high[i])
+            for i, axis in enumerate("xyz")}
