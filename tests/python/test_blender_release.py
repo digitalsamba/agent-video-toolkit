@@ -59,7 +59,10 @@ class ScaleEvidenceTests(unittest.TestCase):
                 else:
                     first = [min((f for f in frames if f["worker"] == i), key=lambda f: f["start"])
                              for i in range(count)]
-                    self.assertLess(max(f["start"] for f in first), min(f["end"] for f in first))
+                    overlap = min(f["end"] for f in first) - max(f["start"] for f in first)
+                    self.assertGreater(overlap, 0)
+                    if name == "scale-ten":
+                        self.assertAlmostEqual(overlap, 8.78, places=2)
 
 
 @unittest.skipUnless(blender_render.installed_blender() and shutil.which("ffmpeg") and shutil.which("ffprobe"),
@@ -69,7 +72,13 @@ class ReleaseRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "job"
             spec = Path(tmp) / "spec.json"
-            spec.write_text(json.dumps({**tiny_spec(), "score": [{"from": 0, "to": 0.25, "mood": "calm"}]}))
+            # Keep six frames but allow a full second for integrated loudness QC.
+            scene = tiny_spec()
+            scene["fps"] = 6
+            for shot in scene["shots"]:
+                shot["dur"] = 0.5
+            scene["score"] = [{"from": 0, "to": 1, "mood": "calm"}]
+            spec.write_text(json.dumps(scene))
             cfg = config()
             cfg["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
                                     project_budget_usd=0, batch_size=1, max_retries=3)
@@ -87,6 +96,8 @@ class ReleaseRecoveryTests(unittest.TestCase):
                 return render(worker, msg)
 
             with patch.object(Worker, "render", interrupted):
+                # Worker loss, OOM and timeout retire the last worker. A transfer
+                # error retries in the fourth session without retiring that worker.
                 for _ in range(3):
                     with closing(Journal(state)) as db, self.assertRaisesRegex(RuntimeError, "No healthy workers"):
                         reference_run(job, root, db)
@@ -134,7 +145,18 @@ class ReleaseRecoveryTests(unittest.TestCase):
             ]))
             streams = {s["codec_type"]: s for s in info["streams"]}
             self.assertEqual(streams["video"]["nb_read_frames"], "6")
-            self.assertEqual(streams["video"]["r_frame_rate"], "24/1")
+            self.assertEqual(streams["video"]["r_frame_rate"], "6/1")
             self.assertGreater(int(streams["audio"]["nb_read_frames"]), 0)
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", film,
                             "-map", "0:v", "-map", "0:a", "-f", "null", "-"], check=True)
+
+            qc = subprocess.run(
+                [sys.executable, Path(blender_render.__file__).with_name("qc.py"),
+                 "--project", tmp, "--render", film, "--json"],
+                check=False, capture_output=True, text=True, timeout=90,
+            )
+            self.assertEqual(qc.returncode, 0, qc.stdout + qc.stderr)
+            report = json.loads(qc.stdout)
+            self.assertEqual(report["errors"], 0)
+            self.assertIsNotNone(report["render"]["lufs"])
+            self.assertGreater(report["frames"]["sampled"], 0)
