@@ -32,12 +32,17 @@ def upload(
         connection = connect(target.hostname, target.port, timeout=min(remaining, 20))
         try:
             connection.request("PUT", path, body=data, headers={"If-None-Match": "*"})
+            remaining = deadline - clock()
+            if remaining <= 0:
+                break
+            if connection.sock is not None:
+                connection.sock.settimeout(min(remaining, 20))
             status = connection.getresponse().status
             if status in (200, 201, 204, 412):
                 # 412 can mean a previous PUT committed before we lost the reply.
                 # Always ask the controller to verify the stored bytes.
                 return {"attempts": attempt + 1, "already_present": status == 412}
-            if status not in (408, 429, 500, 502, 503, 504):
+            if status not in (408, 409, 429, 500, 502, 503, 504):
                 break
         except ssl.SSLCertVerificationError:
             break

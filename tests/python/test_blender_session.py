@@ -219,6 +219,7 @@ class StudioTests(unittest.TestCase):
             for _ in range(2):
                 cmd = provider.command(scene)
                 self.assertIn("StrictHostKeyChecking=yes", cmd)
+                self.assertIn("./test.blend", cmd[-1])
                 self.assertTrue(cmd[-1].endswith("optix"))
         self.assertEqual(len(uploads), 2)
 

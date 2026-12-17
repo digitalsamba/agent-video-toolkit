@@ -103,7 +103,11 @@ class QueueTransfers:
                 self._cleanup(lease)
                 return "discarded"
             except (ValueError, SyntaxError):
-                self.db.finish(lease, error="INVALID_OUTPUT")
+                try:
+                    self.db.finish(lease, error="INVALID_OUTPUT")
+                except StaleLease:
+                    pass  # The journal owns expiry and reassignment.
+
                 self._cleanup(lease)
                 return "discarded"
         self._cleanup(lease)

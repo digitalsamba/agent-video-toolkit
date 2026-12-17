@@ -205,7 +205,8 @@ def package_info(scene, baked):
     caches = []
     if scene.rigidbody_world:
         caches.append((scene, scene.rigidbody_world.point_cache))
-    for obj in scene.objects:
+    # Instanced collections can render objects absent from scene.objects.
+    for obj in bpy.data.objects:
         for mod in obj.modifiers:
             if mod.type in {"FLUID", "DYNAMIC_PAINT", "OCEAN"}:
                 raise ValueError("Convert sequential modifiers to external geometry")

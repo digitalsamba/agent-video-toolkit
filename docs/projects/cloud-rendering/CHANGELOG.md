@@ -25,4 +25,4 @@
 * PR 400 review extended CR-STOR-003 to continue sweeping after a failed deletion and report separate counts for transfer errors and surviving objects. A timeout with a null response also leaves later rows eligible for cleanup.
 
 * CR-BENCH-003 compared RTX 4090 CUDA across six public marketplace attempts under D15 and D16. Two full batches each, one controller cancellation and one partial upload failure. All 140 deliveries passed numeric checks. Repeated economics and manifest replay passed in 102 focused tests. See [finalists](benchmarks/FINALISTS.md). CR-CORE-004 tracks animated settings.
-* CR-CORE-004, CR-STOR-001 and CR-SAL-002 introduced exposure-aware preflight, local authored packages and a durable conditional upload contract. D17 through D19. 111 focused tests passed. No cloud expenditure.
+* CR-CORE-004, CR-STOR-001 and CR-SAL-002 introduced exposure-aware preflight, local authored packages and a durable conditional upload contract. D17 through D19. 114 focused tests passed. No cloud expenditure.

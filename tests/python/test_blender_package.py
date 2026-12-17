@@ -107,6 +107,11 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frame 1"):
             preflight(RenderJob(json.dumps(doc)), out, out, resolve=True)
 
+    def test_unbaked_collection_instance(self):
+        self.build(INSTANCE)
+        with self.assertRaisesRegex(ValueError, "disk bake"):
+            package(self.src / "scene.blend", self.root / "unsafe", config())
+
     def test_disk_bake(self):
         self.build(BAKE)
         scene = self.src / "fabric.blend"
@@ -197,4 +202,32 @@ bpy.ops.wm.save_as_mainfile(filepath=str(root/'fabric.blend'))
 c.use_disk_cache=True
 bpy.ops.ptcache.bake_all(bake=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'fabric.blend'))
+"""
+
+
+INSTANCE = """
+import bpy, sys
+from pathlib import Path
+root = Path(sys.argv[-1]).resolve()
+root.mkdir()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+group = bpy.data.collections.new("Hidden")
+item = bpy.data.objects.new("Cloth", bpy.data.meshes.new("Mesh"))
+group.objects.link(item)
+item.modifiers.new("simulation", "CLOTH")
+bpy.data.libraries.write(str(root / "hidden.blend"), {group})
+bpy.ops.wm.read_factory_settings(use_empty=True)
+with bpy.data.libraries.load(str(root / "hidden.blend"), link=True) as (_, dst):
+    dst.collections = ["Hidden"]
+instance = bpy.data.objects.new("Instance", None)
+instance.instance_type = "COLLECTION"
+instance.instance_collection = dst.collections[0]
+scene = bpy.context.scene
+scene.collection.objects.link(instance)
+bpy.ops.object.camera_add()
+scene.camera = bpy.context.object
+assert "Cloth" not in scene.objects
+bpy.ops.wm.save_as_mainfile(filepath=str(root / "scene.blend"))
+bpy.ops.file.make_paths_relative()
+bpy.ops.wm.save_as_mainfile(filepath=str(root / "scene.blend"))
 """

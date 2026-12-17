@@ -152,6 +152,29 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.db.status(self.key)["counts"]["FAILED"], 1)
         self.assertEqual(self.db.claim(self.key, "three")[0].frame, 2001)
 
+    def test_expiry_during_validation(self):
+        from unittest.mock import patch
+
+        def invalid(*args):
+            self.now += 31
+            raise ValueError("Invalid image")
+
+        self.client.get_object.return_value = {"Body": io.BytesIO(self.data)}
+        with patch.object(self.outputs, "publish", invalid):
+            self.assertEqual(self.queue.recover()["discarded"], 1)
+        self.assertEqual(self.db.claim(self.key, "two")[0].frame, 1)
+
+    def test_conflict_retry_and_deadline(self):
+        conn = Mock()
+        conn.getresponse.side_effect = [Mock(status=409), Mock(status=200)]
+        kwargs = {"connect": Mock(return_value=conn), "sleep": Mock()}
+        result = upload(self.url, self.data, 20, clock=lambda: 0, **kwargs)
+        self.assertEqual(result["attempts"], 2)
+        conn.reset_mock()
+        with self.assertRaises(OSError):
+            upload(self.url, self.data, 20, clock=Mock(side_effect=[0, 21]), **kwargs)
+        conn.getresponse.assert_not_called()
+
     def test_worker_stops(self):
         for error, count in [
             (ssl.SSLCertVerificationError(), 1),
