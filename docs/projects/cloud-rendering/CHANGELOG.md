@@ -12,3 +12,5 @@
 
 * CR-CORE-003, CR-SCHED-001 and CR-TEST-001 added validated storage, local recovery and assembly. CR-COST-001 and CR-RUN-002 exercised reservations and reconciliation. 87 focused tests passed.
 * CR-BENCH-002, CR-RUN-003, CR-RUN-004 and CR-MOD-001 recorded the [public comparison](benchmarks/PILOT.md). D10 and D11 cover location and output transport. Both Pods and both functions stopped. No deployment.
+
+* CR-DISC-003 on 2026-12-17. [Vast](research/vast-ai.md) search succeeded. After correcting [private setup](research/setup.md), [Salad](research/saladcloud.md) organisation and project checks passed. Desktop 4090 low priority showed 387 at $0.253/hour. Requote before use. No new spend.

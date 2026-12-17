@@ -17,3 +17,18 @@ Public [rates](https://salad.com/pricing) checked 2026-12-17 in USD per GPU-hour
 Use one replica with an HTTP wrapper around the pinned Blender loop, no SSH. Bind queue_connection on creation. [Job Queues](https://docs.salad.com/container-engine/explanation/job-processing/job-queues) dispatch to healthy servers and can retry immediately three times, even on the same host. Reserve up to four executions or reject the plan. Return success only after durable upload. Stop submissions first because old replicas can still accept work during shutdown. Verify jobs, group, replicas and charges after deletion. Test [autoscaling](https://docs.salad.com/container-engine/explanation/infrastructure-platform/autoscaling) to zero only after fixed replica tests.
 
 Prove CUDA and OptiX visibility separately. Measure loading, cold allocation, repeated requests, interruption mid-upload and duplicate delivery. Never assume a persistent disk. Treat consumer hosts as untrusted even with encryption in transit. Public fixtures only. Reject if driver support, region, hard retry bounds, teardown or integrity cannot be established. Attractive listed rates justify a trial only. No deployment, compatibility result or savings claim.
+
+## Authenticated preflight
+
+On 2026-12-17 at 11:35:02 UTC the configured organisation quota and project container list both returned HTTP 200 after the key update. The replica quota was 50 with zero used. No resource created. Read access does not prove deployment permissions, funded balance or dispatch success.
+
+Queried [GPU classes](https://docs.salad.com/reference/saladcloud-api/organizations/list-gpu-classes) and [GPU availability](https://docs.salad.com/reference/saladcloud-api/organizations/get-gpu-availability) with the exact RTX 4090 (24 GB) class, 2 vCPU, 8192 MiB memory, 30,000,000,000 bytes storage and no country filter. Availability is a read-only POST. Exclude the separate Laptop and 4090 D classes.
+
+| Priority | USD/hour | Reported GPUs |
+|---|---:|---:|
+| Batch | 0.160 | 0 |
+| Low | 0.253 | 387 |
+| Medium | 0.347 | 501 |
+| High | 0.440 | 513 |
+
+Counts overlap across priorities and do not guarantee placement. Requote before testing. Low priority is a candidate at about $0.0422 for ten running minutes if capacity holds. Keep medium as the planned baseline. Compare valid deliveries including interruptions, transfer and cleanup.

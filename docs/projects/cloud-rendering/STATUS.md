@@ -4,11 +4,11 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 19 | 1 | 0 | 6 | 3 | 1 | 2 |
+| 20 | 1 | 0 | 6 | 2 | 1 | 2 |
 
-Next are CR-DISC-003 when configured and CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
+Next is CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
-The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 awaits private configuration. CR-SAL-001 and CR-VAST-001 also need a maintainer discussion and completed safety gates. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
+The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. CR-SAL-001 and CR-VAST-001 also need a maintainer discussion and completed safety gates. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
 ## Spend
 
@@ -29,3 +29,5 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * A separate broad Blender run was stopped during the lengthy lecture fixture after 114 passes, including the Christmas scene. The focused set overlaps that run. Full regression status is unknown.
 * Copy lint, local links, the 31-task dependency graph, Git visibility and both 30-frame selections passed checks. Historical JSON totals matched the CSVs.
 * [Handoff](HANDOFF.md) contains reproduction commands. [Risks](RISKS.md) lists outstanding validations.
+
+* CR-DISC-003 on 2026-12-17. [Vast](research/vast-ai.md) search succeeded. After correcting [private setup](research/setup.md), [Salad](research/saladcloud.md) organisation and project checks passed. Desktop 4090 low priority showed 387 at $0.253/hour. Requote before use. No new spend.

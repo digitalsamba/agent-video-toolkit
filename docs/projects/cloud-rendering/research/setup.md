@@ -20,3 +20,5 @@ PY
 ```
 
 Next verify read-only scope, capacity, quotas and current quotes. Redact provider errors and identifiers. Never use a create call as a credential test. Keep approval and budget records separate from secrets.
+
+In the [portal](https://portal.salad.com/) open your profile at top right and select API Access. Copy the user key alone. See the [Container Engine quickstart](https://docs.salad.com/container-engine/tutorials/quickstart-api). Use the organisation and project URL names. If the project is labelled Default, check the exact name in the portal before using default. An HTTP 401 on organisation quotas occurs before project lookup. Check the user key first.

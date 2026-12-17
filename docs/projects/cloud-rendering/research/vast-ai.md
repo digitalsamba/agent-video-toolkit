@@ -7,3 +7,7 @@ Use the [Python SDK](https://docs.vast.ai/sdk/python/quickstart) search_offers, 
 Start with one verified [on-demand instance](https://docs.vast.ai/guides/instances/choosing/instance-types) and the same 4090 input and image as Secure. Validate Docker launch overrides, GPU libraries, host identity and scoped access before transfer. Exercise interruption and lease expiry offline before testing bids. Bid eviction can strand disk charges. Destroy all owned test instances and verify disappearance and invoice. Require a bounded cleanup mechanism before running unattended.
 
 Host verification and uptime scores cannot protect plaintext from the machine owner. Public fixtures only. Keep account keys off the host and verify returned images independently. Advance only after a matched total-cost win or meaningful capacity advantage with repeatable cleanup. Compatibility, reliability and savings remain open.
+
+## Authenticated search
+
+At 2026-12-17 11:32:38 UTC the [offers search](https://docs.vast.ai/api-reference/search/search-offers) returned 50 RTX 4090 offers for a request with one GPU, verified hosts, on-demand, rentable, unrented, reliability at least 0.99 and 30 GB allocated storage. Observed dph_total ranged from $0.30956 to $2.01111 per hour. This capped sample is not a reservation. Recheck storage, network, GPU suitability, account permissions and quotas before any create. No instance launched.
