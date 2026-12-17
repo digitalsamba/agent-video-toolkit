@@ -289,7 +289,19 @@ class AssemblyTests(unittest.TestCase):
                     self.assertEqual(main(args), 2)
                     saved.db.execute("UPDATE workers SET state='CLOSED'")
                 before = journal.read_bytes()
-                with redirect_stdout(io.StringIO()) as output:
+
+                def check_writer(*params, **kwargs):
+                    import sqlite3
+
+                    with closing(sqlite3.connect(journal, timeout=0)) as writer:
+                        writer.execute("BEGIN EXCLUSIVE")
+                        writer.rollback()
+                    return assemble(*params, **kwargs)
+
+                with (
+                    redirect_stdout(io.StringIO()) as output,
+                    patch("blender_dispatch.assemble", side_effect=check_writer),
+                ):
                     self.assertEqual(main(args), 0)
                 export = Path(json.loads(output.getvalue())["output"])
                 self.assertNotEqual(export, film)

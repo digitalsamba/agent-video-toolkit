@@ -75,7 +75,7 @@ class Marketplace:
             pass
         raise CatalogError("Marketplace request failed or returned invalid data")
 
-    def destroy(self, name, handle, *, sleep=time.sleep):
+    def destroy(self, name, handle, *, sleep=time.sleep, acknowledged=False, on_delete=None):
         """Never delete by fuzzy label or after an ownership mismatch."""
         absent = 0
         deleted = False
@@ -85,10 +85,15 @@ class Marketplace:
                 current = self.find(name, expected=handle)
                 if current and current[0] != handle:
                     raise CatalogError("Worker identity changed")
+                if not current and acknowledged:
+                    # An earlier DELETE succeeded. Restart the full absence window.
+                    deleted = True
                 if not deleted and (current or self.provider == "vast"):
                     # Vast deletes by immutable receipt ID even on a lagging list.
                     # A Salad name is reusable and must first resolve to our receipt.
                     self._delete(name, handle)
+                    if on_delete is not None:
+                        on_delete()
                     deleted = True
                 elif not current and deleted:
                     absent += 1
@@ -410,14 +415,42 @@ def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
             raise CatalogError("Unconfirmed create. Reconcile exact identity before retrying")
     else:
         handle = row["handle"]
-    api.destroy(name, handle, sleep=sleep)
+
+    journal = budget.journal
+    receipt = journal.db.execute("SELECT handle FROM market_deletions WHERE worker=?", (name,)).fetchone()
+    if receipt and receipt["handle"] != handle:
+        raise CatalogError("Deletion receipt changed")
+
+    def mark_deleted():
+        with journal.transaction() as db:
+            db.execute("INSERT OR IGNORE INTO market_deletions(worker,handle) VALUES(?,?)", (name, handle))
+
+    api.destroy(name, handle, sleep=sleep, acknowledged=bool(receipt), on_delete=mark_deleted)
     budget.record(name, "CLOSED")
+
+
+class _WavePreflight:
+    """One local Blender inspection per supervised group. Never cache across runs."""
+
+    def __init__(self, job, root, folder):
+        from blender_batch import preflight
+
+        preflight(job, root, folder)
+        self.job = job
+        self.root = root.resolve(strict=True)
+
+    def verify(self, job, root):
+        from blender_storage import verify_tree
+
+        if job != self.job or root.resolve(strict=True) != self.root:
+            raise ValueError("Worker differs from inspected job")
+        verify_tree(root, job.to_dict()["inputs"]["files"])
 
 
 @contextmanager
 def allocation(
     api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
-    alternates=(),
+    alternates=(), wave=None,
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
@@ -438,7 +471,11 @@ def allocation(
             raise InterruptedError("Paired startup stopped")
 
     check_peer()
-    preflight(job, launch.root, launch.folder)
+    if wave is None:
+        preflight(job, launch.root, launch.folder)
+    else:
+        wave.verify(job, launch.root)
+    check_peer()
     # Bind the actual reserved offer to a fresh authenticated lookup.
     now = datetime.fromtimestamp(db.clock(), timezone.utc)
     current = {q.address: q for q in api.quotes(now)}
@@ -587,18 +624,21 @@ def _run_one(api, budget, approval, job, quote, terms, channel, sleep):
     return db.status(key)
 
 
-def _render_batches(worker, budget, key, sleep, *, first=None):
+def _render_batches(worker, budget, key, sleep, *, first=None, drain_seconds=0):
     from blender_state import StaleLease
 
     db = budget.journal
     paired = first is not None
-    while db.clock() < worker.end:
+    cutoff = worker.end - drain_seconds
+    while first is not None or db.clock() < cutoff:
         batch = first if first is not None else db.claim(key, worker.name, finalise=not paired)
         first = None
         if not batch:
             break
         try:
             while batch:
+                if db.clock() >= cutoff:
+                    return  # The finally block releases all unstarted leases.
                 if worker.watchdog.poll() is not None:
                     raise RuntimeError("Cleanup watchdog exited")
                 lease = batch.pop(0)

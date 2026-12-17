@@ -205,6 +205,32 @@ class StorageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             restarted.grants(self.lease, now + 600)
 
+    def test_parallel_sweep_is_scoped_and_bounded(self):
+        import threading
+
+        client = Mock()
+        now = 100
+        store = PrivateStore(client, "test", self.job, journal=self.db, clock=lambda: now)
+        store.revoke(self.lease)
+        store.revoke(self.db.claim(self.key, "second")[0])
+        client.reset_mock()
+        for value in (0, True, 9, 1.5):
+            with self.assertRaises(ValueError):
+                store.sweep_revoked(concurrency=value)
+        self.assertEqual(store.sweep_revoked(concurrency=2), dict(pending=2, verified=0))
+        client.delete_object.assert_not_called()
+        now += 661
+        overlap = threading.Barrier(2, timeout=5)
+        client.delete_object.side_effect = lambda **kwargs: overlap.wait()
+        missing = OSError()
+        missing.response = {"Error": {"Code": "404"}}
+        client.head_object.side_effect = missing
+        self.assertEqual(store.sweep_revoked(concurrency=2), dict(pending=0, verified=2))
+        self.assertEqual(client.head_object.call_count, 2)
+        client.head_object.side_effect = [OSError("private"), {}]
+        with self.assertRaisesRegex(OSError, "transfer errors=1, objects remaining=1"):
+            store.sweep_revoked(concurrency=2)
+
     def test_sweep_continues_after_delete_failure(self):
         client = Mock()
         now = 100

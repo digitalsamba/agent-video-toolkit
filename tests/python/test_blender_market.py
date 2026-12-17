@@ -267,6 +267,35 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(self.created[0]["replicas"], 1)
         self.assertEqual(self.created[0]["container"]["priority"], "medium")
 
+    def test_resume_acknowledged_salad_delete(self):
+        find = self.salad.find
+
+        def interrupt_after_delete(*args, **kwargs):
+            if self.created and self.active is None:
+                raise CatalogError("Interrupted after DELETE")
+            return find(*args, **kwargs)
+
+        with patch.object(self.salad, "find", side_effect=interrupt_after_delete), self.assertRaises(CatalogError):
+            self.execute(self.salad)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLEANUP_REQUIRED")
+        from contextlib import closing
+
+        with (
+            closing(Journal(self.root / "state")) as reopened,
+            patch.object(self.salad, "_delete") as delete,
+            patch.object(self.salad, "find", return_value=("someone-else", True, None)) as lookup,
+        ):
+            with self.assertRaises(CatalogError):
+                reconcile(self.salad, Budget(reopened), row["id"], sleep=lambda _: None)
+            lookup.reset_mock()
+            lookup.return_value = None
+            reconcile(self.salad, Budget(reopened), row["id"], sleep=lambda _: None)
+            self.assertEqual(lookup.call_count, 5)
+            delete.assert_not_called()
+        after = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual((after["state"], after["reserved"]), ("CLOSED", row["reserved"]))
+
     def test_failed_delete(self):
         self.fail_delete = True
         with self.assertRaises(CatalogError):
@@ -732,14 +761,14 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertIsNone(self.active)
         self.assertEqual(self.db.status(self.key)["counts"], {"COMPLETED": 1, "PENDING": 1})
 
-    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False, count=2, reject_at=None, real=False, spare=False):
+    def pair(self, provider="salad", *, budget=2, duplicate=False, fail_second=False, count=2, reject_at=None, real=False, spare=False, supervised=False, staggered=False, check=None, reduced=False):
         from contextlib import nullcontext
         from dataclasses import replace
 
         from blender_market import Quote
-        from blender_pair import _run, run_four, run_pair
+        from blender_pair import _run, run_four, run_pair, run_salad_wave
 
-        self.args["execution"].update(max_workers=count, batch_size=1)
+        self.args["execution"].update(max_workers=10 if reduced else count, batch_size=1)
         if count > 2:
             checks = self.args["checks"]
             checks.update(frames=30, alpha=False, shots=[{"id": "wide", "frames": [1, 30], "passed": True}])
@@ -778,9 +807,12 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         with (
             patch("blender_pair.connect", side_effect=[nullcontext(api) for api in connections]),
             patch("blender_watchdog.guard") as guard,
-            patch("blender_batch.preflight"),
+            patch("blender_batch.preflight", side_effect=check),
         ):
             guard.return_value.__enter__.return_value.poll.return_value = None
+            if reduced:
+                return run_salad_wave(approval, job, offers, terms, channel, sleep=lambda _: None,
+                                      staggered=staggered)
             if count == 2:
                 return run_pair(approval, job, offers, terms, channel, sleep=lambda _: None)
             with self.assertRaisesRegex(ValueError, "exactly two"):
@@ -800,6 +832,9 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
                                 alternates=alternates)
             with self.assertRaisesRegex(ValueError, "exactly four"):
                 run_four(approval, job, offers, terms, channel)
+            if supervised:
+                return run_salad_wave(approval, job, offers, terms, channel, sleep=lambda _: None,
+                                     staggered=staggered)
             if real:
                 connections[0] = self.salad
             offline = Mock(side_effect=[nullcontext(api) for api in connections])
@@ -929,6 +964,86 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
     def test_four_channels_insufficient_budget(self):
         with self.assertRaisesRegex(ValueError, "Budget exhausted"):
             self.pair(count=4, budget=0.5)
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_ten_channels_supervised_salad(self):
+        self.assertEqual(self.pair(count=10, supervised=True)["state"], "COMPLETED")
+        self.assertEqual(self.db.db.execute("SELECT COUNT(DISTINCT owner) FROM attempts").fetchone()[0], 10)
+        for api in self.connections:
+            api.destroy.assert_called_once()
+
+    def test_ten_channels_smaller_staggered_wave(self):
+        result = self.pair(count=4, reduced=True, staggered=True)
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.batch_job.to_dict()["execution"]["max_workers"], 10)
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM workers").fetchone()[0], 4)
+
+    def test_ten_channels_smaller_barrier_refused(self):
+        with self.assertRaisesRegex(ValueError, "Expected ten"):
+            self.pair(count=4, reduced=True)
+        for api in self.connections:
+            api._create.assert_not_called()
+
+    def test_staggered_cutoff_releases_first_batch(self):
+        from blender_market import _render_batches
+
+        worker = Mock(name="late", end=self.db.clock() + 10)
+        batch = self.db.claim(self.key, "late")
+        self.assertTrue(batch)
+        _render_batches(worker, self.budget, self.key, lambda _: None, first=batch, drain_seconds=10)
+        worker.render.assert_not_called()
+        self.assertEqual(self.db.status(self.key)["counts"], {"PENDING": 2})
+        self.assertEqual(self.db.status(self.key)["retries"], 0)
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 0)
+
+    def test_ten_channels_staggered(self):
+        self.assertEqual(self.pair(count=10, supervised=True, staggered=True)["state"], "COMPLETED")
+        self.assertEqual(sorted(self.storage.frames), list(range(1, 31)))
+        for api in self.connections:
+            api.destroy.assert_called_once()
+
+    def test_ten_channels_staggered_loss_before_last_receipt(self):
+        # The second manifest check must not prevent the first group delivering a frame.
+        delivered = threading.Event()
+        render = Channel.render
+        calls = 0
+
+        def publish(channel, *args, **kwargs):
+            result = render(channel, *args, **kwargs)
+            delivered.set()
+            return result
+
+        from blender_market import _WavePreflight
+
+        verify = _WavePreflight.verify
+
+        def check(wave, job, root):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                self.assertTrue(delivered.wait(10))
+                path = next(iter(job.to_dict()["inputs"]["files"]))
+                (root / path).write_bytes(b"changed")
+            verify(wave, job, root)
+
+        inspection = Mock()
+        with (
+            patch.object(Channel, "render", publish),
+            patch.object(_WavePreflight, "verify", check),
+            self.assertRaisesRegex(ValueError, "changed asset"),
+        ):
+            self.pair(count=10, supervised=True, staggered=True, check=inspection)
+        inspection.assert_called_once()
+        self.connections[0].destroy.assert_called_once()
+        for api in self.connections[1:]:
+            api._create.assert_not_called()
+        self.assertIn(1, self.storage.frames)
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM workers WHERE state!='CLOSED'").fetchone()[0], 0)
+
+    def test_ten_channels_supervised_refuse_vast(self):
+        with self.assertRaisesRegex(ValueError, "require Salad"):
+            self.pair("vast", count=10, supervised=True)
         for api in self.connections:
             api._create.assert_not_called()
 

@@ -4,17 +4,17 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 39 | 0 | 0 | 2 | 2 | 1 | 6 |
+| 48 | 1 | 0 | 2 | 1 | 1 | 5 |
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). D28 verified no active Vast rental for the unmatched request. No historical receipt or release of funds. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
 The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 verified read access on both services. D12 approves optional provider evaluation. The [marketplace pilot](benchmarks/MARKETPLACE.md) passed both three-frame quality gates. CR-BENCH-003 delivered 140 passing frames across six attempts. Animated exposure and offline queue interruption checks passed. Live redelivery is unverified. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
-CR-SCHED-005 and CR-COST-003 passed the [offline fleet rehearsal](benchmarks/FLEET.md) and read-only reservation check. CR-TEST-005 passed a simulated host outage. Real failover remains unverified. Four Salad workers completed 30 reference frames. Vast stopped during startup. See [intermediate trials](benchmarks/FOUR.md). Controller assembly passed an offline six-frame drill.
+The [scale trials](benchmarks/SCALE.md) delivered 30 verified frames each on four Vast and ten Salad workers. One Vast removal error recovered through the watchdog. One Salad group required manual absence checks. The simulated host outage drill passed. Independent failover remains unverified.
 
 ## Spend
 
-Retain USD 4.975171 on Salad and USD 3.35 on Vast under separate USD 5 caps. No active trial worker found. No ten-worker trial fits. CR-VAST-003 awaits capacity. No settled totals.
+Separate cumulative USD 10 ceilings approved 17 December. Preserve all holds including the unmatched Vast submission. Full film complete. 348 valid frames, audio and decode verified. All 43 workers closed and prefixes empty. USD 7.730068 held on Salad and USD 6.142720 on Vast. Confirm the final film expiry sweep and finish PR review. No final settlement inferred.
 
 Earlier [channel drill](benchmarks/CHANNEL.md) approval on 2026-12-17. USD 5 each on Vast and Salad. Prior holds of USD 1.50 and USD 2.25 respectively are included above. Five rentals verified absent. Final bills pending. No new starts planned.
 

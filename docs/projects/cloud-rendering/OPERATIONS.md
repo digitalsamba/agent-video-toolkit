@@ -197,3 +197,19 @@ uv run tools/blender_render.py batch assemble scratch/demo-batch/job.json --jour
 ```
 
 This checks the exact job, copies journal state into memory and revalidates frame digests before using the existing audio and FFmpeg path. The result names a new film in the prepared directory. Use --clips for complete shots. A sparse benchmark cannot produce a full film. Corrupt output fails the export. Use the original controller for recovery. Assembly never repairs or changes its source journal. Omit --journal for the existing reference workflow.
+
+## Supervised Salad scaling
+
+The internal run_salad_wave entry takes ten reviewed Salad quotes, a matching public job and an explicit approval. It uses the same lock, journal and channel as run_four. Keep the existing setup and allowlist checks. A free replica count is only a snapshot. Allow headroom because discovery is repeated after each receipt and concurrent reservations count against placement. There is no live ten-worker Vast entry point.
+
+For an overlap test use the default barriers. Each worker waits for the others within its idle limit before claiming. The predecessor receipt wait uses the provisioning limit at ten. For a long timeline, staggered=True lets each ready group start immediately. Late arrivals with no available work shut down. For a smaller remainder, pass two or four offers with staggered starts while retaining the original max_workers of ten. Use the same job, journal, project ceiling and deadline. Check pending batches first. A later startup error can leave useful frames. Wait for every watchdog, inspect the job and retry pending work separately within the original cap. A longer job deadline never extends the worker's signed grant. Restrict each wave using approval expiry. Include idle time, failed starts, late workers and cleanup in reporting.
+
+If a controller reports unconfirmed removal, stop new starts. Check every journal row, fresh provider inventory and object cleanup even if the job is complete. A watchdog may have finished the deletion independently. Never resubmit the whole animation in response to that error. Repeat revoked output checks after expiry.
+
+After an acknowledged DELETE, the journal stores the exact handle in market_deletions. A restart can confirm removal with five fresh absence reads even when a group name can no longer be deleted. A visible group must still match its original identity. If the process lost the response before recording it, the marker will be absent. Preserve the hold and use the exact receipt and inventory procedure. This applies to the authoritative journal. The separate host recovery procedure still requires a visible, matching resource.
+
+Ten-worker dispatch performs the full Blender preflight once per call, before replaying reservations. Each worker verifies the job, resolved root and file digests again before the fresh quote. A changed input aborts admission. The controller does not persist this optimisation across calls. Single workers, pairs and four-worker dispatch keep their original preflight path.
+
+For large jobs PrivateStore.sweep_revoked accepts concurrency from 1 to 8. Use a thread-safe client for parallel deletion and confirmation. The default is serial. Each sweep selects only this job and bucket, checks eligibility before dispatch, verifies each deletion, reports failures and leaves revocations in the journal. Run again for pending or failed keys.
+
+For a sweep concurrent with a different job, take a short SQLite backup into a separate in-memory Journal and close the read transaction before network operations. Use a fresh snapshot after all workers close. Assembly releases its source read lock after the backup. The staggered scheduler stops claiming when estimated per-frame render plus transfer time no longer fits. This is a forecast. Inspect pending frames after every wave.

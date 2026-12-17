@@ -189,7 +189,7 @@ class PrivateStore:
         with private_errors():
             self.client.delete_object(Bucket=self.bucket, Key=key)
 
-    def sweep_revoked(self):
+    def sweep_revoked(self, *, concurrency=1):
         """Recheck only this job's revoked attempt keys. Safe to repeat after restart."""
         if self.journal is None:
             raise ValueError("Sweeping requires a durable job journal")
@@ -197,29 +197,36 @@ class PrivateStore:
             "SELECT token,sweep_after FROM revoked_outputs WHERE job=? AND bucket_hash=?",
             (self.job, self.bucket_hash),
         ).fetchall()
-        pending = verified = failures = remaining = 0
-        for row in rows:
-            if row["sweep_after"] > self.clock():
-                pending += 1
-                continue
-            target = dict(Bucket=self.bucket, Key=self._attempt_key(row["token"]))
+        from collections import Counter
+        from concurrent.futures import ThreadPoolExecutor
+
+        if type(concurrency) is not int or not 1 <= concurrency <= 8:
+            raise ValueError("Sweep concurrency must be between 1 and 8")
+        # Freeze eligibility on the owning thread before any remote requests.
+        now = self.clock()
+        keys = [self._attempt_key(row["token"]) for row in rows if row["sweep_after"] <= now]
+
+        def remove(key):
+            target = dict(Bucket=self.bucket, Key=key)
             try:
                 self.client.delete_object(**target)
             except Exception:
-                failures += 1
-                continue
+                return "failed"
             try:
                 self.client.head_object(**target)
             except Exception as exc:
-                if _missing_object(exc):
-                    verified += 1
-                else:
-                    failures += 1
-            else:
-                remaining += 1
+                return "verified" if _missing_object(exc) else "failed"
+            return "remaining"
+
+        if concurrency == 1:
+            counts = Counter(map(remove, keys))
+        else:
+            with ThreadPoolExecutor(max_workers=concurrency) as pool:
+                counts = Counter(pool.map(remove, keys))
+        failures, remaining = counts["failed"], counts["remaining"]
         if failures or remaining:
             raise OSError(f"Sweep failed with transfer errors={failures}, objects remaining={remaining}")
-        return dict(pending=pending, verified=verified)
+        return dict(pending=len(rows) - len(keys), verified=counts["verified"])
 
 
 def validate_png(path, picture):

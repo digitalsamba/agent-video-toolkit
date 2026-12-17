@@ -1,4 +1,4 @@
-"""Supervised two- and four-worker trials. One provider, one journal, no replacement starts."""
+"""Supervised public marketplace trials. One provider, one journal, no replacement starts."""
 
 import threading
 import time
@@ -9,7 +9,13 @@ from tempfile import TemporaryDirectory
 
 from blender_budget import Budget
 from blender_channel import Channel
-from blender_market import Marketplace, _render_batches, allocation, connect
+from blender_market import (
+    Marketplace,
+    _render_batches,
+    _WavePreflight,
+    allocation,
+    connect,
+)
 from blender_session import lock
 from blender_state import Journal
 from blender_storage import PrivateStore
@@ -36,9 +42,20 @@ def run_four(approval, job, offers, terms, channel, *, sleep=time.sleep, alterna
     return _dispatch(approval, job, tuple(offers), terms, channel, sleep, 4, tuple(alternates))
 
 
-def _dispatch(approval, job, offers, terms, channel, sleep, count, alternates=()):
+def run_salad_wave(approval, job, offers, terms, channel, *, sleep=time.sleep, staggered=False):
+    """Supervised Salad scaling trial. Start long timelines as each worker arrives."""
+    if approval.provider != "salad" or type(staggered) is not bool:
+        raise ValueError("Ten live workers require Salad")
+    offers = tuple(offers)
+    if len(offers) != 10 and not (staggered and len(offers) in (2, 4)):
+        raise ValueError("Expected ten workers or a staggered pair or four")
+    return _dispatch(approval, job, offers, terms, channel, sleep, len(offers),
+                     salad_wave=True, staggered=staggered)
+
+
+def _dispatch(approval, job, offers, terms, channel, sleep, count, alternates=(), *, salad_wave=False, staggered=False):
     if len(offers) != count:
-        size = "two" if count == 2 else "four"
+        size = {2: "two", 4: "four", 10: "ten"}[count]
         raise ValueError(f"Live dispatch requires exactly {size} offers")
     if alternates and (approval.provider != "vast" or any(
         q.offer["provider"] != "vast" for q in alternates
@@ -50,12 +67,18 @@ def _dispatch(approval, job, offers, terms, channel, sleep, count, alternates=()
         raise ValueError("A durable worker journal is required")
 
     with lock(Path(path + ".market.lock")):
-        return _run(approval, job, offers, terms, channel, sleep, path, connector=connect, alternates=alternates)
+        return _run(
+            approval, job, offers, terms, channel, sleep, path, connector=connect,
+            alternates=alternates, salad_wave=salad_wave, staggered=staggered,
+        )
 
 
-def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alternates=()):
-    """Shared coordinator. Larger groups are exercised only with offline doubles."""
+def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alternates=(),
+         salad_wave=False, staggered=False):
+    """Require explicit admission for a ten-worker live trial."""
     count = len(offers)
+    wave_size = count == 10 or (staggered and count in (2, 4))
+    supervised = salad_wave and wave_size and approval.provider == "salad" and not alternates
     db = channel.db
     doc = job.to_dict()
     key = doc["id"]
@@ -66,8 +89,9 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
         or approval.job_id != key
         or approval.provider not in ("vast", "salad")
         or not 2 <= count <= 10
-        or (count not in (2, 4) and connector is connect)
-        or opts["max_workers"] != count
+        or (count not in (2, 4) and not supervised and connector is connect)
+        or ((salad_wave or staggered) and not supervised)
+        or opts["max_workers"] != (10 if supervised else count)
         or opts["sensitivity"] != "public"
     ):
         raise ValueError("Expected matching supervised public workers on one journal")
@@ -86,6 +110,8 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
     pending = counts.get("PENDING", 0) + counts.get("RETRY_PENDING", 0)
     if counts.get("LEASED") or pending <= (count - 1) * opts["batch_size"]:
         raise ValueError("Need an available batch for every worker")
+    with TemporaryDirectory(dir=channel.folder) as temp:
+        wave = _WavePreflight(job, channel.root, Path(temp)) if supervised else None
     _check_holds(db, approval, offers, terms)
     if alternates:
         pool = (*offers, *alternates)
@@ -113,33 +139,39 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
 
     def serve(index):
         try:
-            if index and (not receipts[index - 1].wait(120) or stop.is_set()):
+            receipt_wait = opts["provision_seconds"] if supervised else 120
+            if index and (not receipts[index - 1].wait(receipt_wait) or stop.is_set()):
                 raise InterruptedError("Earlier submission failed")
             with (
                 closing(Journal(path, db.clock)) as local,
                 connector(approval.provider) as api,
                 TemporaryDirectory(dir=channel.folder) as temp,
             ):
-                if count not in (2, 4) and isinstance(api, Marketplace):
+                if count not in (2, 4) and not supervised and isinstance(api, Marketplace):
                     raise ValueError("Larger rehearsals require simulated providers")
                 budget = Budget(local)
                 store = PrivateStore(channel.client, channel.store.bucket, job, clock=local.clock, journal=local)
                 launch = Channel(job, channel.root, Path(temp), store)
                 with allocation(
                     api, budget, approval, job, offers[index], terms, launch,
-                    sleep=sleep, stop=stop, provisioned=receipts[index], alternates=alternates,
+                    sleep=sleep, stop=stop, provisioned=receipts[index], alternates=alternates, wave=wave,
                 ) as worker:
-                    ready.wait(timeout=max(0, min(opts["idle_seconds"], worker.end - local.clock())))
+                    if not staggered:
+                        ready.wait(timeout=max(0, min(opts["idle_seconds"], worker.end - local.clock())))
                     budget.record(worker.name, "BUSY")
-                    batch = local.claim(key, worker.name)
+                    batch = local.claim(key, worker.name, finalise=False)
+                    if staggered and not batch:
+                        return
                     try:
                         if not batch:
                             raise RuntimeError("No work available")
-                        claimed.wait(timeout=min(15, opts["lease_seconds"] / 2))
+                        if not staggered:
+                            claimed.wait(timeout=min(15, opts["lease_seconds"] / 2))
                     except BaseException:
                         local.release(batch)
                         raise
-                    _render_batches(worker, budget, key, sleep, first=batch)
+                    drain = terms["seconds_per_frame"] + terms["transfer_s"] if staggered else 0
+                    _render_batches(worker, budget, key, sleep, first=batch, drain_seconds=drain)
         except BaseException:
             abort()
             raise

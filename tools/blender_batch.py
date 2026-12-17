@@ -355,6 +355,7 @@ def main(args):
                         # Inspect may reopen broken frames. Never mutate the controller during export.
                         with closing(Journal(":memory:")) as snapshot:
                             db.db.backup(snapshot.db)
+                            db.db.rollback()  # Release the read lock before decoding and encoding.
                             result = dict(output=str(assemble(
                                 snapshot, job, path.parent, clips=args.clips, store=store
                             )))
