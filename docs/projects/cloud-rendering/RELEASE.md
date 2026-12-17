@@ -51,6 +51,10 @@ At 22:08 to 22:09 UTC the read-only review found all 43 trial journal rows close
 
 For the [matched 30-frame trials](benchmarks/FINALISTS.md), Salad had lower modeled USD per valid delivery including failed attempts. Vast had a shorter median complete run. Four Salad workers took 347.85 seconds on the sparse set and ten took 702.20 seconds including manual closure. More workers can increase end-to-end time. There is no comparable 30-frame RunPod or Modal result. Neither the 30 to 60 percent savings target nor the 20 percent estimation target is established.
 
+## Follow-up after the review
+
+PR 414 adds [resource audit](OPERATIONS.md#audit-marketplace-resources) and [offline billing comparison](OPERATIONS.md#compare-a-private-billing-statement-offline). Two live read-only checks found empty Vast and Salad inventories. The unmatched Vast receipt remained flagged. These checks cover one selected account or project at a time. The operator must confirm identity and statement completeness. The general release decision stands.
+
 ## Conditions to change the decision
 
 1. **Independent cleanup.** Reconcile each controller journal with complete provider inventory under separate authorised credentials. Exercise controller host loss, delayed creation, stale backups, denied termination and deadline enforcement while the original host is unreachable. Prove exact ownership and verified absence or surface unresolved spend. Keep unattended dispatch disabled.

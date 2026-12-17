@@ -274,7 +274,7 @@ For a sweep concurrent with a different job, take a short SQLite backup into a s
 
 ## Audit marketplace resources
 
-Use a trusted single-provider journal. Verify the configured account and Salad organisation and project first. A valid key for the wrong account can return an empty list. The audit never creates, stops, adopts or deletes workers. It cannot change a reservation or prove settlement.
+Use a trusted single-provider journal with at least one worker record. Verify the configured account and Salad organisation and project first. A valid key for the wrong account can return an empty list. The audit never creates, stops, adopts or deletes workers. It cannot change a reservation or prove settlement.
 
 ```sh
 uv run tools/blender_render.py batch audit --provider vast --journal "$VAST_JOURNAL" --live
@@ -284,7 +284,7 @@ uv run tools/blender_render.py batch audit --provider vast --journal "$VAST_JOUR
 
 Choose one source explicitly. Live reads use [Vast instance pagination](https://docs.vast.ai/api-reference/instances/show-instances) up to 50 pages or the configured [Salad project collection](https://docs.salad.com/reference/saladcloud-api/container-groups/list-container-groups). Inconsistent totals, repeated IDs, incomplete results and unexpected Salad collection fields fail closed. Keep live requests separate from rendering. If workers change during a scan, repeat the check.
 
-For offline replay supply a private JSON file like this synthetic example. Use the actual observation time, all pages, string IDs and exact names. Vast name means label and can be null. Never include credentials or full provider responses. A snapshot only describes the capture period. The controller rejects captures older than the journal's worker updates.
+For offline replay supply a private JSON file like this synthetic example. Use the actual observation time, all pages, string IDs and exact names. Use exactly id and name for each resource. Vast name means label and can be null. Never include credentials or full provider responses. A snapshot only describes the capture period. The controller rejects captures older than the journal's worker updates.
 
 ```json
 {"provider":"vast","captured":"2026-12-17T22:33:26Z","complete":true,"total":1,
@@ -293,7 +293,7 @@ For offline replay supply a private JSON file like this synthetic example. Use t
 
 Exit zero requires no findings and no untracked resources. Exit two means review the findings or the error. A failed read never counts as absence. ACTIVE is a visible exact match still within limits. DUE is an exact match requiring cleanup review. CLOSED_VISIBLE means a closed row matched a visible resource. MISSING is an open row without a visible match. UNCONFIRMED means ownership lacks a receipt, including closed holds. AMBIGUOUS and MISMATCH require manual comparison of IDs and labels. worker_row is the current local SQLite rowid, useful for private lookup in the same journal only. untracked counts other resources and untracked_studio counts the subset with toolkit-style names. They can belong to unrelated jobs. Never infer ownership from a name alone.
 
-On 17 December 2026 at 22:33 UTC, both inventories were empty. Salad checked 34 rows and returned zero. Vast checked nine and returned two for one older submission without a receipt. Both journal hashes were unchanged. Keep that hold. Follow the recovery procedure before authorising another start.
+On 17 December 2026 at 22:33 and 22:41 UTC, both inventories were empty. Salad checked 34 rows with zero findings and exit code 0. Vast checked nine rows with one UNCONFIRMED finding and exit code 2 for an older submission without a receipt. Both journal hashes were unchanged. Keep that hold. Follow the recovery procedure before authorising another start.
 
 ## Compare a private billing statement offline
 

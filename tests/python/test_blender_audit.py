@@ -227,6 +227,7 @@ class ResourceAuditTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["status"], "STALE")
 
     def test_snapshot_with_cursor_or_invalid_id_is_incomplete(self):
+        self.worker(1, "1")
         snapshot = {
             "provider": "vast", "resources": [], "total": 0, "complete": True, "captured": "2025-01-01T00:00:00Z",
         }
@@ -244,3 +245,39 @@ class ResourceAuditTests(unittest.TestCase):
         self.assertEqual(result["unmatched_charges"], 1)
         self.assertEqual(result["matched_statement_usd"], 0)
         self.assertEqual([x["status"] for x in result["findings"]], ["AMBIGUOUS", "AMBIGUOUS"])
+
+    def test_no_workers_and_changes_during_scan(self):
+        self.assertIn("error", self.check())
+        self.http.assert_not_called()
+        self.worker(1, "1")
+
+        def change(*args, **kwargs):
+            self.db.db.execute("UPDATE workers SET ended=?", (time.time() + 1,))
+            return response(page([], 0))
+
+        self.http.side_effect = change
+        args = self.parser.parse_args(["batch", "audit", "--journal", str(self.path), "--provider", "vast", "--live"])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(args), 2)
+        self.assertNotIn("visible", json.loads(out.getvalue()))
+
+    def test_link_and_page_limit_refuse_partial_results(self):
+        self.worker(1, "1")
+        linked = response(page([], 0))
+        linked.links = {"next": {"url": "private"}}
+        self.http.return_value = linked
+        self.assertIn("error", self.check())
+        self.http.reset_mock()
+        self.http.side_effect = [
+            response(page([{"id": i, "label": None}], 51, str(i))) for i in range(1, 51)
+        ]
+        self.assertIn("error", self.check())
+        self.assertEqual(self.http.call_count, 50)
+
+    def test_final_comparison_does_not_override_settled_price(self):
+        name = self.worker(1, "987654321")
+        self.db.db.execute("UPDATE workers SET ended=12,billed=30000")
+        self.db.db.execute("INSERT INTO worker_prices(worker,settled) VALUES(?,30000)", (name,))
+        item = {"id": "987654321", "name": name, "amount_usd": "0.04", "final": True}
+        self.assertEqual(self.statement([item])["findings"][0]["status"], "CONFLICT")

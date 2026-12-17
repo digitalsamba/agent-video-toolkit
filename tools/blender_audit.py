@@ -31,11 +31,24 @@ def _snapshot(path, provider):
     return data["resources"], data["captured"]
 
 
+def _validate_workers(rows, provider):
+    if not rows or any(w["provider"] != provider for w in rows):
+        raise ValueError("Use a nonempty single-provider journal")
+    for row in rows:
+        name, handle = row["id"], row["handle"]
+        if not NAME.fullmatch(name) or (handle is not None and not HANDLE[provider].fullmatch(handle)):
+            raise ValueError("Invalid journal identity")
+        if row["state"] not in ("INTENT", "PROVISIONING", "READY", "BUSY", "CLEANUP_REQUIRED", "CLOSED"):
+            raise ValueError("Unknown worker state")
+
+
 def _compare(journal, provider, resources, captured):
     if not isinstance(resources, list):
         raise TypeError("Invalid inventory")
     by_id, by_name = {}, {}
     for item in resources:
+        if set(item) != {"id", "name"}:
+            raise ValueError("Invalid resource fields")
         handle, name = item["id"], item["name"]
         if not HANDLE[provider].fullmatch(handle) or handle in by_id:
             raise ValueError("Invalid or duplicate resource")
@@ -47,9 +60,8 @@ def _compare(journal, provider, resources, captured):
         by_name.setdefault(name, []).append(handle)
 
     rows = journal.db.execute("SELECT rowid AS ordinal,* FROM workers ORDER BY rowid").fetchall()
-    if any(w["provider"] != provider for w in rows):
-        raise ValueError("Use a single matching provider journal")
-    if any(w["seen"] is None or w["seen"] > captured for w in rows):
+    _validate_workers(rows, provider)
+    if any(max(w["started"], w["seen"], w["ended"] or 0) > captured for w in rows):
         raise ValueError("Inventory predates journal updates")
     known = Counter(w["handle"] for w in rows if w["handle"])
     names = {w["id"] for w in rows}
@@ -61,10 +73,6 @@ def _compare(journal, provider, resources, captured):
         name, handle = row["id"], row["handle"]
         matches = by_name.get(name, [])
         closed = row["state"] == "CLOSED"
-        if not NAME.fullmatch(name) or (handle is not None and not HANDLE[provider].fullmatch(handle)):
-            raise ValueError("Invalid journal identity")
-        if row["state"] not in ("INTENT", "PROVISIONING", "READY", "BUSY", "CLEANUP_REQUIRED", "CLOSED"):
-            raise ValueError("Unknown worker state")
         if len(matches) > 1 or (handle and known[handle] > 1):
             status = "AMBIGUOUS"
         elif not handle:
@@ -105,7 +113,9 @@ def audit(provider, path, inventory):
         with closing(Journal(path, readonly=True)) as journal:
             if inventory is None:
                 # Check the selection first. Never pin a journal read lock over HTTP.
-                if journal.db.execute("SELECT 1 FROM workers WHERE provider IS NOT ?", (provider,)).fetchone():
+                if not journal.db.execute("SELECT 1 FROM workers").fetchone() or journal.db.execute(
+                    "SELECT 1 FROM workers WHERE provider IS NOT ?", (provider,)
+                ).fetchone():
                     raise ValueError("Wrong provider journal")
                 journal.db.rollback()
                 captured = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -116,7 +126,7 @@ def audit(provider, path, inventory):
             result.update(_compare(journal, provider, resources, _utc(captured).timestamp()), captured=captured)
     except CatalogError:
         result["error"] = "Check provider configuration, access and inventory completeness"
-    except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError):
+    except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError, RecursionError):
         result["error"] = "Invalid journal or incomplete inventory"
     return result
 
@@ -158,8 +168,7 @@ def billing(provider, path, statement):
                 """SELECT w.rowid AS ordinal,w.*,p.settled FROM workers w
                    LEFT JOIN worker_prices p ON p.worker=w.id ORDER BY w.rowid"""
             ).fetchall()
-        if not rows or any(w["provider"] != provider for w in rows):
-            raise ValueError("Expected one matching provider")
+        _validate_workers(rows, provider)
         handles = Counter(w["handle"] for w in rows if w["handle"])
         observed = _utc(captured).timestamp()
         matched = 0
@@ -205,5 +214,5 @@ def billing(provider, path, statement):
             "over_hold_usd": over_hold / 1e6,
             "final_matches": final_count, "unmatched_charges": len(charges), "findings": findings,
         }
-    except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError):
+    except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError, RecursionError):
         return {"provider": provider, "ok": False, "error": "Invalid journal or USD statement"}
