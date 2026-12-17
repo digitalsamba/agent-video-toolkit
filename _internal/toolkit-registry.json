@@ -1328,6 +1328,7 @@
       "usage": "uv run tools/blender_render.py check spec.json && uv run tools/blender_render.py render spec.json [--clips --alpha --to projects/NAME/public/blender]",
       "status": "beta",
       "options": {
+        "batch": "Experimental offline Cycles job preparation, provider capabilities and cost comparison from local offer snapshots",
         "doctor": "Find Blender, ffmpeg and Pillow, and time a test render on this machine (s/frame and minutes for the spec)",
         "check": "Build, verify shots, measure exposure, write stills + contact_sheet.png (exit 1 on a failed check, 2 on a spec error)",
         "render": "Check, then render the film with sound",

@@ -1,12 +1,12 @@
 # Cloud rendering status
 
-Updated 2026-12-17. Phase 0 complete. Phase 1 in progress. Offline job validation is available.
+Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase 2 ready.
 
-| DONE | READY | TODO | BLOCKED | DEFERRED |
-|---:|---:|---:|---:|---:|
-| 6 | 3 | 18 | 3 | 1 |
+| DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0 | 2 | 15 | 3 | 1 | 0 |
 
-CR-CORE-001 is complete. [CR-CORE-002](BACKLOG.md) is next for SQLite persistence. CR-WORK-001 and CR-ARCH-002 are also ready. No dispatch or storage service is enabled.
+Next are CR-COST-001 and CR-SEC-001. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
 The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 awaits private configuration. CR-SAL-001 and CR-VAST-001 also need a maintainer discussion and completed safety gates. No decision blocks offline work. New external issues, private uploads and larger budgets require permission.
 
@@ -15,6 +15,8 @@ The owner confirmed Vast.ai and SaladCloud accounts. CR-DISC-003 awaits private 
 Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Spent $0, committed $0, no paid resources created by this project. No account-wide inventory checked. Keep each stage separate. Requote and record commitments before rental.
 
 ## Evidence
+
+* 69 focused tests passed including SQLite crash recovery, real Blender CPU frames and mocked rental. The planner suite then passed four tests including function cancellation. The documented CLI rejected an expired synthetic offer.
 
 * The job contract passed 13 tests. Combined focused Blender run passed 60 tests. Modal passed 17. Verified numeric bounds against Blender 5.3.0 RNA.
 

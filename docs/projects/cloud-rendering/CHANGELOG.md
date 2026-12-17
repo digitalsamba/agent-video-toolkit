@@ -8,3 +8,4 @@
 * CR-DOC-001 established the backlog, status and handoff, linked the toolkit roadmap and documented private setup. Focused regression results were 47 Blender and 17 Modal tests passing.
 
 * CR-CORE-001 added immutable JSON jobs and picture identity under D09. All 13 new tests, 47 focused existing Blender tests and 17 Modal tests passed. No provider calls or paid resources.
+* CR-CORE-002, CR-ARCH-002, CR-WORK-001 and CR-RUN-001 added the restartable journal, offline CLI, final compiler mode and a Secure rental wrapper. A real CPU reference caught a duplicate camera field in the response. Separated requested and reported names and verified shuffled playback. Mocked rental cleanup and the existing studio tests passed. NVIDIA evidence remains pending.

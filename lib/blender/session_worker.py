@@ -37,18 +37,18 @@ def memory():
     return round(rss / (1048576 if sys.platform == "darwin" else 1024), 2)
 
 
-def device(gpu):
+def device(gpu, backend="OPTIX"):
     if not gpu:
         return "CPU"
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"
+    prefs.compute_device_type = backend
     prefs.refresh_devices()
     for item in prefs.devices:
-        item.use = item.type == "OPTIX"
+        item.use = item.type == backend
     names = [item.name for item in prefs.devices if item.use]
     if not names:
-        raise RuntimeError("No OptiX device. Check driver and container GPU access")
-    return "OPTIX configured: " + ", ".join(names)
+        raise RuntimeError(f"No {backend} device. Check driver and container GPU access")
+    return f"{backend} configured: " + ", ".join(names)
 
 
 @contextmanager
@@ -109,12 +109,40 @@ def gpu_evidence():
         return []
 
 
+def final_settings(scene):
+    r, c, v = scene.render, scene.cycles, scene.view_settings
+    return dict(scale=r.resolution_percentage, samples=c.samples, seed=c.seed,
+                adaptive=c.use_adaptive_sampling, threshold=c.adaptive_threshold,
+                animated_seed=c.use_animated_seed, denoiser=c.denoiser if c.use_denoising else "NONE",
+                view=v.view_transform, look=v.look, exposure=v.exposure, gamma=v.gamma,
+                motion_blur=r.use_motion_blur, format=r.image_settings.file_format,
+                depth=int(r.image_settings.color_depth))
+
+
+def verify_final(scene, job, gpu):
+    if not gpu and not job.get("local_reference"):
+        raise ValueError("Final GPU request cannot fall back to CPU")
+    actual = final_settings(scene)
+    r = scene.render
+    actual.update(engine=r.engine, fps=r.fps, resolution=[r.resolution_x, r.resolution_y],
+                  alpha=r.film_transparent)
+    if (actual != job["settings"] or scene.name != job["scene"] or r.fps_base != 1
+            or r.image_settings.color_mode != ("RGBA" if r.film_transparent else "RGB")
+            or scene.camera.name != job["expected_camera"] or scene.frame_current != job["frame"]
+            or job["build"] != bpy.app.build_hash.decode() or job["seed"] != actual["seed"]
+            or job.get("edits")):
+        raise ValueError("Final scene, build, camera or render settings changed")
+
+
 def render(scene, job, gpu, output):
     cpu = time.process_time()
     t = time.monotonic()
     scene.frame_set(job["frame"])
     evaluation = time.monotonic() - t
-    width, samples = PROFILES[job["mode"]]
+    final = job["mode"] == "final"
+    if final:
+        verify_final(scene, job, gpu)
+    width, samples = PROFILES["production" if final else job["mode"]]
     r, c = scene.render, scene.cycles
     source_width = r.resolution_x
     with ExitStack() as stack:
@@ -129,7 +157,7 @@ def render(scene, job, gpu, output):
         set_value(r, "engine", "CYCLES")
         set_value(c, "device", "GPU" if gpu else "CPU")
         set_value(c, "seed", job["seed"])
-        set_value(r, "use_persistent_data", True)
+        set_value(r, "use_persistent_data", job.get("persistent", True))
         if width:
             set_value(r, "resolution_x", width)
             set_value(r, "resolution_y", round(width * r.resolution_y / source_width))
@@ -163,7 +191,8 @@ def render(scene, job, gpu, output):
 
 if __name__ == "__main__":
     scene = bpy.context.scene
-    gpu = sys.argv[-1] == "optix"
+    backend = sys.argv[-1].upper()
+    gpu = backend in ("CUDA", "OPTIX")
     if not gpu:
         scene.render.threads_mode = "FIXED"
         scene.render.threads = 4
@@ -174,7 +203,7 @@ if __name__ == "__main__":
             build=bpy.app.build_hash.decode(),
             machine=platform.machine(),
             thread_limit=scene.render.threads if scene.render.threads_mode == "FIXED" else None,
-            device=device(gpu),
+            device=device(gpu, backend),
             peak_mib=memory(),
             frames=[scene.frame_start, scene.frame_end],
             dependencies=sorted(set(bpy.utils.blend_paths(packed=False))),

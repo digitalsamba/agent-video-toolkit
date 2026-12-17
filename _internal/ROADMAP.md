@@ -22,7 +22,7 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 
 | What | Where | State |
 |------|-------|-------|
-| Distributed Blender rendering | [Project handoff](../docs/projects/cloud-rendering/HANDOFF.md) | Offline job validation complete. Next, persist jobs and frames. |
+| Distributed Blender rendering | [Project handoff](../docs/projects/cloud-rendering/HANDOFF.md) | Offline planning, journal and worker checks passed. Recovery work follows. |
 | Tutorials for a product: a `screen` scene kind in the `howto` template, `Stage` changes, a brand's house style | `feat/howto-screens` | Built on a sample tutorial series, with an example screen and the series' scripts brought in; waiting on review |
 | Thai explainers: a script skill and a `font` and caption language for `concept-explainer-short` | #253 | Split requested |
 | Kit design layer (fonts, layouts, motif, logo) | #188 | Parked draft |

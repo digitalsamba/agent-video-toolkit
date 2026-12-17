@@ -1139,7 +1139,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--mode", choices=["check", "render"], default="check")
+    ap.add_argument("--mode", choices=["check", "render", "prepare"], default="check")
     ap.add_argument("--res")
     ap.add_argument("--engine", choices=["eevee", "cycles"])
     ap.add_argument("--alpha", action="store_true", help="transparent background")
@@ -1360,8 +1360,17 @@ def main():
         (out / "checks.json").write_text(json.dumps(checks, indent=2))
     if os.environ.get("BLENDER_CONTACT_TRACE"):  # every frame's contact numbers, to look into a failure
         (out / "contacts.json").write_text(json.dumps(getattr(kit, "contact_trace", [])))
+    if args.mode == "prepare":
+        from session_worker import final_settings
+        if sc.render.engine != "CYCLES":
+            raise ValueError("Batch preparation requires explicit Cycles settings")
+        kit.set_output(out / "frame.png", video=False, alpha=alpha)
+        for report, (_, _, camera) in zip(reports, cams, strict=True):
+            report["camera"] = camera.name
+        checks["final"] = dict(settings=final_settings(sc), scene=sc.name, build=bpy.app.build_hash.decode())
+        (out / "checks.json").write_text(json.dumps(checks, indent=2))
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "scene.blend"))
-    if args.mode == "render" and not args.bench:  # where still surfaces are in each frame: read against the render
+    if args.mode in ("render", "prepare") and not args.bench:  # where still surfaces are in each frame: read against the render
         wanted_cams = [c for c in cams if not args.shots or c[2].name in [x.strip() for x in args.shots.split(",")]]
         found = cameras.still_points(wanted_cams, skip=getattr(kit, "not_read", None))
         lamps = getattr(kit, "lamps", None)
@@ -1370,6 +1379,10 @@ def main():
         if getattr(kit, "not_read", None):  # (said in the file, so the report can say what was left out)
             found["not_read_regions"] = kit.not_read
         (out / "still_points.json").write_text(json.dumps(found))
+
+    if args.mode == "prepare":
+        print("COMPILE_DONE", json.dumps({"passed": checks["passed"], "out": str(out)}))
+        return
 
     if args.bench:
         import time

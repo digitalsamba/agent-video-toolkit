@@ -117,7 +117,8 @@ def run_compiler(spec: Path, out: Path, mode: str, res: str | None, engine: str 
     version, label = blender_version(binary)
     if version < MIN_VERSION:
         raise RuntimeError(f"{label} at {binary} is too old: needs {MIN_VERSION[0]}.{MIN_VERSION[1]} or later")
-    cmd = [binary, "-b", "-noaudio", "-P", str(COMPILER), "--", "--spec", str(spec), "--out", str(out),
+    startup = ["--factory-startup", "--disable-autoexec", "--python-exit-code", "1"] if mode == "prepare" else []
+    cmd = [binary, "-b", "-noaudio", *startup, "-P", str(COMPILER), "--", "--spec", str(spec), "--out", str(out),
            "--mode", mode]
     for flag, val in (("--res", res), ("--engine", engine), ("--shots", shots)):
         if val:
@@ -992,7 +993,11 @@ def main():
     d.add_argument("--engine", choices=["eevee", "cycles"])
     d.add_argument("--frames", type=int, default=4, help="frames to time (default 4)")
     d.add_argument("--no-bench", action="store_true", help="only check what is installed")
+    import blender_batch
+    blender_batch.add_parser(sub)
     args = ap.parse_args()
+    if args.cmd == "batch":
+        sys.exit(blender_batch.main(args))
     if args.cmd == "render" and not args.clips and (args.shots or args.to or args.prores or args.alpha or args.with_sound):
         ap.error("--alpha, --shots, --to, --prores and --with-sound need --clips (a film is one opaque MP4)")
     sys.exit({"check": check, "render": render, "open": open_scene, "doctor": doctor, "fit": fit, "reduce": reduce,

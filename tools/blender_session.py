@@ -221,7 +221,7 @@ class Worker:
                 data = self.receive()
                 break
             except BrokenPipeError:
-                if attempt:
+                if attempt or job.get("mode") == "final":
                     raise
                 self.restart()
         path = self.folder / (uuid.uuid4().hex + ".png")

@@ -1,9 +1,9 @@
 # Start here
 
-Build resumable Blender Cycles rendering on top of existing tools. Phase 1 started on feat/blender-render-job. CR-CORE-001 is complete. Continue with **CR-CORE-002**. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [backlog](BACKLOG.md), [spec](SPEC.md), [assessment](ASSESSMENT.md) and [decisions](DECISIONS.md). Mark the task IN_PROGRESS before implementation. Update evidence, status and this file after each increment.
+Build resumable Blender Cycles rendering on top of existing tools. Phase 1 started on feat/blender-render-job. Offline foundation complete. Continue with **CR-COST-001** and **CR-SEC-001**. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [backlog](BACKLOG.md), [spec](SPEC.md), [assessment](ASSESSMENT.md) and [decisions](DECISIONS.md). Mark the task IN_PROGRESS before implementation. Update evidence, status and this file after each increment.
 
 1. Inspect `git status -sb` and `git log -3 --oneline`. Discovery branch docs/cloud-rendering-discovery started at 7e38d7a, 13 commits behind cached origin/main. Review changes before integration. No push.
-2. Read tools/blender_job.py and tests/python/test_blender_job.py. Persist RenderJob.json_text and reconstruct it with RenderJob(text). Bind frame rows to picture_hash, shot and absolute frame. Test interrupted transactions, ownership, restart, duplicate submission and invalid transitions in a temporary SQLite database. Keep the existing studio ledger and lock intact.
+2. Read tools/blender_state.py, tools/blender_batch.py, tools/blender_provider.py and [operations](OPERATIONS.md). Extend the workers table for atomic reservations. Keep the existing studio ledger and lock intact. No live CLI until placement, permissions, cleanup and spend checks pass.
 3. Exercise offline commands from the toolkit root. Use a clean Blender configuration with local GPU access for integration tests. Run copy lint and review the diff.
 
 ```sh
@@ -11,7 +11,7 @@ export UV_CACHE_DIR="$PWD/scratch/uv-cache"
 export BLENDER_USER_CONFIG="$PWD/scratch/cr-clean-config"
 mkdir -p "$BLENDER_USER_CONFIG"
 uv run --offline --no-sync docs/blender/benchmarks/costs.py
-uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_blender*.py' -k test_blender_job -k test_blender_session -k test_blender_costs -k TimelineTests -k HostSideTests -k test_blender_diagnostics -k test_the_product_shot_example
+uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_blender*.py' -k test_blender_batch -k test_blender_plan -k test_blender_state -k test_blender_job -k test_blender_session -k test_blender_costs -k TimelineTests -k HostSideTests -k test_blender_diagnostics -k test_the_product_shot_example
 uv run --offline --no-sync python -m unittest discover -s tests/python -p 'test_modal*.py'
 uv run --offline --no-sync tools/copy_lint.py docs/projects/cloud-rendering/*.md docs/projects/cloud-rendering/*/*.md
 ```
