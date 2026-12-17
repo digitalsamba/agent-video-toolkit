@@ -33,3 +33,20 @@ Status, logs, report, resume, cancel and resource audit must work from durable I
 ## Release criteria
 
 Demonstrate an assembled animation, recovery without manual frame tracking, complete validated coverage, preservation of every still-valid frame, no unresolved orphan, automated regression and fault tests, and documented operation and security review. Compare matched workloads including failures and explain savings or limitations. Require one viable new provider or evidence rejecting both. Record decisions, validation, costs and handoff before closing required tasks. Aim for 10 workers, 30 to 60 percent savings and estimates within 20 percent on comparable established jobs. These remain unmeasured targets.
+
+## Implemented offline interface
+
+[RenderJob](../../../tools/blender_job.py) implements the v1 document. See [fixture()](../../../tests/python/test_blender_job.py) for every field. The resolver accepts the compiler report plus project, inputs, settings, execution and optional ascending absolute frames. Pass final render-mode metadata. Existing review presets cannot supply it.
+
+```python
+from blender_job import RenderJob
+
+job = RenderJob.resolve(checks, project=project, inputs=inputs, settings=settings,
+                        execution=execution, frames=[49, 181, 334])
+restored = RenderJob(job.json_text)
+assert restored.picture_hash == job.picture_hash
+```
+
+The example assumes the tools directory is on the Python path. Use the JSON text for persistence and to_dict() for a detached view. The complete source timeline must start at one with no holes. Omitting frames selects all renderable shots. An explicit subset may be sparse. A built_only span occupies timeline space and cannot be selected. A missing camera name defaults to the compiler's shot ID. Preserve an explicit camera name when available.
+
+The files field follows blender_session.assets, including the compiled blend. The controller must supply actual hashes and an independence declaration. The validator checks the document only. It cannot verify file bytes, baking, effective runtime settings, account permissions or available funds. The stored USD limits are constraints and confer no approval. Worker preflight, storage verification, budget accounting and dispatch remain separate tasks.

@@ -1,6 +1,6 @@
 # Delivery gates
 
-Only phase 0 has evidence of completion. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
+Phase 0 complete. Phase 1 has a validated offline document. SQLite recovery is next. Dependencies in [BACKLOG](BACKLOG.md) determine work order. Build budget protections before any paid experiment even though ranking comes later.
 
 | Phase | Requires | Exit evidence |
 |---|---|---|
