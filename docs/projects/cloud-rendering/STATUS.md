@@ -4,7 +4,7 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 48 | 1 | 0 | 2 | 1 | 1 | 5 |
+| 49 | 0 | 0 | 2 | 1 | 1 | 5 |
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). D28 verified no active Vast rental for the unmatched request. No historical receipt or release of funds. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
@@ -14,7 +14,7 @@ The [scale trials](benchmarks/SCALE.md) delivered 30 verified frames each on fou
 
 ## Spend
 
-Separate cumulative USD 10 ceilings approved 17 December. Preserve all holds including the unmatched Vast submission. Full film complete. 348 valid frames, audio and decode verified. All 43 workers closed and prefixes empty. USD 7.730068 held on Salad and USD 6.142720 on Vast. Confirm the final film expiry sweep and finish PR review. No final settlement inferred.
+Separate cumulative USD 10 ceilings approved 17 December. Preserve all holds including the unmatched Vast submission. Full film complete. 348 valid frames, audio and decode verified. All 43 workers closed and prefixes empty. USD 7.730068 held on Salad and USD 6.142720 on Vast. The final expiry sweep verified 709 keys absent. Next review the CR-TEST-002 release gates. No final settlement inferred.
 
 Earlier [channel drill](benchmarks/CHANNEL.md) approval on 2026-12-17. USD 5 each on Vast and Salad. Prior holds of USD 1.50 and USD 2.25 respectively are included above. Five rentals verified absent. Final bills pending. No new starts planned.
 
