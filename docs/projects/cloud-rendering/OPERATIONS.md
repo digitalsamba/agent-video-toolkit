@@ -168,6 +168,24 @@ The hourly argument includes all hourly extras. Fixed USD covers one worker's bo
 
 The JSON fields fits_budget and requires_reconciliation are independent. Check both even when the command exits successfully. A positive shortfall indicates the additional ceiling needed under those assumptions. This calculation cannot grant approval, validate a job deadline, check capacity or launch workers. The supervised marketplace controller accepts two or four live workers.
 
+## Recover transfers without renting a worker
+
+After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Only the bucket name hash is recorded. Keep the controller online while waiting.
+
+```python
+from blender_channel import recover_transfers
+
+result = recover_transfers(channel, wait_seconds=660)
+if result["sweep"]["pending"]:
+    raise RuntimeError("Repeat cleanup after expiry")
+```
+
+This helper takes the marketplace dispatch lock and requires every worker in the journal to be closed. It retries this job's recorded worker files, collects outstanding frame deliveries and sweeps eligible output and reply keys. The default wait is zero. Pass an integer up to 660 seconds for one additional pass after the earlier of the wait limit or the last recorded expiry plus grace. This limits sleep only. Storage requests take additional time. Check pending after every call, including after clock changes. The lock prevents dispatch while waiting. Interrupting the helper releases the lock and retains the work records. Repeat after interruption, storage errors or late writes. Reconcile any provider charges independently.
+
+Single and group dispatch also perform the immediate pass before admission. An unresolved deletion, an uncollected delivery or a bucket mismatch blocks provisioning. A revoked key still inside the grace period stays fenced and allows new work with fresh tokens. No timer runs after exit. Run the helper after the last wave even if no more work is planned. Each eligible key costs a DELETE and normally a HEAD per pass, including repeat audits. Allow for request costs and refresh quotes if a sweep outlasts them.
+
+The controller records cleanup before writing a worker task, input manifest or code. It attempts all three deletions and confirms absence before removing that record. Older journals gain an empty channel_cleanup table on writable open. For workers predating that change, review the original storage prefix and use Channel.clear with the exact worker name and original bucket. Inspect any in-flight writes separately. Never purge the shared input cache as part of worker cleanup. Retain the journal until storage and billing review is complete. Signed links already issued may remain usable until expiry. The controller checks remaining time before issuing links and rejects responses that arrive past the deadline.
+
 ## Save a recovery copy before a host outage
 
 Use a private local directory on a filesystem that supports hard links. For a trusted current journal, capture a new copy after worker receipts arrive and again after cleanup. Choose a fresh name each time.

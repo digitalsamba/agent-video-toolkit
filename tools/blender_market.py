@@ -604,9 +604,7 @@ def _run_one(api, budget, approval, job, quote, terms, channel, sleep):
         raise ValueError("Mismatched worker journal")
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
         raise ValueError("Reconcile open workers before starting a rental")
-    recovery = channel.queue.recover()
-    if any(recovery[k] for k in ("cleanup_failed", "io_failed", "pending")):
-        raise RuntimeError("Reconcile pending outputs before provisioning")
+    channel.recover()
     channel.queue.outputs.inspect(db)
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING":

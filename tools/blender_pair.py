@@ -97,9 +97,7 @@ def _run(approval, job, offers, terms, channel, sleep, path, *, connector, alter
         raise ValueError("Expected matching supervised public workers on one journal")
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
         raise ValueError("Reconcile open workers before starting a group")
-    result = channel.queue.recover()
-    if any(result[k] for k in ("pending", "cleanup_failed", "io_failed")):
-        raise RuntimeError("Resolve pending uploads first")
+    channel.recover()
     channel.queue.outputs.inspect(db)
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING":

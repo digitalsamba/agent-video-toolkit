@@ -223,3 +223,17 @@ class QueueTests(unittest.TestCase):
         self.db.db.execute("UPDATE workers SET state='CLOSED' WHERE id='one'")
         self.assertEqual(self.queue.recover()["accepted"], 1)
         self.assertEqual(self.db.status(self.key)["outstanding"], 1)
+
+    def test_worker_deadline_and_expiry_while_signing(self):
+        with self.assertRaises(StaleLease):
+            self.queue.issue(self.lease, self.sha, len(self.data), deadline=self.now)
+        self.queue.issue(self.lease, self.sha, len(self.data), deadline=self.now + 3)
+        self.assertEqual(self.client.generate_presigned_url.call_args.kwargs["ExpiresIn"], 3)
+
+        def delayed(*args, **kwargs):
+            self.now += 3
+            return self.url
+
+        self.client.generate_presigned_url.side_effect = delayed
+        with self.assertRaises(StaleLease):
+            self.queue.issue(self.lease, self.sha, len(self.data), deadline=self.now + 3)

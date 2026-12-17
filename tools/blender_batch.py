@@ -360,7 +360,11 @@ def recovery_snapshot(source, destination: Path):
                     ):
                         columns = "SELECT name FROM pragma_table_info(?)"
                         required = {row[0] for row in reference.db.execute(columns, (table,))}
-                        if not required.issubset(row[0] for row in copy.execute(columns, (table,))):
+                        present = {row[0] for row in copy.execute(columns, (table,))}
+                        # Journals from before durable channel cleanup lack this table.
+                        if table == "channel_cleanup" and not present:
+                            continue
+                        if not required.issubset(present):
                             raise ValueError("Incomplete controller schema")
                 workers, missing = copy.execute(
                     "SELECT COUNT(*), COUNT(*) - COUNT(NULLIF(handle,'')) FROM workers WHERE state!='CLOSED'"

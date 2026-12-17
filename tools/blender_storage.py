@@ -189,6 +189,18 @@ class PrivateStore:
         with private_errors():
             self.client.delete_object(Bucket=self.bucket, Key=key)
 
+    def _remove_verified(self, key):
+        target = dict(Bucket=self.bucket, Key=key)
+        try:
+            self.client.delete_object(**target)
+        except Exception:
+            return "failed"
+        try:
+            self.client.head_object(**target)
+        except Exception as exc:
+            return "verified" if _missing_object(exc) else "failed"
+        return "remaining"
+
     def sweep_revoked(self, *, concurrency=1):
         """Recheck only this job's revoked attempt keys. Safe to repeat after restart."""
         if self.journal is None:
@@ -206,17 +218,7 @@ class PrivateStore:
         now = self.clock()
         keys = [self._attempt_key(row["token"]) for row in rows if row["sweep_after"] <= now]
 
-        def remove(key):
-            target = dict(Bucket=self.bucket, Key=key)
-            try:
-                self.client.delete_object(**target)
-            except Exception:
-                return "failed"
-            try:
-                self.client.head_object(**target)
-            except Exception as exc:
-                return "verified" if _missing_object(exc) else "failed"
-            return "remaining"
+        remove = self._remove_verified
 
         if concurrency == 1:
             counts = Counter(map(remove, keys))

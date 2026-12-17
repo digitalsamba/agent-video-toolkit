@@ -25,7 +25,7 @@ class QueueTransfers:
         w, h = [n * picture["scale"] // 100 for n in picture["resolution"]]
         self.limit = 1024**2 + 10 * w * h
 
-    def issue(self, lease, sha, size):
+    def issue(self, lease, sha, size, *, deadline=None):
         """Persist the expected digest before granting a worker a single write target."""
         if (
             not isinstance(sha, str)
@@ -37,7 +37,8 @@ class QueueTransfers:
         with self.db.transaction() as conn:
             attempt = self.db._owned(lease)
             key = self.store._output(lease)
-            ttl = min(MAX_GRANT_SECONDS, int(attempt["expires"] - self.db.clock()))
+            end = attempt["expires"] if deadline is None else min(deadline, attempt["expires"])
+            ttl = min(MAX_GRANT_SECONDS, int(end - self.db.clock()))
             if ttl < 1:
                 raise StaleLease("Insufficient time to upload")
             # Four deliveries including the initial request. A new frame attempt
@@ -64,7 +65,11 @@ class QueueTransfers:
             )
             if not url.startswith("https://"):
                 raise ValueError("Invalid output grant")
-            return url
+        # A signing call can outlive the worker, lease or cancellation.
+        self.db._owned(lease)
+        if self.db.clock() >= end or self.store._revoked(lease.token):
+            raise StaleLease("Upload grant expired or revoked")
+        return url
 
     def _cleanup(self, lease):
         try:

@@ -1329,3 +1329,136 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         with patch("os.link", side_effect=OSError("private failure")):
             self.assertNotIn("private failure", self.snapshot(path, status=2)["error"])
         self.assertEqual(set(self.root.iterdir()), before)
+
+    def restart_channel(self, bucket="private"):
+        self.db.close()
+        self.db = Journal(self.root / "state", lambda: self.now.timestamp())
+        self.addCleanup(self.db.close)
+        self.budget = Budget(self.db)
+        self.channel = Channel(
+            self.job, self.root, self.root,
+            PrivateStore(self.storage, bucket, self.job, journal=self.db, clock=self.db.clock),
+        )
+
+    def test_restart_retries_worker_files_and_late_uploads(self):
+        from datetime import timedelta
+
+        delete = self.storage.delete_object
+
+        def interrupted(Key, **kwargs):
+            if Key.endswith("/task"):
+                raise OSError("private-key")
+            delete(Key, **kwargs)
+
+        with patch.object(self.storage, "delete_object", interrupted), self.assertRaisesRegex(
+            OSError, "^Unconfirmed worker file cleanup$"
+        ):
+            self.execute(self.salad)
+        self.assertIsNone(self.active)
+        self.assertEqual(self.storage.frames, [1, 2001])
+        files = [key for key in self.storage.items if "/workers/" in key]
+        self.assertEqual(len(files), 1)
+        self.assertTrue(files[0].endswith("/task"))
+        self.restart_channel("other")
+        with patch.object(self.storage, "delete_object") as wrong, self.assertRaisesRegex(ValueError, "bucket"):
+            self.execute(self.salad)
+        wrong.assert_not_called()
+        self.restart_channel()
+        with patch.object(self.storage, "delete_object", interrupted), self.assertRaisesRegex(OSError, "count=1"):
+            self.execute(self.salad)
+        keys = [params["Key"] for params in self.storage.links.values() if "/attempts/" in params["Key"]]
+        self.assertEqual(len(keys), 4)
+        for key in keys:
+            self.storage.items[key] = b"late write"
+        self.storage.items["unrelated"] = b"keep"
+        self.now += timedelta(seconds=659)
+        self.assertEqual(self.execute(self.salad)["state"], "COMPLETED")
+        self.assertNotIn(files[0], self.storage.items)
+        self.assertTrue(all(k in self.storage.items for k in keys))
+        self.assertIsNone(self.db.db.execute("SELECT 1 FROM channel_cleanup").fetchone())
+        self.now += timedelta(seconds=1)
+        self.restart_channel()
+        with patch.object(self.storage, "head_object", side_effect=OSError("private-key")), self.assertRaisesRegex(
+            OSError, "transfer errors=4"
+        ):
+            self.execute(self.salad)
+        self.storage.items[keys[0]] = b"delayed completion"
+        self.assertEqual(self.execute(self.salad)["state"], "COMPLETED")
+        self.assertEqual(self.channel.recover()["sweep"], {"pending": 0, "verified": 4})
+        self.assertTrue(all(k not in self.storage.items for k in keys))
+        self.assertEqual(self.storage.items["unrelated"], b"keep")
+        self.assertTrue(any("/assets/" in k for k in self.storage.items))
+        self.assertEqual(len(self.created), 1)
+        self.assertEqual(self.storage.frames, [1, 2001])
+
+    def test_partial_worker_setup_is_recorded_before_first_write(self):
+        def fail(*args, **kwargs):
+            self.assertIsNotNone(self.db.db.execute("SELECT 1 FROM channel_cleanup").fetchone())
+            raise OSError("private-key")
+
+        with patch.object(self.channel, "_write", fail), patch.object(
+            self.channel, "clear", side_effect=OSError("interrupted")
+        ), self.assertRaisesRegex(OSError, "interrupted"):
+            self.execute(self.vast)
+        self.restart_channel()
+        with patch.object(self.storage, "head_object", return_value={}), self.assertRaisesRegex(OSError, "count=1"):
+            self.execute(self.vast)
+        self.assertFalse(self.created)
+        self.assertEqual(self.channel.recover()["channels"], 1)
+        self.assertEqual(self.channel.recover()["channels"], 0)
+
+    def test_legacy_snapshot_without_channel_cleanup(self):
+        self.db.db.execute("DROP TABLE channel_cleanup")
+        path = self.root / "legacy.sqlite"
+        self.assertEqual(self.snapshot(path)["sha256"], digest(path))
+        self.restart_channel()
+        self.assertEqual(self.channel.recover()["channels"], 0)
+
+    def test_expired_input_signature_is_not_returned(self):
+        from datetime import timedelta
+
+        def late(*args, **kwargs):
+            self.now += timedelta(seconds=600)
+            return "https://private.invalid/expired"
+
+        with patch.object(self.storage, "generate_presigned_url", late), self.assertRaises(TimeoutError):
+            self.execute(self.vast)
+        self.assertFalse(self.created)
+        self.assertFalse(any("/workers/" in k for k in self.storage.items))
+
+    def test_cleanup_only_wait_survives_interruption(self):
+        from datetime import timedelta
+
+        from blender_channel import recover_transfers
+
+        self.execute(self.salad)
+        self.session.reset_mock()
+        with self.assertRaises(KeyboardInterrupt):
+            recover_transfers(self.channel, wait_seconds=660, sleep=Mock(side_effect=KeyboardInterrupt))
+        self.restart_channel()
+
+        def advance(seconds):
+            with self.assertRaisesRegex(RuntimeError, "Already busy"):
+                recover_transfers(self.channel)
+            self.assertFalse(self.db.db.in_transaction)
+            self.now += timedelta(seconds=seconds)
+
+        result = recover_transfers(self.channel, wait_seconds=60, sleep=advance)
+        self.assertEqual(result["sweep"], {"pending": 4, "verified": 0})
+        result = recover_transfers(self.channel, wait_seconds=660, sleep=advance)
+        self.assertEqual(result["sweep"], {"pending": 0, "verified": 4})
+        self.assertEqual(self.now.minute, 31)
+        self.session.request.assert_not_called()
+        for invalid in (-1, 661, True, 1.5):
+            with self.assertRaises(ValueError):
+                recover_transfers(self.channel, wait_seconds=invalid)
+
+    def test_cleanup_only_refuses_unresolved_rental(self):
+        from blender_channel import recover_transfers
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        with patch.object(self.storage, "delete_object") as delete, self.assertRaisesRegex(ValueError, "open workers"):
+            recover_transfers(self.channel)
+        delete.assert_not_called()

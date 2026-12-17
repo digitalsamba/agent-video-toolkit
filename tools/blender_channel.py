@@ -54,7 +54,9 @@ class Channel:
             )
             if not url.startswith("https://"):
                 raise ValueError("Invalid URL")
-            return url
+        if self.db.clock() >= self.end:
+            raise TimeoutError("Channel deadline reached")
+        return url
 
     def _write(self, key, value):
         with private_errors():
@@ -62,11 +64,51 @@ class Channel:
             self.client.put_object(**self._target(key), Body=data)
 
     def clear(self, name):
-        if not self.db.db.execute("SELECT 1 FROM workers WHERE id=? AND job=?", (name, self.key)).fetchone():
-            raise ValueError("Unknown channel")
-        with private_errors():
-            for kind in ("task", "inputs", "code"):
-                self.client.delete_object(**self._target(f"{self.store.prefix}/workers/{name}/{kind}"))
+        row = self.db.db.execute(
+            """SELECT c.bucket_hash FROM workers w LEFT JOIN channel_cleanup c ON w.id=c.worker
+               WHERE w.id=? AND w.job=?""", (name, self.key)
+        ).fetchone()
+        if not row or row["bucket_hash"] not in (None, self.store.bucket_hash):
+            raise ValueError("Unknown channel or wrong bucket")
+        results = [
+            self.store._remove_verified(f"{self.store.prefix}/workers/{name}/{kind}")
+            for kind in ("task", "inputs", "code")
+        ]
+        if any(result != "verified" for result in results):
+            raise OSError("Unconfirmed worker file cleanup")
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM channel_cleanup WHERE worker=? AND bucket_hash=?",
+                         (name, self.store.bucket_hash))
+
+    def recover(self):
+        """Under the dispatch lock, retry cleanup before any new reservation."""
+        if self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
+            raise ValueError("Reconcile open workers before recovery")
+        pending = self.db.db.execute(
+            """SELECT worker,bucket_hash FROM channel_cleanup JOIN workers ON worker=id
+               WHERE job=?""", (self.key,)
+        ).fetchall()
+        other = self.db.db.execute(
+            """SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash!=?
+               UNION ALL SELECT 1 FROM queue_outputs JOIN attempts USING(token)
+               WHERE job=? AND bucket_hash!=? AND cleaned=0 LIMIT 1""",
+            (self.key, self.store.bucket_hash, self.key, self.store.bucket_hash),
+        ).fetchone()
+        if other or any(row["bucket_hash"] != self.store.bucket_hash for row in pending):
+            raise ValueError("Recover transfers in the original bucket")
+        failures = 0
+        for row in pending:
+            try:
+                self.clear(row["worker"])
+            except OSError:
+                failures += 1
+        transfers = self.queue.recover()
+        sweep = self.store.sweep_revoked()
+        if failures:
+            raise OSError(f"Unconfirmed worker cleanup count={failures}")
+        if any(transfers[k] for k in ("cleanup_failed", "io_failed", "pending")):
+            raise RuntimeError("Reconcile pending outputs before provisioning")
+        return {"channels": len(pending), "transfers": transfers, "sweep": sweep}
 
     @contextmanager
     def prepare(self, job, row):
@@ -83,6 +125,10 @@ class Channel:
             for script in ("session_worker.py", "frame_upload.py", "market_worker.py"):
                 archive.write(WORKER / script, script)
         code = buf.getvalue()
+        # No worker object may be written until restart recovery knows its bucket.
+        with self.db.transaction() as conn:
+            conn.execute("INSERT INTO channel_cleanup(worker,bucket_hash) VALUES(?,?)",
+                         (self.name, self.store.bucket_hash))
         try:
             self._write(prefix + "code", code)
             self._write(self.task, {})
@@ -173,7 +219,7 @@ class Channel:
                     if meta is not None:
                         if meta["frame"] != lease.frame:
                             raise ValueError("Unexpected frame")
-                        url = self.queue.issue(lease, meta["sha"], meta["size"])
+                        url = self.queue.issue(lease, meta["sha"], meta["size"], deadline=self.end)
                         self._write(self.task, {"token": lease.token, "output": url})
                         issued = True
                 if issued:
@@ -184,3 +230,27 @@ class Channel:
             raise TimeoutError("Controller deadline reached")
         finally:
             self.store.revoke(reply)
+
+
+def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep):
+    """Supervised cleanup only. Never quote, reserve or create a worker."""
+    from blender_session import lock
+    from blender_storage import SWEEP_GRACE_SECONDS
+
+    if type(wait_seconds) is not int or not 0 <= wait_seconds <= MAX_GRANT_SECONDS + SWEEP_GRACE_SECONDS:
+        raise ValueError("Invalid cleanup wait")
+    path = channel.db.db.execute("PRAGMA database_list").fetchone()[2]
+    if not path:
+        raise ValueError("A durable worker journal is required")
+    with lock(Path(path + ".market.lock")):
+        result = channel.recover()
+        if wait_seconds and result["sweep"]["pending"]:
+            store = channel.store
+            latest = channel.db.db.execute(
+                "SELECT MAX(sweep_after) FROM revoked_outputs WHERE job=? AND bucket_hash=?",
+                (channel.key, store.bucket_hash),
+            ).fetchone()[0]
+            # No open workers. Keep dispatch fenced and release SQLite before waiting.
+            sleep(min(wait_seconds, max(0, latest - store.clock())))
+            result["sweep"] = store.sweep_revoked()
+        return result

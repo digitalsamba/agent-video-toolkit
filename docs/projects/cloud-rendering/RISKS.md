@@ -23,7 +23,7 @@ Initial qualitative ratings on 2026-12-17. All remain open until mitigations hav
 
 ## Live transfer observation
 
-R15. Late writes after instance removal. Observed in the Vast trial. High impact for private data. CR-STOR-003 covers restart and repeat cleanup. Scheduling and retention remain open under CR-TEST-002. Restrict keys to the attempt, keep the lease fenced, and repeat deletion and listings after signed links expire. Until then use public inputs only.
+R15. Late writes after instance removal. Observed in the Vast trial. High impact for private data. CR-STOR-003 covers restart and repeat cleanup. CR-STOR-006 runs due sweeps before dispatch and supports a bounded final wait. Scheduling while offline, legacy staging and input retention remain open under CR-TEST-002. Restrict keys to the attempt, keep the lease fenced, and repeat deletion and listings after signed links expire. Until then use public inputs only.
 
 ## Trust and placement
 
