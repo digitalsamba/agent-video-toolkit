@@ -467,6 +467,8 @@ def lease(args, folder, files, deadline, *, progress=None, batch=None):
             started = time.monotonic()
             until = min(deadline, started + timeout)
             try:
+                if batch:
+                    batch.submitted = True
                 created = api("POST", "pods", request)
             except ProviderError as exc:
                 # Timeouts, server errors and malformed success replies remain unresolved.

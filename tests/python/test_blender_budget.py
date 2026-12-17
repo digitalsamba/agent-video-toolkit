@@ -102,3 +102,24 @@ class BudgetTests(unittest.TestCase):
                 self.b.reject(w, {**receipt, **changes})
         self.b.reject(w, receipt)
         self.assertNotEqual(w, self.b.reserve(self.key, self.offer, self.approval))
+
+    def test_confirm_absent_after_lost_delete(self):
+        w = self.b.reserve(self.key, self.offer, self.approval)
+        self.b.record(w, "PROVISIONING", handle="owned")
+        pods = [dict(name=w, id="owned")]
+
+        def lost(handle):
+            pods.clear()
+            raise TimeoutError()
+
+        self.now += 121
+        self.assertEqual(self.b.audit("runpod", lambda: pods, lost)[0]["status"], "UNRESOLVED")
+        self.assertEqual(self.b.audit("runpod", lambda: pods)[0]["status"], "CLOSED")
+        self.assertGreater(exposure(self.db.db.execute("SELECT * FROM workers").fetchone()), 0)
+
+    def test_unused_intent(self):
+        w = self.b.reserve(self.key, self.offer, self.approval)
+        self.b._release_unallocated(w, "NOT_SUBMITTED")
+        second = self.b.reserve(self.key, self.offer, self.approval)
+        self.assertNotEqual(second, w)
+        self.assertEqual(self.b.audit("runpod", lambda: [])[0]["status"], "UNRESOLVED")

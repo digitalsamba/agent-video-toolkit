@@ -94,3 +94,17 @@ os._exit(22)
         self.now += 600
         self.assertFalse(self.db.claim(key, "two"))
         self.assertEqual(self.db.status(key)["state"], "FAILED")
+
+    def test_deadline_caps_leases(self):
+        from datetime import datetime, timezone
+        args = fixture()
+        args["execution"]["deadline"] = "2099-01-01T00:00:00Z"
+        self.now = datetime(2099,1,1,tzinfo=timezone.utc).timestamp()-5
+        key = self.db.submit(RenderJob.resolve(**args,frames=[1]))
+        lease = self.db.claim(key,"worker")[0]
+        self.db.renew([lease])
+        self.now += 5
+        with self.assertRaises(StaleLease):
+            self.db.finish(lease,digest="a"*64)
+        self.assertFalse(self.db.claim(key,"new"))
+        self.assertEqual(self.db.row(key)["state"],"FAILED")

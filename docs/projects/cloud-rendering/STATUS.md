@@ -4,7 +4,7 @@ Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 21 | 1 | 2 | 6 | 0 | 1 | 2 |
+| 22 | 1 | 2 | 6 | 0 | 1 | 2 |
 
 Next is CR-STOR-001 for extended package policy. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 
@@ -33,3 +33,5 @@ Approved 2026-12-17 in USD. Smoke ceiling $2, finalist ceiling $6, total $8. Pro
 * [Handoff](HANDOFF.md) contains reproduction commands. [Risks](RISKS.md) lists outstanding validations.
 
 * CR-DISC-003 on 2026-12-17. [Vast](research/vast-ai.md) search succeeded. After correcting [private setup](research/setup.md), [Salad](research/saladcloud.md) organisation and project checks passed. Desktop 4090 low priority showed 387 at $0.253/hour. Requote before use. No new spend.
+
+* CR-TEST-003 passed 97 focused tests after PR 399 review. The live preflight and review fixes incurred no GPU charges.

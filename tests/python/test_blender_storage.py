@@ -140,3 +140,25 @@ class StorageTests(unittest.TestCase):
         (self.root / "link").symlink_to(self.root / "textures", target_is_directory=True)
         with self.assertRaises(ValueError):
             verify_tree(self.root, {"link/oak.png": self.files["textures/oak.png"]})
+
+    def test_terminal_sequence(self):
+        sha = self.outputs.publish(self.db, self.lease, self.image)
+        self.outputs.publish(self.db, self.db.claim(self.key, "two")[0], self.image)
+        self.db.claim(self.key, "two")
+        self.db.cancel(self.key)
+        with self.assertRaises(ValueError):
+            self.outputs.sequence(self.db, self.root / "cancelled")
+        Image.new("RGBA", (64, 32), "green").save(self.outputs.blobs / sha, format="PNG")
+        self.assertEqual(self.outputs.inspect(self.db), [1, 2001])
+        self.assertEqual(self.db.row(self.key)["state"], "CANCELLED")
+
+    def test_retry_revoke(self):
+        client = Mock()
+        client.delete_object.side_effect = [OSError(), None]
+        store = PrivateStore(client, "test", self.job, clock=lambda: 10)
+        with self.assertRaises(OSError):
+            store.revoke(self.lease)
+        with self.assertRaises(ValueError):
+            store.grants(self.lease, 99)
+        store.revoke(self.lease)
+        self.assertEqual(client.delete_object.call_count, 2)

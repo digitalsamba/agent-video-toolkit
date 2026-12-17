@@ -149,6 +149,7 @@ class PodRental:
         deadline = time.monotonic() + min(args.max_seconds, reserved - db.clock())
         placement = SimpleNamespace(
             name=self.name,
+            submitted=False,
             cloud=cloud,
             region=self.approval.region,
             ram=math.ceil(opts["ram_gib"] * 2**30 / 10**9),
@@ -163,25 +164,31 @@ class PodRental:
                     yield worker
         finally:
             row = db.db.execute("SELECT handle FROM workers WHERE id=?", (self.name,)).fetchone()
-            self.budget.record(self.name, "CLEANUP_REQUIRED")
-            ledger = self.folder.parent / "pod-receipts.json"
-            entries = read(ledger) if ledger.is_file() or row["handle"] else []
-            denied = [e for e in entries if e.get("name") == self.name and blender_pod.rejected(e)]
-            if not row["handle"] and len(denied) == 1:
-                self.budget.reject(self.name, denied[0])
-            if row["handle"]:
-                closed = any(
-                    e.get("id") == row["handle"]
-                    and e.get("name") == self.name
-                    and e["status"] == "terminated"
-                    for e in entries
-                )
-                if closed and not any(
-                    p["id"] == row["handle"] or p["name"] == self.name for p in blender_pod.pods()
-                ):
-                    self.budget.record(self.name, "CLOSED")
-                else:
-                    raise RuntimeError("Verify Pod cleanup before another start")
+            if not placement.submitted and not row["handle"]:
+                self.budget._release_unallocated(self.name, "NOT_SUBMITTED")
+            else:
+                self._reconcile(row)
+
+    def _reconcile(self, row):
+        import blender_pod
+
+        self.budget.record(self.name, "CLEANUP_REQUIRED")
+        ledger = self.folder.parent / "pod-receipts.json"
+        entries = read(ledger) if ledger.is_file() or row["handle"] else []
+        denied = [e for e in entries if e.get("name") == self.name and blender_pod.rejected(e)]
+        if not row["handle"] and len(denied) == 1:
+            self.budget.reject(self.name, denied[0])
+        if row["handle"]:
+            closed = any(
+                e.get("id") == row["handle"] and e.get("name") == self.name and e["status"] == "terminated"
+                for e in entries
+            )
+            if closed and not any(
+                p["id"] == row["handle"] or p["name"] == self.name for p in blender_pod.pods()
+            ):
+                self.budget.record(self.name, "CLOSED")
+            else:
+                raise RuntimeError("Verify Pod cleanup before another start")
 
 
 def add_parser(sub):

@@ -8,7 +8,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
-from blender_job import RenderJob
+from blender_job import RenderJob, _utc
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs(
@@ -122,6 +122,13 @@ class Journal:
         self.db.execute("UPDATE frames SET state=?,digest=? WHERE job=? AND number=?", (state, digest, job, n))
         self.event(job, outcome, n)
 
+    def cutoff(self, key):
+        row = self.row(key)
+        opts = json.loads(row["document"])["execution"]
+        started = row["started"] if row["started"] is not None else self.clock()
+        end = started + opts["max_seconds"]
+        return min(end, _utc(opts["deadline"]).timestamp()) if "deadline" in opts else end
+
     def claim(self, key, owner):
         with self.transaction() as db:
             row = self.row(key)
@@ -129,10 +136,10 @@ class Journal:
                 return []
             options = json.loads(row["document"])["execution"]
             now = self.clock()
-            if row["started"] is None:
-                db.execute("UPDATE jobs SET started=?,state='RENDERING' WHERE id=?", (now, key))
+            if row["state"] == "QUEUED":
+                db.execute("UPDATE jobs SET started=coalesce(started,?),state='RENDERING' WHERE id=?", (now, key))
                 self.event(key, "RENDERING")
-            cutoff = self.row(key)["started"] + options["max_seconds"]
+            cutoff = self.cutoff(key)
             if now >= cutoff:
                 self._stop(key, "FAILED")
                 return []
@@ -177,7 +184,7 @@ class Journal:
                 self._owned(lease)
                 row = self.row(lease.job)
                 opts = json.loads(row["document"])["execution"]
-                until = min(row["started"] + opts["max_seconds"], self.clock() + opts["lease_seconds"])
+                until = min(self.cutoff(lease.job), self.clock() + opts["lease_seconds"])
                 db.execute("UPDATE attempts SET expires=? WHERE token=?", (until, lease.token))
 
     def finish(self, lease, *, digest=None, error=None, metrics=None):

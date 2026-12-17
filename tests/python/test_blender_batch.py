@@ -126,6 +126,21 @@ class RentalTests(unittest.TestCase):
             with self.assertRaises(TimeoutError), rental.open(job):
                 pass
             self.assertEqual(events, ["allocate", "delete"] * 3)
+            budget.journal.db.execute.return_value.fetchone.side_effect = [(600,), dict(handle=None)] * 2
+            with patch("blender_pod.lease", side_effect=RuntimeError("quote")):
+                with self.assertRaisesRegex(RuntimeError, "quote"), rental.open(job):
+                    pass
+            budget._release_unallocated.assert_called_once_with("studio-one", "NOT_SUBMITTED")
+
+            def lost(*args, batch):
+                batch.submitted = True
+                raise TimeoutError()
+
+            with patch("blender_pod.lease", lost):
+                with self.assertRaises(TimeoutError), rental.open(job):
+                    pass
+            budget._release_unallocated.assert_called_once()
+            budget.record.assert_called_with("studio-one", "CLEANUP_REQUIRED")
             options.max_seconds += 1
             with self.assertRaises(ValueError), rental.open(job):
                 pass

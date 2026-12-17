@@ -71,11 +71,11 @@ class PrivateStore:
                 uploaded += 1
         return uploaded
 
-    def _output(self, lease):
+    def _output(self, lease, *, deleting=False):
         if (
             lease.job != self.job
             or not re.fullmatch("[a-f0-9]{32}", lease.token)
-            or lease.token in self.revoked
+            or (not deleting and lease.token in self.revoked)
         ):
             raise ValueError("Invalid or revoked attempt")
         return f"{self.prefix}/attempts/{self.job}/{lease.token}.png"
@@ -118,7 +118,7 @@ class PrivateStore:
             os.replace(stage, path)
 
     def revoke(self, lease):
-        key = self._output(lease)
+        key = self._output(lease, deleting=True)
         self.revoked.add(lease.token)
         with private_errors():
             self.client.delete_object(Bucket=self.bucket, Key=key)
@@ -186,6 +186,7 @@ class Outputs:
                     continue
             except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
                 pass
+            broken.append(row["number"])
             with db.transaction() as conn:
                 if db.row(self.key)["state"] in ("CANCELLED", "FAILED"):
                     continue
@@ -197,11 +198,10 @@ class Outputs:
                 if changed:
                     conn.execute("UPDATE jobs SET state='RENDERING',ended=NULL WHERE id=?", (self.key,))
                     db.event(self.key, "CORRUPT", row["number"])
-                    broken.append(row["number"])
         return broken
 
     def sequence(self, db, out):
-        if self.inspect(db) or db.status(self.key)["outstanding"]:
+        if self.inspect(db) or db.row(self.key)["state"] != "COMPLETED" or db.status(self.key)["outstanding"]:
             raise ValueError("Invalid or missing frames")
         rows = list(db.db.execute("SELECT * FROM frames WHERE job=? ORDER BY number", (self.key,)))
         doc = db.load(self.key).to_dict()
@@ -212,4 +212,6 @@ class Outputs:
             target = out / row["shot"] / f"f_{row['number']:04d}.png"
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(self.blobs / row["digest"], target)
+            if digest(target) != row["digest"]:
+                raise ValueError("Frame changed during assembly")
         return rows

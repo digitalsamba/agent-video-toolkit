@@ -104,6 +104,9 @@ class Budget:
             and receipt.get("http_status") in (400, 401, 402, 403, 404, 405, 409, 413, 415, 422, 429)
         ):
             raise ValueError("No definite rejection")
+        self._release_unallocated(worker, "REJECTED")
+
+    def _release_unallocated(self, worker, reason):
         with self.journal.transaction() as db:
             row = db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
             if (
@@ -118,7 +121,7 @@ class Budget:
                 "UPDATE workers SET state='CLOSED',reserved=0,billed=0,ended=? WHERE id=?",
                 (self.journal.clock(), worker),
             )
-            self.journal.event(row["job"], "REJECTED")
+            self.journal.event(row["job"], reason)
 
     def record(self, worker, state, *, handle=None, billed=None):
         with self.journal.transaction() as db:
@@ -183,7 +186,16 @@ class Budget:
             status = "UNRESOLVED"
             if row["state"] != "CLOSED":
                 self.record(row["id"], "CLEANUP_REQUIRED")
-                if exact and terminate:
+                if (
+                    not matches
+                    and row["handle"]
+                    and (row["state"] == "CLEANUP_REQUIRED" or self.due(row, now))
+                ):
+                    # A lost DELETE response can be confirmed by a fresh complete inventory.
+                    if not any(p["id"] == row["handle"] or p["name"] == row["id"] for p in inventory()):
+                        self.record(row["id"], "CLOSED")
+                        status = "CLOSED"
+                elif exact and terminate:
                     try:
                         terminate(row["handle"])
                         if not any(p["id"] == row["handle"] or p["name"] == row["id"] for p in inventory()):

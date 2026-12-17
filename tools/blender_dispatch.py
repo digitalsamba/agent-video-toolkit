@@ -229,7 +229,13 @@ def reference_run(job, root, db):
     with lock(root / "reference.lock"):
         outputs.inspect(db)
         if db.row(key)["state"] in ("QUEUED", "RENDERING"):
-            deadline = time.monotonic() + doc["execution"]["max_seconds"]
+            remaining = db.cutoff(key) - db.clock()
+            if remaining <= 0:
+                with db.transaction():
+                    if db.row(key)["state"] in ("QUEUED", "RENDERING"):
+                        db._stop(key, "FAILED")
+                return report(db, key)
+            deadline = time.monotonic() + remaining
             with worker_session(job, root, root, Local(), deadline, reference=True) as worker:
                 dispatch(db, job, outputs, [worker], reference=True)
         if db.row(key)["state"] == "FINALISING" and not outputs.inspect(db):

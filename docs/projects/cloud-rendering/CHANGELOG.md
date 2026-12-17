@@ -16,3 +16,5 @@
 * CR-DISC-003 on 2026-12-17. [Vast](research/vast-ai.md) search succeeded. After correcting [private setup](research/setup.md), [Salad](research/saladcloud.md) organisation and project checks passed. Desktop 4090 low priority showed 387 at $0.253/hour. Requote before use. No new spend.
 
 * CR-DOC-003 and D12 added [independent setup](research/setup.md), read-only marketplace checks and a zero-budget local mode. 92 focused Blender tests passed. Both live preflights succeeded with no deployment.
+
+* CR-TEST-003 fixed five Opus review findings on PR 399. Reconcile absent workers conservatively, release unsubmitted reservations, enforce absolute deadlines, block invalid terminal sequences and retry private object deletion. 97 focused Blender tests passed.

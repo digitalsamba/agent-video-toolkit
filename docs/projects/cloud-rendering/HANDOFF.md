@@ -2,7 +2,7 @@
 
 Build resumable Blender Cycles rendering on top of existing tools. Phase 1 started on feat/blender-render-job. Phase 2 recovery and phase 3 public pilots. See [results](benchmarks/PILOT.md). CR-DISC-003 passed. CR-DOC-003 passed. D12 records approval for optional in-tree evaluation. Continue CR-STOR-001 and verify bounded teardown before CR-VAST-001 or CR-SAL-001. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [backlog](BACKLOG.md), [spec](SPEC.md), [assessment](ASSESSMENT.md) and [decisions](DECISIONS.md). Mark the task IN_PROGRESS before implementation. Update evidence, status and this file after each increment.
 
-1. Inspect `git status -sb` and `git log -3 --oneline`. Discovery branch docs/cloud-rendering-discovery started at 7e38d7a, 13 commits behind cached origin/main. Review changes before integration. Open the PR from the feature branch. Opus reviews via CLI and handles merge after checks.
+1. Inspect `git status -sb` and `git log -3 --oneline`. Discovery branch docs/cloud-rendering-discovery started at 7e38d7a, 13 commits behind cached origin/main. Review changes before integration. See PR 399 and CR-TEST-003 for the Opus CLI review and fixes. Check GitHub for current merge state.
 2. Read tools/blender_state.py, tools/blender_batch.py, tools/blender_provider.py and [operations](OPERATIONS.md). Reservations live in tools/blender_budget.py. Review tools/blender_storage.py and tools/blender_dispatch.py before changing package policy. Keep the existing studio ledger and lock intact. No live CLI until placement, permissions, cleanup and spend checks pass.
 3. Exercise offline commands from the toolkit root. Use a clean Blender configuration with local GPU access for integration tests. Run copy lint and review the diff.
 
