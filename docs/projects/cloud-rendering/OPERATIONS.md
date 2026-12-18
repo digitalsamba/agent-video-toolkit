@@ -421,3 +421,23 @@ The [runner](../../../tests/python/blender_primary_loss.py) starts one unprivile
 Recovery needs a successful all-container listing with that ID absent and matching engine IDs. A failed kill, listing error, persistent container or engine change stops the exercise. If interrupted, inspect the original local Docker context before repeating. Never remove unrelated resources. This check covers the disposable controller only. It cannot revoke account access or prevent a different controller from starting.
 
 Expect primary_removed and simulation to be true. Both provider results must retain 250000 synthetic micro-USD, refuse an identity change, preserve frame one, recover frame two and reject the stale lease. The receiver uses real watchdog time, then advances the synthetic journal clock for lease expiry. No images are generated. See the [recorded result](RELEASE.md#disposable-primary-loss-on-18-december).
+
+## Rehearse a durable handoff with synthetic reservations
+
+Run the [fixture](../../../tests/python/test_blender_durable_recovery.py) locally first. It needs POSIX file and directory sync and hard links. It uses no cloud accounts.
+
+```sh
+uv run --offline --no-sync python -m unittest discover -s tests/python -p test_blender_durable_recovery.py -v
+```
+
+For an approved independent host, use only the generated fixture and a trusted copy of [the reader](../../../tools/blender_intent_reader.py). Verify the host identity and the reader digest. Use a new private directory on local disk per simulated provider, owned by the receiver and mode 700. Use a single writer. Keep provider settings, project files and real journals out of this exercise.
+
+Call the test module's exercise function once for each of salad and vast. Its transfer callback takes phase, digest and data. For a byte payload run the following command over authenticated SSH from the private directory, feeding exactly those bytes on standard input. For data equal to None replace store with check and send no payload. Accept only the fixed phase names intent and receipt and a lowercase 64-character hexadecimal digest. Use a fresh process per call, a bounded timeout, strict host verification and no agent forwarding. Return stdout bytes on success and propagate nonzero exits with captured stderr.
+
+```sh
+env -i PATH=/usr/bin:/bin HOME="$PWD" python3 -ISB ../reader.py store "$phase" "$digest"
+```
+
+The receiver limits each synthetic export to 8 MiB. It syncs the staged file, checks the digest and reservation, publishes without replacement and syncs the directory before answering. A matching receipt needs the same worker, job document, provider, GPU, hold and deadline plus the submission marker and expected synthetic handle. Identical retries are safe. After receipt publication a new intent transfer is refused. A check can still read either phase.
+
+Require lost_reply_blocked and two verified phases from each run. Remove the temporary exports and receiver after collecting the result. The ordinary batch rehearsal still uses a local reader. These test helpers give no authority to send real data or launch workers.

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 import time
 
 from blender_budget import Approval, Budget, exposure, units
@@ -15,25 +15,29 @@ from blender_job import _utc
 from blender_state import Journal
 
 
-def _handoff(db, path, worker):
+def _local_reader(folder, _digest):
+    reply = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", Path(__file__).with_name("blender_intent_reader.py").resolve()],
+        cwd=folder, env={k: os.environ[k] for k in ("PATH", "SYSTEMROOT") if k in os.environ},
+        stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
+    )
+    return reply.stdout
+
+
+def _handoff(db, path, worker, *, reader=_local_reader):
     """Gate one simulated launch on an independent read of the reserved intent."""
     from blender_batch import recovery_snapshot
 
     sql = "SELECT * FROM workers WHERE id=?"
     intent = db.db.execute(sql, (worker,)).fetchone()
-    folder = path.parent / worker
-    folder.mkdir(mode=0o700)
+    folder = Path(mkdtemp(dir=path.parent))
     report = recovery_snapshot(path, folder / "intent.sqlite")
     try:
-        reply = subprocess.run(
-            [sys.executable, "-I", "-S", "-B", Path(__file__).with_name("blender_intent_reader.py").resolve()],
-            cwd=folder, env={k: os.environ[k] for k in ("PATH", "SYSTEMROOT") if k in os.environ},
-            stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
-        )
+        reply = reader(folder, report["sha256"])
     except (OSError, subprocess.SubprocessError):
         raise ValueError("Simulation blocked before submission. Recovery reader unavailable") from None
     expected = sha256((worker + report["sha256"]).encode("ascii")).hexdigest()
-    if reply.stdout.strip() != expected.encode("ascii"):
+    if reply.strip() != expected.encode("ascii"):
         raise ValueError("Simulation blocked before submission. Recovery digest mismatch")
     with db.transaction() as con:
         current = con.execute(sql, (worker,)).fetchone()
