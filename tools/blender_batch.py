@@ -288,7 +288,7 @@ def add_parser(sub):
     check.add_argument(
         "--live", action="store_true", help="query availability or check recovery access"
     )
-    check.add_argument("--recovery", action="store_true", help="check separate Salad recovery access")
+    check.add_argument("--recovery", action="store_true", help="check separate recovery access for the selected provider")
     gpus = actions.add_parser("gpus", help="inspect a local offer snapshot")
     gpus.add_argument("offers", nargs="?")
     gpus.add_argument("--live", action="store_true", help="read configured RTX 4090 catalogues")

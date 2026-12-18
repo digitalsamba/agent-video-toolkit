@@ -93,6 +93,58 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertNotIn("private-one", json.dumps(result))
 
+    def test_vast_recovery_optional(self):
+        os.environ["VAST_API_KEY"] = "primary"
+        self.assertTrue(preflight.check("vast")["ok"])
+        self.assertEqual(preflight.check_recovery("vast", live=True)["missing"], ["VAST_RECOVERY_API_KEY"])
+        os.environ["VAST_RECOVERY_API_KEY"] = "primary"
+        self.assertFalse(preflight.check_recovery("vast", live=True)["ok"])
+        os.environ["VAST_RECOVERY_API_KEY"] = "second"
+        self.assertTrue(preflight.check_recovery("vast")["ok"])
+        self.session.request.assert_not_called()
+
+    def test_vast_recovery_read_access(self):
+        os.environ.update(VAST_API_KEY="private-one", VAST_RECOVERY_API_KEY="private-two")
+        with patch("requests.Session") as factory:
+            clients = [Mock(), Mock()]
+            factory.side_effect = [nullcontext(c) for c in clients]
+            for client in clients:
+                listing = reply(dict(success=True, instances=[], total_instances=0,
+                                     instances_found=0, next_token=None))
+                listing.links = {}
+                client.request.side_effect = [reply(dict(id=12345678, api_key="private")), listing]
+            result = preflight.check_recovery("vast", live=True)
+            self.assertTrue(result["ok"] and result["empty"] and result["same_account"])
+            self.assertNotIn("private", json.dumps(result))
+            self.assertNotIn("12345678", json.dumps(result))
+            for client, key in zip(clients, ["private-one", "private-two"]):
+                self.assertFalse(client.trust_env)
+                self.assertEqual(client.request.call_count, 2)
+                for call, path in zip(client.request.call_args_list, ["/v0/users/current/", "/v1/instances/"]):
+                    self.assertEqual(call.args, ("GET", "https://console.vast.ai/api" + path))
+                    self.assertEqual(call.kwargs["headers"], {"Authorization": "Bearer " + key})
+                    self.assertFalse(call.kwargs["allow_redirects"])
+
+    def test_vast_recovery_uncertain(self):
+        os.environ.update(VAST_API_KEY="private-one", VAST_RECOVERY_API_KEY="private-two")
+        account = reply(dict(id=12345678))
+        empty = dict(success=True, instances=[], total_instances=0, instances_found=0, next_token=None)
+        listing = reply(empty)
+        listing.links = {}
+        for failure in [[reply(dict(id=12345679))], [reply({})], [reply(dict(id=True))],
+                        [reply(dict(id=0))], [reply({}, 301)], [requests.Timeout("private")],
+                        [account, reply(dict(empty, total_instances=1))],
+                        [account, reply(dict(empty, total_instances=1, instances_found=1,
+                                              instances=[dict(id=12, label="private")]))]]:
+            if len(failure) == 2:
+                failure[1].links = {}
+            self.session.request.side_effect = [account, listing, *failure]
+            result = preflight.check_recovery("vast", live=True)
+            self.assertFalse(result["ok"])
+            self.assertNotIn("same_account", result)
+            self.assertNotIn("private", json.dumps(result))
+            self.assertNotIn("123456", json.dumps(result))
+
     def test_isolated_settings(self):
         self.assertEqual(preflight.check("vast")["missing"], ["VAST_API_KEY"])
         self.file.write_text("VAST_API_KEY=private\n")

@@ -88,6 +88,19 @@ uv run tools/blender_render.py batch preflight salad --recovery --live
 
 A successful live check confirms that both keys could list the empty project. Verify account ownership, organisation scope and teardown permissions independently. The check cannot establish those facts, fence a controller or authorise a rental. Remove the temporary recovery setting after the exercise. Keep the recovery credential under separate operator control.
 
+### Optional Vast recovery access
+
+Ordinary Vast discovery and rendering do not use VAST_RECOVERY_API_KEY. For the supervised read check, create a second [scoped key](https://docs.vast.ai/guides/reference/api-keys) under the same Vast user. Enable only user_read and instance_read for this check. See the [permission groups](https://docs.vast.ai/cli/permissions). A search-only key cannot run the check. Keep write, key management and billing permissions disabled on the second key.
+
+Set VAST_RECOVERY_API_KEY temporarily in the trusted controller environment or private mode 600 .env.cloud.local file. Keep VAST_API_KEY unchanged. Never share keys in chat, arguments or project files. Use the first command for local checks. The second compares numeric IDs from the [current user lookup](https://docs.vast.ai/cli/reference/show-user) used by the [official CLI](https://github.com/vast-ai/vast-python/blob/master/vast.py) and checks both [instance inventories](https://docs.vast.ai/api-reference/instances/show-instances).
+
+```sh
+uv run tools/blender_render.py batch preflight vast --recovery
+uv run tools/blender_render.py batch preflight vast --recovery --live
+```
+
+The account response can contain private fields. Avoid HTTP logging. The tool reports same_account only after both IDs agree and both inventories are complete and empty. Occupied accounts require the ordinary inventory audit. A successful read does not prove deletion authority or that two machines control the keys independently. Remove the temporary setting after the exercise. Do not copy it to the checkpoint receiver.
+
 ## Troubleshooting
 
 Both preflight commands print JSON and exit with 2 on failure. Offline success only confirms the expected fields and slug format. Live success confirms read access at that time. Neither checks the balance, grants deployment permission or reserves capacity. No image or project assets are sent.

@@ -148,29 +148,44 @@ def _credentials(fields):
 
 
 def check_recovery(provider, *, live=False):
-    """Check two distinct Salad keys on the trusted controller. No remote handoff."""
-    from blender_market import Salad
+    """Check distinct keys on the trusted controller. No remote handoff."""
+    from blender_market import Salad, Vast
 
     result = dict(provider=provider, live=live, recovery=True, ok=False)
-    if provider != "salad":
-        return dict(result, error="Recovery preflight supports Salad only")
+    if provider not in ("salad", "vast"):
+        return dict(result, error="Unsupported recovery provider")
     try:
-        args, missing = _credentials((*FIELDS["salad"], "SALAD_RECOVERY_API_KEY"))
+        args, missing = _credentials((*FIELDS[provider], provider.upper() + "_RECOVERY_API_KEY"))
         if missing:
             return dict(result, missing=missing)
-        primary, org, project, recovery = args
+        primary, *project, recovery = args
         if primary == recovery:
-            return dict(result, error="Use a separate Salad member for recovery")
+            return dict(result, error="Use a separate Salad member for recovery" if provider == "salad"
+                        else "Use a separate Vast recovery key")
         if live:
+            account = None
             for key in (primary, recovery):
                 with requests.Session() as session:
                     session.trust_env = False
-                    if Salad(session, (key, org, project)).audit_inventory():
+                    if provider == "vast":
+                        api = Vast(session, (key,))
+                        # The response may contain sensitive fields. Keep only the numeric ID.
+                        current = _count(_request(session, "Vast account", api.base + "/v0/users/current/",
+                                                  api.headers).get("id"))
+                        if not current or (account is not None and current != account):
+                            return dict(result, error="Cannot confirm a shared Vast account")
+                        account = current
+                        if api.audit_inventory():
+                            return dict(result, error="Expected an empty Vast account")
+                    elif Salad(session, (key, *project)).audit_inventory():
                         return dict(result, error="Expected an empty Salad project")
             result.update(empty=True, retrieved=datetime.now(timezone.utc).isoformat())
+            if provider == "vast":
+                result.update(same_account=True)
         return dict(result, ok=True)
     except (CatalogError, OSError, ValueError, TypeError, KeyError, RuntimeError, OverflowError):
-        return dict(result, error="Check private settings and both members' project access")
+        return dict(result, error="Check private settings and both members' project access"
+                    if provider == "salad" else "Check both Vast keys for user and instance read access")
 
 
 def check(provider, *, live=False):
