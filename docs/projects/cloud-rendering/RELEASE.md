@@ -267,3 +267,7 @@ Review follow-up corrected earlier guidance about the paid CLI. All 14 submissio
 CR-TEST-009 verified [three Fireside frames](benchmarks/SUPERVISED.md) through the merged CLI at 9702797. The independent receiver matched the creation receipt during execution. After controller teardown both account members found no groups. The receiver slot was archived and disabled. All six expired targets were absent and the isolated prefix was empty on two reads after scene cleanup. Five release tests and 17 Modal tests passed. Storage audit showed no warnings.
 
 Keep the USD 0.12 reservation against the existing Salad ceiling. Estimated compute was USD 0.0108234 for three validated frames. Final cost remains unknown. This consumed the single trial approval. No Vast rental or credential transfer. General release still requires independent cleanup qualification, resolution of the unmatched Vast submission and settlement.
+
+## Hosted queue transport on 18 December
+
+CR-SAL-004 exercised [Salad job operations](research/saladcloud.md#hosted-queue-probe-on-18-december-2026) with HTTP doubles. All 160 focused tests passed, including 16 queue tests. No provider request, group or queue creation, new credential or paid run. The outbound controller remains unchanged. CR-SAL-003 remains blocked for live verification.

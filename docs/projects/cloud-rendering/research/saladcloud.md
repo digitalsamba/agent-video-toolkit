@@ -43,3 +43,13 @@ CR-SAL-002 simulated the four-delivery envelope. See [queue recovery](../OPERATI
 ## Controller trial
 
 CR-ARCH-003 uses a desktop 4090 at medium priority, 2 vCPU and 16384 MiB. Live checks on 2026-12-17 included remaining replica quota and availability. HTTP doubles covered [create](https://docs.salad.com/reference/saladcloud-api/container-groups/create-container-group), readiness, stop and [delete](https://docs.salad.com/reference/saladcloud-api/container-groups/delete-container-group). One replica reads tasks over outbound HTTPS. This does not depend on the hosted queue. Keep CR-SAL-003 separate.
+
+## Hosted queue probe on 18 December 2026
+
+CR-SAL-004 checked the [queue identity](https://docs.salad.com/reference/saladcloud-api/queues/get-queue), [create job](https://docs.salad.com/reference/saladcloud-api/queues/create-job), [observe job](https://docs.salad.com/reference/saladcloud-api/queues/get-job) and [cancel job](https://docs.salad.com/reference/saladcloud-api/queues/delete-job) contracts. The controller sends the Salad API key only to the project API and rejects redirects. The input contains a random correlation UUID. No webhook, lease, asset URL or user payload. The internal transport has no CLI and has only run against HTTP doubles.
+
+Use a dedicated, preverified queue, a private persistent journal, a trusted session with automatic retries disabled and one operator. Each queue name within its project and each immutable queue ID permit one submission attempt per journal. The journal must survive restart. A missing reply or mismatched input leaves an unresolved intent. Stop and reconcile privately before any further trial. Replacing the journal defeats this protection. A lookup and subsequent mutation are separate calls. Prevent concurrent replacement of the queue.
+
+Check the returned status again after cancellation. A running job can outlive the request. A succeeded job cannot establish frame validity. [Queue limitations](https://docs.salad.com/container-engine/explanation/job-processing/job-queues) include immediate retries, delayed loss detection and workers continuing during shutdown. Deleting the queue can disconnect running groups and discard pending jobs. The probe never does that. Always account for the group independently.
+
+CR-SAL-003 still needs a controlled HTTP worker with authenticated assignment, a bounded group lifecycle, independent teardown and separate spending approval. Keep the existing outbound controller for supervised rendering. A hosted queue trial must test late delivery and cancellation against a public fixture before considering adoption.

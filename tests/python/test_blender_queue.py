@@ -6,13 +6,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import requests
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "lib/blender")]
 
+from blender_salad_queue import CatalogError, SaladQueueProbe
 from blender_queue import QueueTransfers
 from blender_session import digest
 from blender_state import Journal, StaleLease
@@ -237,3 +239,111 @@ class QueueTests(unittest.TestCase):
         self.client.generate_presigned_url.side_effect = delayed
         with self.assertRaises(StaleLease):
             self.queue.issue(self.lease, self.sha, len(self.data), deadline=self.now + 3)
+
+
+class HostedProbeTests(unittest.TestCase):
+    queue_id = "803ef488-0594-41da-8dcb-82bf7388f32b"
+    receipt = "e438db8b-c23c-4653-b0bb-99f9eae0466b"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "probe.db"
+        self.group = {"name": "probe", "id": self.queue_id}
+        self.job = {"id": self.receipt, "status": "running"}
+        self.session = Mock()
+        self.session.request.side_effect = self.respond
+        self.open_probe()
+
+    def open_probe(self):
+        self.db = Journal(self.path)
+        self.addCleanup(self.db.close)
+        self.probe = SaladQueueProbe(self.session, ("private", "org", "project"), self.db,
+                                     "probe", self.queue_id)
+
+    def respond(self, method, url, **kwargs):
+        self.assertFalse(kwargs["allow_redirects"])
+        self.assertEqual(kwargs["headers"], {"Salad-Api-Key": "private"})
+        base = "https://api.salad.com/api/public/organizations/org/projects/project/queues/probe"
+        response = Mock(status_code=200)
+        if url == base:
+            self.assertEqual(method, "GET")
+            response.json.return_value = self.group
+        elif method == "POST":
+            self.assertEqual(url, base + "/jobs")
+            body = kwargs["json"]
+            self.assertEqual(list(body), ["input"])
+            self.assertEqual(list(body["input"]), ["toolkit_probe"])
+            self.job.update(body)
+            response.json.return_value = self.job
+        else:
+            self.assertEqual(url, base + "/jobs/" + self.receipt)
+            self.assertIn(method, ("DELETE", "GET"))
+            response.json.return_value = self.job
+        return response
+
+    def methods(self):
+        return [call.args[0] for call in self.session.request.call_args_list]
+
+    def test_restart_and_delayed_cancel(self):
+        self.probe.submit_once()
+        self.db.close()
+        self.open_probe()
+        with self.assertRaises(CatalogError):
+            self.probe.submit_once()
+        self.assertEqual(self.probe.cancel(), "running")
+        self.job["status"] = "cancelled"
+        self.assertEqual(self.probe.cancel(), "cancelled")
+        self.assertEqual(self.methods().count("DELETE"), 1)
+        self.assertEqual(self.methods().count("POST"), 1)
+
+    def test_lost_create_reply_never_reposted(self):
+        self.session.request.side_effect = [self.respond("GET", self.probe.base,
+            headers=self.probe.headers, allow_redirects=False), requests.Timeout("private")]
+        with self.assertRaises(CatalogError) as error:
+            self.probe.submit_once()
+        self.assertNotIn("private", str(error.exception))
+        self.session.request.side_effect = self.respond
+        self.open_probe()
+        with self.assertRaises(CatalogError):
+            self.probe.submit_once()
+        with self.assertRaises(CatalogError):
+            self.probe.cancel()
+        self.assertEqual(self.methods(), ["GET", "POST", "GET"])
+
+    def test_mismatched_queue_job_and_marker(self):
+        self.probe.submit_once()
+        for data, key, value in ((self.group, "id", self.receipt), (self.job, "id", self.queue_id),
+                                 (self.job, "input", {}), (self.job, "status", "private")):
+            with self.subTest(key=key), patch.dict(data, {key: value}), self.assertRaises(CatalogError):
+                self.probe.cancel()
+        self.assertNotIn("DELETE", self.methods())
+
+    def test_success_is_only_an_observation(self):
+        self.probe.submit_once()
+        self.job.update(status="succeeded", output={"private": "untrusted"})
+        self.assertEqual(self.probe.observe(), "succeeded")
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM frames").fetchone()[0], 0)
+
+    def test_scope_and_invalid_receipt(self):
+        with self.assertRaises(CatalogError):
+            SaladQueueProbe(self.session, ("key", "org", "project"), self.db, "../other", self.queue_id)
+        self.session.request.assert_not_called()
+        self.job["id"] = "../other"
+        with self.assertRaises(CatalogError):
+            self.probe.submit_once()
+        with self.assertRaises(CatalogError):
+            self.probe.submit_once()
+        self.assertEqual(self.methods().count("POST"), 1)
+
+    def test_changed_project_and_redirect(self):
+        self.probe.submit_once()
+        other = SaladQueueProbe(self.session, ("private", "org", "other"), self.db,
+                                "probe", self.queue_id)
+        with self.assertRaises(CatalogError):
+            other.cancel()
+        self.assertEqual(self.methods(), ["GET", "POST"])
+        self.session.request.side_effect = [Mock(status_code=302)]
+        with self.assertRaises(CatalogError):
+            self.probe.cancel()
+        self.assertEqual(self.methods(), ["GET", "POST", "GET"])
