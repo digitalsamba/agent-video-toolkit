@@ -87,3 +87,18 @@ CR-TEST-002 exercises the CLI across processes in [the isolated handoff test](..
 * Vast's ten visible instance IDs matched USD 0.365 of API charges across stages for 17 December. At 09:42 UTC on 18 December the controller journal alone matched seven exact names and receipts for USD 0.272. That subset includes USD 0.226 for the four successful scale workers. Do not add these overlapping figures. One worker has no matching charge and one submission lacks a receipt. No finality was asserted. All commitments remain unchanged.
 
 Neither observation resolves CR-VAST-002 or final settlement under CR-TEST-004. Keep account records private.
+
+## Independent host rehearsal on 18 December
+
+CR-SEC-002 passed its synthetic stage on a separate Ubuntu host running Python 3.12.3. The [fixture](../../../tests/python/test_blender_recovery_host.py) created a synthetic BUSY worker with a receipt and submission marker for each marketplace. The source journals were disposable. The receiver checked the two standalone exports against SHA256 values supplied separately from the archive over the same authenticated transport. Only the test code, required Python modules and synthetic snapshots were transferred. No private scenes, real journals, credentials or provider requests.
+
+Both deadlines were set 45 seconds ahead on the source. A bounded detached receiver started with 43.403 seconds remaining. SSH disconnected at 09:58:29 UTC. The receiver wrote the result at 09:59:13 UTC before reconnection at 09:59:27 UTC. The watchdog held its local pipe open, so the deadline triggered cleanup. The results below measure the watchdog loop with an in-memory marketplace. They exclude provider API latency.
+
+| Simulated provider | Seconds past deadline at closure | Replacement receipt refused | Synthetic hold retained |
+|---|---:|---|---:|
+| SaladCloud | 0.690 | Yes | USD 0.25 |
+| Vast.ai | 0.690 | Yes | USD 0.25 |
+
+Each identity refusal ran separately on a fresh copy using receipt-required reconciliation. Both left CLEANUP_REQUIRED. The exports stayed unchanged. Removal of the temporary host directory was verified. No system service was installed.
+
+This verifies a disconnected SSH session and independent execution. The source machine stayed powered on. Provider authentication, fencing the primary, real termination and verified absence still require the [independent exercise](#next-independent-exercise). Keep live access disabled.

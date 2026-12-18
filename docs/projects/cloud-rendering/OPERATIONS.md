@@ -383,3 +383,15 @@ uv run tools/blender_render.py batch recovery-drill --provider vast \
 Compare before and after for the simulated cleanup. The separate follow_up report reads the resulting journal without making changes. The changes.late count covers new pairs with no previous ID or nonempty name match. The changes.changed_identity count covers new pairs that reuse either. An identical pair returning after simulated deletion appears as CLOSED_VISIBLE in follow_up. A delayed worker missing at the first check can appear as DUE later. Check untracked for resources outside the journal.
 
 Any unresolved observation exits 2. A later empty listing cannot clear an earlier failure. No second deletion runs, even when a worker reappears. Preserve the holds and investigate independently. Two clean observations cannot establish permanent absence.
+
+### Repeat the synthetic watchdog test
+
+On a POSIX checkout run the local form first.
+
+```sh
+uv run --offline --no-sync python -m unittest discover -s tests/python -p test_blender_recovery_host.py -v
+```
+
+For a separately authorised host, use only the synthetic fixture. In a private temporary directory call stage from the test module on the source with a delay in seconds. Allow enough time for transfer and startup. The receiver requires a pending deadline within 120 seconds. Copy only the two synthetic exports to a fresh directory on the test host. Supply the returned digest mapping separately. Use the same toolkit revision at both ends. Never include a provider profile or real journal.
+
+Run receive from the test module with the receiving directory and digest mapping. Capture its return value in a private file. Use a detached process with a timeout longer than the delay, no forwarded agent, no inherited provider environment and no dependency on the SSH connection. Disconnect before expiry. Reconnect afterwards and check both results, the output timestamp and any errors. Remove the test files and verify removal. The normal single-machine test uses the same helpers with a shorter deadline. See [the recorded rehearsal](RELEASE.md#independent-host-rehearsal-on-18-december) for its limits.
