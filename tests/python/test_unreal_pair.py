@@ -177,3 +177,22 @@ class Pair(unittest.TestCase):
             sibling["id"] = "different"
             with self.assertRaisesRegex(RuntimeError, "outstanding"):
                 p.c.allocate(args, [sibling], pair="selected")
+
+    def test_collection_failure_does_not_skip_other_acceptance(self):
+        def collect(root, base, e, label, arc, token, folder):
+            if label == "wide":
+                raise RuntimeError("transfer lost")
+
+        arcs = {"wide": "one", "next": "two"}
+        with (
+            patch.object(p.c, "check", return_value="RUNNING"),
+            patch.object(p, "claim", side_effect=["first", "second"]),
+            patch.object(p, "launch"),
+            patch.object(p, "collect", collect),
+            patch.object(p, "accept") as accept,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "transfer lost"):
+                p.batch(
+                    None, None, None, None, "cold", arcs, [("wide", {}), ("next", {})]
+                )
+            accept.assert_called_once_with(None, None, "next", "second", "two")

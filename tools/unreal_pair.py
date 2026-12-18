@@ -2,7 +2,7 @@
 
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 import hashlib
 import json
@@ -42,6 +42,7 @@ def members(entries, key):
     ]
 
 
+@c.provider.defer_shutdown()
 def cleanup(entries, key):
     failed = []
     for e in members(entries, key):
@@ -113,15 +114,21 @@ def start(root, base, volume):
             if pair[0][0]["bundle_sha256"] != pair[1][0]["bundle_sha256"]:
                 raise RuntimeError("Worker payload changed during allocation")
         with ThreadPoolExecutor(2) as pool:
-            jobs = [
-                pool.submit(c.boot, e, data, cancel=root / "cancel") for e, data in pair
-            ]
-            for (e, _), future in zip(pair, jobs):
-                timings = future.result()
-                if c.check(e) != "RUNNING":
-                    raise RuntimeError("Worker unavailable")
-                e.update(status="ready", **timings)
-                c.write(LEDGER, entries)
+            try:
+                jobs = {
+                    pool.submit(c.boot, e, data, cancel=root / "cancel"): e
+                    for e, data in pair
+                }
+                for future in as_completed(jobs):
+                    e = jobs[future]
+                    timings = future.result()
+                    if c.check(e) != "RUNNING":
+                        raise RuntimeError("Worker unavailable")
+                    e.update(status="ready", **timings)
+                    c.write(LEDGER, entries)
+            except BaseException:
+                (root / "cancel").touch()
+                raise
         for e, _ in pair:
             hardware = client.shell(
                 e,
@@ -419,23 +426,29 @@ def batch(db, root, folder, base, run, arcs, assignments):
         if c.check(e) != "RUNNING":
             raise RuntimeError("Worker unavailable")
         work.append((label, e, claim(db, run, label, e)))
+
+    def deliver(label, e, token):
+        launch(root, e, token, label, "render", arcs[label])
+        collect(root, base, e, label, arcs[label], token, folder)
+
+    # A failed sibling cannot consume a successfully returned setup's lease.
+    errors = []
     with ThreadPoolExecutor(2) as pool:
-        calls = [
-            pool.submit(launch, root, e, t, label, "render", arcs[label])
-            for label, e, t in work
-        ]
-        for call in calls:
-            call.result()
-        calls = [
-            pool.submit(collect, root, base, e, label, arcs[label], t, folder)
-            for label, e, t in work
-        ]
-        for (label, e, t), call in zip(work, calls):
-            call.result()
-            accept(db, folder, label, t, arcs[label])
-            print(
-                json.dumps(dict(accepted=label, run=run)), file=sys.stderr, flush=True
-            )
+        calls = {pool.submit(deliver, *assignment): assignment for assignment in work}
+        for call in as_completed(calls):
+            label, _, token = calls[call]
+            try:
+                call.result()
+                accept(db, folder, label, token, arcs[label])
+                print(
+                    json.dumps(dict(accepted=label, run=run)),
+                    file=sys.stderr,
+                    flush=True,
+                )
+            except Exception as exc:
+                errors.append(exc)
+    if errors:
+        raise errors[0]
 
 
 def interrupt_assignment(db, root, run, label, e, arc, entries):

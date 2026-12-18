@@ -4,4 +4,4 @@ U0 through U5 DONE. U6 READY for the separate provider eligibility decision. [U5
 
 One lost assignment recovered. All 300 frames, three seams, audio cues and cancellation verified. Both IDs absent. U2 and U4 posted USD 0.305750 and 0.516493. U5 estimated USD 0.606375 pending billing. Four full holds and USD 0.50 ancillary allowance leave about USD 0.84 of USD 5 unreserved. No outstanding workers or grants.
 
-219 Unreal tests passed, local editor and GNU tar checks skipped on Mac. 73 affected Blender tests passed. Private archive verified. See [handoff](HANDOFF.md).
+220 Unreal tests passed, local editor and GNU tar checks skipped on Mac. 73 affected Blender tests passed. Private archive verified. See [handoff](HANDOFF.md).

@@ -34,7 +34,7 @@ Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, 
 
 DONE P0 after U4. Extend tools/unreal_cloud.py and operator docs. Compare U2 serial RunPod, U4 serial candidate and two independently restored concurrent hosts on the same candidate provider. Reuse matched serial measurements. Follow the [comparison protocol](benchmarks/README.md). Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
 
-Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. [Operator steps](PAIR.md) rehearsed from a clean journal. [U5 report](../../unreal/discoveries/concurrent-delivery.md) and [evidence](benchmarks/results/runpod-u5.json) on the pair branch based on 11f8a6d. Two real sites overlapped. Recovered one lost assignment without replacing wide. Cancellation and both deletions verified. 219 Unreal passes, two environment skips, 73 affected Blender passes. Warm delivery faster but more expensive.
+Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. [Operator steps](PAIR.md) rehearsed from a clean journal. [U5 report](../../unreal/discoveries/concurrent-delivery.md) and [evidence](benchmarks/results/runpod-u5.json) on the pair branch based on 11f8a6d. Two real sites overlapped. Recovered one lost assignment without replacing wide. Cancellation and both deletions verified. 220 Unreal passes, two environment skips, 73 affected Blender passes. Warm delivery faster but more expensive.
 
 ## U6  Provider decision
 

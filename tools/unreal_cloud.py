@@ -1095,6 +1095,7 @@ def allocate(args, entries, *, pair=None):
                 if helper.is_symlink() or not helper.is_file():
                     raise ValueError("Missing or linked transfer helper")
                 archive.writestr(zipfile.ZipInfo("tools/pair_pixels.py"), helper.read_bytes())
+            sha = digest(target)
         if store is not None:
             sha = add_take(target, store, args.take)
         data = target.read_bytes()
