@@ -484,3 +484,52 @@ class RecoveryDrillTests(unittest.TestCase):
                           FROM workers""")
         self.inventory.update(total=1, resources=[dict(id="2", name="studio-0000000000000002")])
         self.assertEqual(self.run_drill(later=self.later(), ok=True)["attempted"], 1)
+
+    def test_isolated_cli_handoff_from_live_wal(self):
+        """Export while a controller has an uncommitted update, then lose the source."""
+        import hashlib
+        import os
+        import shutil
+        import subprocess
+
+        cli = Path(__file__).resolve().parents[2] / "tools" / "blender_render.py"
+
+        def run(folder, *args, code=0):
+            env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
+            env.update(HOME=str(folder), USERPROFILE=str(folder))
+            proc = subprocess.run([sys.executable, cli, "batch", *args], cwd=folder, env=env,
+                                  text=True, capture_output=True, timeout=60)
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            return json.loads(proc.stdout)
+
+        receiver = self.root / "isolated receiver"
+        receiver.mkdir()
+        with tempfile.TemporaryDirectory() as source:
+            primary = Path(source)
+            shutil.copyfile(self.copy, primary / "controller.db")
+            with closing(sqlite3.connect(primary / "controller.db")) as db:
+                self.assertEqual(db.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+                db.execute("UPDATE workers SET reserved=310000")
+                db.commit()
+                db.execute("UPDATE workers SET state='CLOSED', reserved=0")
+                report = run(primary, "snapshot", "--journal", "controller.db", "--out", "export.sqlite")
+                self.assertEqual(report["open_workers"], 1)
+                shutil.copyfile(primary / "export.sqlite", receiver / "copy.sqlite")
+        self.assertFalse(primary.exists())
+        copy = receiver / "copy.sqlite"
+        self.assertEqual(hashlib.sha256(copy.read_bytes()).hexdigest(), report["sha256"])
+        fence = dict(self.fence, sha256=report["sha256"])
+        for name, data in (("fence", fence), ("initial", self.inventory), ("later", self.later())):
+            (receiver / name).write_text(json.dumps(data))
+        args = ("recovery-drill", "--provider", "vast", "--snapshot", "copy.sqlite",
+                "--inventory", "initial", "--follow-up", "later", "--fence", "fence", "--deletion", "success")
+        result = run(receiver, *args)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["attempted"], 1)
+        self.assertEqual(result["retained_micro_usd"], 310000)
+        self.assertEqual(hashlib.sha256(copy.read_bytes()).hexdigest(), report["sha256"])
+        # A different valid SQLite file must fail before reconciliation.
+        shutil.copyfile(self.copy, copy)
+        refused = run(receiver, *args, code=2)
+        self.assertEqual(refused["attempted"], 0)
+        self.assertFalse(refused["ok"])
