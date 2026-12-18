@@ -49,7 +49,7 @@ def launch(entry, phase):
     if phase not in ("prepare", "repeat"):
         raise ValueError("Choose prepare or repeat")
     if phase == "repeat":
-        shell(entry, 'if test -e pilot; then test "$(cat drills.exit)" = 0; fi')
+        shell(entry, 'if test -e frozen || test -e pilot; then test "$(cat drills.exit)" = 0; fi')
         shell(entry, 'test "$(cat prepare.exit)" = 0')
     return shell(
         entry,

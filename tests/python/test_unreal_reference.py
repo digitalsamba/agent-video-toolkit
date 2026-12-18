@@ -255,3 +255,58 @@ class Reference(unittest.TestCase):
             qualify.refused(lambda: None)
         with self.assertRaisesRegex(ValueError, "unrelated"):
             qualify.refused(lambda: int("unrelated"))
+
+    def test_partial_transfer_and_missing_drill_receipt_block_repeat(self):
+        import subprocess
+        import tempfile
+        import reference_client as client
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "prepare.exit").write_text("0")
+
+            def run_guard(entry, script):
+                if "nohup" in script:
+                    return "launched"
+                subprocess.run(["bash", "-c", script], cwd=folder, check=True,
+                               stderr=subprocess.DEVNULL)
+
+            with patch.object(client, "shell", side_effect=run_guard):
+                self.assertEqual(client.launch({}, "repeat"), "launched")
+                (folder / "frozen").mkdir()
+                with self.assertRaises(subprocess.CalledProcessError):
+                    client.launch({}, "repeat")
+                (folder / "frozen").rename(folder / "pilot")
+                (folder / "drills.exit").write_text("1")
+                with self.assertRaises(subprocess.CalledProcessError):
+                    client.launch({}, "repeat")
+                (folder / "drills.exit").write_text("0")
+                self.assertEqual(client.launch({}, "repeat"), "launched")
+
+    def test_bad_upload_digest_preserves_pilot_and_never_runs_drills(self):
+        import shutil
+        import subprocess
+        import tempfile
+        import qualification_client as q
+
+        if not shutil.which("sha256sum"):
+            self.skipTest("requires sha256sum")
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "prepare.exit").write_text("0")
+            (folder / "reference").mkdir()
+
+            def package(source, target, region):
+                target.write_bytes(b"bad")
+                return "0" * 64
+
+            def shell(entry, script):
+                subprocess.run(["bash", "-c", script], cwd=folder, check=True,
+                               capture_output=True)
+
+            with patch.object(q, "package", package), patch.object(q.client, "shell", shell):
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
+                    q.stage({"region": "other"}, folder)
+            self.assertIn(b"FAILED", caught.exception.stdout)
+            self.assertTrue((folder / "reference").is_dir())
+            self.assertFalse((folder / "drills.log").exists())

@@ -28,7 +28,7 @@ Pass with two fake workers, process restart between publication and journal upda
 
 DONE P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Prefer the best eligible lower-cost candidate from U1. Measure its serial cost and time. If none qualifies, assess the economics of two RunPod hosts before seeking any fallback trial. Verify the host differs from U2 and restore its frozen fixture. The historical studio run cannot substitute for U2.
 
-Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, interrupted save and request loss on a disposable copy. Demonstrate cancellation, recovery from the last verified snapshot, resource audit and cost reconciliation. [U4 comparison and drills](../../unreal/discoveries/second-host.md) passed on a distinct Secure data centre. Both worker checks confirmed deletion. 209 offline tests passed and two skipped. Base c664ba7.
+Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, interrupted save and request loss on a disposable copy. Demonstrate cancellation, recovery from the last verified snapshot, resource audit and cost reconciliation. [U4 comparison and drills](../../unreal/discoveries/second-host.md) passed on a distinct Secure data centre. Both worker checks confirmed deletion. 211 offline tests passed and two skipped. Base c664ba7.
 
 ## U5  Supervised distribution
 
