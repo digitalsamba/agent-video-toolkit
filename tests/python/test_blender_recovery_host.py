@@ -79,13 +79,14 @@ def _exercise(folder, provider, expected):
             raise ValueError("Snapshot mismatch")
         with closing(Journal(copy)) as db:
             replacement = _Marketplace(provider, [{"id": "999", "name": NAME}], "success")
-            with patch.object(replacement, "destroy", side_effect=AssertionError):
+            with patch.object(replacement, "destroy", side_effect=AssertionError) as destroy:
                 try:
                     reconcile(replacement, Budget(db), NAME, require_receipt=True)
                 except CatalogError:
                     pass
                 else:
                     raise RuntimeError("Changed identity accepted")
+                destroy.assert_not_called()
             unresolved = db.db.execute("SELECT * FROM workers").fetchone()
             if unresolved["state"] != "CLEANUP_REQUIRED" or exposure(unresolved) != exposure(row):
                 raise RuntimeError("Lost unresolved hold")
@@ -110,9 +111,11 @@ class HostHandoffTests(unittest.TestCase):
     def test_deadline_and_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            hashes = stage(folder, 3)
+            hashes = stage(folder, 6)
             results = receive(folder, hashes)
             self.assertEqual([r["provider"] for r in results], list(PROVIDERS))
             self.assertTrue(all(r["retained_micro_usd"] == 250000 for r in results))
+            # Allow for the one-second polling interval and scheduling on shared CI.
+            self.assertTrue(all(0 <= r["late_s"] <= 5 for r in results), results)
             with self.assertRaisesRegex(ValueError, "Snapshot mismatch"):
                 receive(folder, dict.fromkeys(PROVIDERS, "0" * 64))
