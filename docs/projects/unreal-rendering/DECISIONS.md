@@ -18,3 +18,5 @@
 13. **One warm editor by default.** The pair saved time at a premium. Revisit with a representative film workload and comparable host performance. See [measurements](../../unreal/discoveries/concurrent-delivery.md).
 
 14. **Private placement before price.** Retain Secure only. The [U6 screen](benchmarks/providers.md#u6-decision-18-december-2026-utc) excludes general hosts without an approved private route and datacenter offers above the transfer budget. Require explicit Secure confirmation before project upload.
+
+15. **Prefer same-lease reuse.** A persistent Vast cache depends on a specific machine becoming available again. Require bounded compute and storage costs before a trial. [U7 evidence](../../unreal/discoveries/vast-cache.md).

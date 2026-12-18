@@ -1,6 +1,6 @@
 # One goal per phase
 
-U0 through U6 are complete. [Provider decision](benchmarks/providers.md#u6-decision-18-december-2026-utc). These prompts preserve the original sequence. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
+U0 through U6 are complete. U7 blocked before rental. [U7 evidence](../../unreal/discoveries/vast-cache.md). [Provider decision](benchmarks/providers.md#u6-decision-18-december-2026-utc). These prompts preserve the original sequence. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
 
 ```text
 /goal Complete U1 in docs/projects/unreal-rendering/BACKLOG.md following HANDOFF.md in that directory. Screen lower-cost providers and test offline shot plans for one and two workers. Stop after U1.
@@ -14,6 +14,8 @@ U0 through U6 are complete. [Provider decision](benchmarks/providers.md#u6-decis
 /goal Complete U5 in docs/projects/unreal-rendering/BACKLOG.md following HANDOFF.md in that directory. Measure two concurrent workers against serial RunPod and the serial candidate for cost, speed and quality. Obtain fresh approval before live work. Stop after U5.
 
 /goal Complete U6 in docs/projects/unreal-rendering/BACKLOG.md following HANDOFF.md in that directory. Evaluate alternative providers and qualify one if viable. Obtain fresh approval before live work. Stop after U6.
+
+/goal Resume U7 after verifying independent expiry. Requote the private cache route and compare matched Vast Secure Cloud cold and warm deliveries with RunPod Secure within the remaining approval.
 ```
 
 U1 and U3 need neither a rental nor a local editor. U2 is the first cloud decision. U5 establishes the value of distribution even if a single warm host wins. U6 is a separate portability decision. A provider support reply or precise invoice is only needed if it resolves a material uncertainty about access, safety or spend.

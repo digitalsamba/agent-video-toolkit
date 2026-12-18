@@ -423,3 +423,14 @@ uv run tools/unreal_cloud.py reconcile
 **Recovery.** During startup use Ctrl-C or `uv run tools/unreal_cloud.py cancel LEASE_NAME` from a second terminal and verify cleanup. After a lost create response, check pods and the private scratch/unreal-leases/pod-receipts.json. Run stop to recover and terminate a matching named worker. For a pending entry without an ID, only after confirming in provider records that creation never occurred, use `uv run tools/unreal_cloud.py resolve LEASE_NAME --confirm-no-creation`. For any ambiguous outcome inspect the provider console before another lease. A stopped Pod can remain listed. Confirm deletion.
 
 **Limits.** Blender and Unreal share an allocation lock within one checkout. Separate checkouts and machines still require operator coordination. The project limit covers this ledger only. It conservatively counts previous reservations or larger posted charges. Two example reservations of about $0.457 leave too little for a third under a $1 project ceiling, even after reconciliation. Deduct earlier experiments, other checkouts and persistent storage from the available project budget separately. The reservation includes temporary disk using a 28 day month. The limits are client checks. They cannot cap a provider invoice. Independent stopAt and a shorter foreground timeout protect against losing the laptop connection. Termination on exit covers normal idle shutdown. If the provider only stops a worker, use stop to finish cleanup. Reconcile again when billing posts. See the [startup log and limitations](../../docs/unreal/discoveries/managed-startup.md).
+
+### Reuse the editor layers
+
+For an approved private copy only, use a trusted read-only source and a dedicated private destination with one writer. Verify both mounts, permissions and free space first. The destination must support atomic rename. The default preview hashes destination layers and reports missing payload bytes before copying. The source manifest must match the pinned digest. Missing source blobs are checked during copy. Run beside the destination because verification reads entire objects.
+
+```sh
+python3 examples/unreal-studio/cache_editor.py "${SOURCE:?}" "${TARGET:?}"
+python3 examples/unreal-studio/cache_editor.py "$SOURCE" "$TARGET" --copy
+```
+
+A retry reuses completed layers. Use a fresh directory after corruption. Supply TARGET to restore_engine.py as its cache. This subset cannot run as a container or pass a full image audit. No endpoint, credentials or provider are configured by the script. See [cost and shutdown constraints](../../docs/unreal/discoveries/vast-cache.md).

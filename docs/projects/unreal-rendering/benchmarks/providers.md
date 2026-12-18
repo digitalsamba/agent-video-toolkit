@@ -34,3 +34,7 @@ Only RunPod Secure qualifies for the frozen edit. [Catalogue observations, trans
 | RunPod Secure | 0.89 plus about 0.02381 disk. Private cache, executable disk, offscreen NVIDIA Vulkan and independent stop tested. | Retain U2 and U4 sites. Follow [pair controls](../PAIR.md) for shutdown and inventory. No automatic fallback or new hour under the remaining allowance. |
 
 Rank only matched methods. With U5 cached return, one warm Secure worker ranks first for cost at USD 0.05241 over 206.47 s. Two rank first for speed at USD 0.07213 over 142.07 s. U2 and U4 full-return serial models took 1090.59 and 1644.62 s cold. Transfer conditions differ from U5. See [measurements](../../../unreal/discoveries/concurrent-delivery.md). No other provider has comparable Unreal delivery evidence.
+
+## U7 follow-up
+
+[Cache and contract checks](../../../unreal/discoveries/vast-cache.md) supersede the U6 budget exclusion. The new allowance covers nominal ingress. Independent expiry remains unresolved.

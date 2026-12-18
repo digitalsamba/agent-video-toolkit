@@ -16,3 +16,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 ## Separate portability claim
 
 - [x] U6 [eligibility decision](../../unreal/discoveries/provider-eligibility.md) complete by exclusion. Portability unproven. Claim multi-provider execution only after a second provider passes the same applicable live safety, recovery, delivery and accounting checks with unchanged visual identity. Record the exact tested topology. No mixed fleet claim.
+
+## U7 private cache follow-up
+
+- [x] [U7 evidence](../../unreal/discoveries/vast-cache.md) records live catalogue checks, cache reuse, cost sensitivity and reconciled U5 billing.
+- [ ] Qualify a specific Vast deployment with independent expiry, private staging, Vulkan, matched cold and warm deliveries, recovery, accounting and teardown. Blocked before rental.

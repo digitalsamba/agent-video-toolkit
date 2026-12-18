@@ -41,3 +41,7 @@ Pass every [core release check](RELEASE.md), publish a sanitised report and docu
 DONE P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
 
 Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. [U6 findings](../../unreal/discoveries/provider-eligibility.md) on 5e3ec88 plus refusal checks. No alternative qualified.
+
+## U7  Private cache and qualification
+
+BLOCKED after U6. [U7 evidence](../../unreal/discoveries/vast-cache.md) on 944a644. Cache and catalogue tests passed. No suitable expiry, so live acceptance remains open. Reconcile receipts. Requote Vast Secure Cloud, RunPod Community and SaladCloud. Check deployment rights, placement, private cache staging, expiry and cleanup before renting. For a qualified route verify NVIDIA Vulkan before transfer and run the U2 fixture cold and warm with U4 recovery and accounting. Compare like transfers with Secure. Document any specific remaining blockers, budget, verification and conditions to reopen.

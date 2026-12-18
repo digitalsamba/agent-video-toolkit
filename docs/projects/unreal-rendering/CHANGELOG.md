@@ -17,3 +17,5 @@
 18 December 2026. U5 proved concurrent delivery, recovery after Pod deletion and separate cancellation. [Pair comparison](../../unreal/discoveries/concurrent-delivery.md). Decisions 11 to 13. 220 Unreal passes with two skips, 73 affected Blender passes. Speed improved at a premium.
 
 18 December 2026. U6 closed by [provider assessment](../../unreal/discoveries/provider-eligibility.md). Added cloud tier verification and offline refusal coverage. 223 Unreal passes, two environment skips and 73 Blender passes. No spend.
+
+18 December 2026. U7 added a read-only contract screen and incremental private editor cache copy. [U7 evidence](../../unreal/discoveries/vast-cache.md). No rental. U5 billing refreshed. 228 Unreal passes, two environment skips and 73 Blender passes.

@@ -43,7 +43,7 @@ Both worker IDs returned HTTP 404 and the studio list was empty. No new persiste
 
 The [RunPod disk rate](https://docs.runpod.io/pods/pricing) and live USD 0.89 GPU quote give USD 0.91381 per worker hour using a conservative 28-day month. Per-run figures price the workers needed for each configuration through verification. The serial comparison excludes the spare worker held for the upcoming failure test. The complete lease estimate includes that idle worker, operator time, the failed request, cancellation and deletion. It was USD 0.606375 over 1266.95 seconds or USD 0.002021 per unique selected frame across this entire trial. A ceiling of USD 1.82762 protected the pair. It was a reservation, not a forecast. Shared cache storage and request charges remain unallocated.
 
-U2 posted USD 0.305750 against USD 0.306845 estimated, U4 USD 0.516493 against USD 0.519341. Model errors against posted amounts were about 0.36 and 0.55 percent. The first U4 billing query returned a partial time range, so keep reservations until coverage is confirmed. U5 billing and estimate error were pending at teardown.
+U2 posted USD 0.305750 against USD 0.306845 estimated, U4 USD 0.516493 against USD 0.519341. Model errors against posted amounts were about 0.36 and 0.55 percent. The first U4 billing query returned a partial time range, so keep reservations until coverage is confirmed. U5 billing and estimate error were pending at teardown. The [U7 reconciliation](vast-cache.md#other-providers-and-receipts) subsequently found USD 0.604575 posted.
 
 ## Review follow-up
 

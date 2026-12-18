@@ -16,3 +16,4 @@
 | Large changes defeat tile reuse | High | Medium | Fail on oversized patches. Use full private delivery for new shots. U5 U6 |
 | Incomplete posted usage | Medium | High | Compare billed seconds with measured life and retain full holds. U5 U6 |
 | Cold engine transfer consumes the available budget | High | High | Requote both traffic directions and disk before any new host. See [U6](../../unreal/discoveries/provider-eligibility.md) |
+| A duration filter returns expired offers | Observed | High | Compare absolute end time with UTC and verify provider shutdown. [U7 evidence](../../unreal/discoveries/vast-cache.md) |
