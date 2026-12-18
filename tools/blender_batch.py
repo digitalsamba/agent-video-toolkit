@@ -570,6 +570,8 @@ def main(args):
             print(display(result))
         else:
             print(json.dumps(result, indent=2, allow_nan=False))
+        if args.action in ("reference", "resume") and result["state"] != "COMPLETED":
+            return 2
         return 0
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
         print(json.dumps({"error": str(exc)}))

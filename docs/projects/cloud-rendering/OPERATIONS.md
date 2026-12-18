@@ -1,6 +1,6 @@
 # Blender batch operations
 
-Run from the root with a trusted shot spec. These commands do not rent GPUs. See [optional setup](research/setup.md) for separate read-only checks. The public marketplace adapters are under evaluation. The existing studio remains available. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
+Try the [six-frame quickstart](QUICKSTART.md) for a complete local film. Run from the root with a trusted shot spec. These commands do not rent GPUs. See [optional setup](research/setup.md) for separate read-only checks. The public marketplace adapters are under evaluation. The existing studio remains available. They imply no live stock or billing permission. The batch adapter has no paid CLI entry.
 
 ```sh
 uv run tools/blender_render.py batch providers
@@ -61,6 +61,8 @@ uv run tools/blender_render.py batch resume "$job"
 uv run tools/blender_render.py batch report "$job"
 uv run tools/blender_render.py batch assemble "$job"
 ```
+
+For local reference and resume, exit zero requires COMPLETED. A failed or cancelled render exits 2 and still reports its state. Status, logs and report remain available for diagnosis.
 
 Benchmark records fresh, persistent and reverse CPU passes separately. Reference uses reference.sqlite and a blobs directory beside job.json. Keep these together on a private local filesystem. Resume checks stored hashes and repairs missing outputs within retry and time limits. After a crash wait for outstanding leases to expire. Use `batch cancel "$job"` to stop the reference permanently. Start a new job after cancellation. Sparse pilots cannot produce a complete movie. Use `assemble "$job" --clips` for whole selected shots. Sound and frame timing use the compiler metadata.
 

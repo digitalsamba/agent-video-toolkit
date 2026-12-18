@@ -23,7 +23,34 @@ from test_blender_batch import config, tiny_spec
 RESULTS = Path(__file__).resolve().parents[2] / "docs/projects/cloud-rendering/benchmarks/results"
 
 
+def write_scene(spec):
+    # Keep six frames but allow a full second for integrated loudness QC.
+    scene = tiny_spec()
+    scene["fps"] = 6
+    for shot in scene["shots"]:
+        shot["dur"] = 0.5
+    scene["score"] = [{"from": 0, "to": 1, "mood": "calm"}]
+    spec.write_text(json.dumps(scene))
+
+
 class ScaleEvidenceTests(unittest.TestCase):
+    def test_modal_cost_includes_failed_attempt(self):
+        from decimal import Decimal
+
+        pilot = json.loads((RESULTS / "fireside-1080.json").read_text(), parse_float=Decimal)
+        runs = [r for r in pilot["runs"] if r["provider"] == "modal"]
+        self.assertEqual([r["valid"] for r in runs], [0, 3])
+        for run in runs:
+            report = run["metered_report"]
+            amounts = report["resource_usd"]
+            self.assertEqual(set(amounts), {"CPU", "Memory", run["gpu"]})
+            self.assertFalse(report["separate_transfer_line"])
+            self.assertEqual(sum(map(Decimal, amounts.values())), run["posted_usd"])
+        comparison = pilot["comparison"]["modal"]
+        total = sum(r["posted_usd"] for r in runs)
+        self.assertEqual(total, comparison["usd"])
+        self.assertAlmostEqual(total / 3, comparison["usd_per_valid"], places=15)
+
     def test_scale_coverage_cost_and_overlap(self):
         sparse = json.loads((RESULTS / "finalists-1080.json").read_text())["frames"]
         self.assertEqual(len(set(sparse)), 30)
@@ -72,13 +99,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "job"
             spec = Path(tmp) / "spec.json"
-            # Keep six frames but allow a full second for integrated loudness QC.
-            scene = tiny_spec()
-            scene["fps"] = 6
-            for shot in scene["shots"]:
-                shot["dur"] = 0.5
-            scene["score"] = [{"from": 0, "to": 1, "mood": "calm"}]
-            spec.write_text(json.dumps(scene))
+            write_scene(spec)
             cfg = config()
             cfg["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
                                     project_budget_usd=0, batch_size=1, max_retries=3)
@@ -160,3 +181,86 @@ class ReleaseRecoveryTests(unittest.TestCase):
             self.assertEqual(report["errors"], 0)
             self.assertIsNotNone(report["render"]["lufs"])
             self.assertGreater(report["frames"]["sampled"], 0)
+
+
+@unittest.skipUnless(blender_render.installed_blender() and shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                     "Local Blender and FFmpeg required")
+class OperatorWorkflowTests(unittest.TestCase):
+    """Use a fresh CLI process at each step. No provider configuration is needed."""
+
+    def batch(self, *args, code=0):
+        proc = subprocess.run(
+            [sys.executable, str(Path(blender_render.__file__).resolve()), "batch", *args],
+            text=True, capture_output=True, timeout=180,
+        )
+        self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+        return json.loads(proc.stdout)
+
+    def test_operator_workflow(self):
+        from datetime import datetime, timedelta, timezone
+        from test_blender_plan import quote
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "public job"
+            spec, config_file = Path(tmp) / "spec.json", Path(tmp) / "config.json"
+            write_scene(spec)
+            cfg = config()
+            cfg["execution"].update(providers=["salad", "vast"], sensitivity="public", regions=["ANY"],
+                                    backends=["CUDA"], max_retries=1)
+            config_file.write_text(json.dumps(cfg))
+            prepared = self.batch("prepare", spec, "--config", config_file, "--out", root)
+            job = Path(prepared["job"])
+            original = job.read_bytes()
+            now = datetime.now(timezone.utc)
+            expires = (now + timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
+            offers = [quote(provider=p, backend="CUDA", region="ANY", bounded_extras=True,
+                            retrieved=now.isoformat().replace("+00:00", "Z"), expires=expires)
+                      for p in ("salad", "vast")]
+            path = Path(tmp) / "offers.json"
+            path.write_text(json.dumps(offers))
+            plan = self.batch("plan", job, "--offers", path)
+            self.assertTrue(plan["dry_run"])
+            self.assertEqual(plan["picture_hash"], prepared["picture_hash"])
+            self.assertEqual({plan["best"]["provider"], plan["fallback"]["provider"]}, {"salad", "vast"})
+            for offer, scenario in zip(offers, ("recover", "cancel"), strict=True):
+                path.write_text(json.dumps(offer))
+                args = ("rehearse", job, "--offer", path, "--expires", expires,
+                        "--ceiling-usd", "1", "--scenario", scenario)
+                preview = self.batch(*args)
+                result = self.batch(*args, "--approve-simulation", preview["request_sha256"])
+                self.assertEqual(result["state"], "COMPLETED" if scenario == "recover" else "CANCELLED")
+                self.assertEqual(result["active_workers"], 0)
+            self.assertFalse((root / "reference.sqlite").exists())
+            self.assertEqual(self.batch("reference", job)["valid"], 6)
+            status = self.batch("status", job)
+            self.assertEqual(status["state"], "COMPLETED")
+            self.assertEqual(status["committed_usd"], 0)
+            snapshot = Path(tmp) / "backup.sqlite"
+            self.assertEqual(self.batch("snapshot", "--journal", root / "reference.sqlite",
+                                        "--out", snapshot)["open_workers"], 0)
+            self.assertEqual(self.batch("report", status["id"], "--journal", snapshot)["valid"], 6)
+
+            # Remove one blob in this disposable fixture. Assembly must refuse before repair.
+            next((root / "blobs").iterdir()).rename(Path(tmp) / "missing.png")
+            self.assertIn("error", self.batch("assemble", job, code=2))
+            self.assertFalse((root / "film.mp4").exists())
+            self.assertEqual(self.batch("resume", job)["valid"], 6)
+            self.assertIn("CORRUPT", [row["kind"] for row in self.batch("logs", job)])
+            self.assertEqual(self.batch("report", job)["outstanding"], 0)
+            film = self.batch("assemble", job)["output"]
+            info = json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", film,
+            ]))
+            streams = {s["codec_type"]: int(s["nb_read_frames"]) for s in info["streams"]}
+            self.assertEqual(streams["video"], 6)
+            self.assertGreater(streams["audio"], 0)
+            self.assertEqual(job.read_bytes(), original)
+
+            # Expire the original window before a second repair. Inspection still works.
+            with closing(Journal(root / "reference.sqlite")) as db:
+                db.db.execute("UPDATE jobs SET started=1")
+                sha = db.db.execute("SELECT digest FROM frames WHERE number=1").fetchone()[0]
+            (root / "blobs" / sha).rename(Path(tmp) / "expired.png")
+            self.assertEqual(self.batch("resume", job, code=2)["state"], "FAILED")
+            self.assertEqual(self.batch("reference", job, code=2)["state"], "FAILED")
+            self.assertEqual(self.batch("status", job)["state"], "FAILED")

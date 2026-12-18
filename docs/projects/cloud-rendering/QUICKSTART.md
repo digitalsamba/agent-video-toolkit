@@ -1,0 +1,77 @@
+# Render a resumable Cycles film locally
+
+Run from the repository root with uv, Blender 5.3.0, FFmpeg and ffprobe. Use a clean Blender configuration. This example creates six frames with a score, checks the result and leaves a one second MP4. It needs no cloud credentials or vendor extras. The initial sync may download packages.
+
+## Start with a fresh checkout
+
+```sh
+uv sync --frozen
+mkdir -p scratch
+run=$(mktemp -d "$PWD/scratch/batch.XXXXXX")
+export BLENDER_USER_CONFIG="$run/blender"
+mkdir -p "$BLENDER_USER_CONFIG"
+cat > "$run/spec.json" <<'SCENE'
+{
+  "fps": 6, "resolution": "96x64", "engine": "cycles", "samples": 80,
+  "cast": [{"id": "dev"}],
+  "shots": [
+    {"id": "wide", "dur": 0.5, "type": "wide"},
+    {"id": "face", "dur": 0.5, "type": "closeup"}
+  ],
+  "score": [{"from": 0, "to": 1, "mood": "calm"}]
+}
+SCENE
+cat > "$run/config.json" <<'CONFIG'
+{
+  "project": "demo", "toolkit_revision": "example", "independence": "independent",
+  "image_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "execution": {
+    "providers": [], "regions": [], "sensitivity": "private",
+    "destination": "frames", "strategy": "balanced", "backends": ["CUDA"],
+    "vram_gib": 16, "ram_gib": 16, "cpu_cores": 2, "batch_size": 1,
+    "max_workers": 1, "max_seconds": 600, "provision_seconds": 180,
+    "idle_seconds": 60, "lease_seconds": 120, "max_retries": 1,
+    "max_hourly_usd": 0, "budget_usd": 0, "project_budget_usd": 0
+  }
+}
+CONFIG
+batch_demo() { uv run --offline --no-sync tools/blender_render.py batch "$@"; }
+batch_demo prepare "$run/spec.json" --config "$run/config.json" --out "$run/job"
+job="$run/job/job.json"
+batch_demo plan "$job"
+batch_demo reference "$job"
+batch_demo status "$job" --text
+batch_demo report "$job"
+batch_demo assemble "$job"
+ffprobe -v error -show_entries stream=codec_type,nb_frames -of json "$run/job/film.mp4"
+```
+
+The empty allowlists and zero spending limits disable cloud placement. The local reference renders on CPU. The GPU backend field describes potential placements only. Expect no eligible offer, six valid frames, zero committed USD, zero active workers and both video and audio streams. Keep the printed job path. Scratch is disposable. Use durable private storage for a real project.
+
+## Resume or diagnose
+
+In a new shell, set job to the absolute job.json path. Keep the whole job directory together. Run these commands from the toolkit root.
+
+```sh
+uv run tools/blender_render.py batch status "$job"
+uv run tools/blender_render.py batch logs "$job"
+uv run tools/blender_render.py batch resume "$job"
+uv run tools/blender_render.py batch assemble "$job"
+```
+
+| Observation | Action |
+|---|---|
+| A local run stopped | Stop the old process and wait for its leases to expire. Resume with the original job. The original duration limit still applies. |
+| A blob is missing | Assembly checks the sequence. Resume to repair missing or damaged frames within the job limits, then assemble again. Preserve the journal and good blobs. |
+| Execution exits 2 | Read the JSON state or error. A FAILED or CANCELLED job is terminal. Prepare a new job in a new directory. A successful status query can describe a failed job. |
+| You want to stop permanently | Run `uv run tools/blender_render.py batch cancel "$job"` for this CPU reference only. For marketplace incidents follow [host loss recovery](OPERATIONS.md#if-the-controller-host-is-lost). |
+| Job or asset mismatch | Restore the exact prepared files or prepare a new job. Changing a provider, scene, settings or frame list requires fresh preparation. |
+| Assembly rejects the timeline | Use all frames of an opaque film. For whole selected shots use assemble with --clips. Sparse samples cannot make a full movie. |
+
+## Moving an existing workflow
+
+Keep existing Blender check and render commands, [RunPod studio](../../blender-cloud-studio.md) sessions and [Modal setup](../../modal-setup.md) for existing projects. Batch preparation uses a separate directory and journal. Never import an active rental or copy credentials into it. Use [package](OPERATIONS.md#authored-cycles-scenes) for trusted authored Cycles files. Bake simulation state first. Record the actual toolkit revision for production work.
+
+[Optional providers](research/setup.md) can be configured individually. Use [offline plans](OPERATIONS.md) for offers and [operator rehearsals](OPERATIONS.md#rehearse-marketplace-controls) for simulated approvals. The batch CLI cannot launch paid workers. For audit and billing use [private controller records](OPERATIONS.md#audit-marketplace-resources). Read the [release limits](RELEASE.md) before considering supervised trials.
+
+On the [matched public fixture](benchmarks/FINALISTS.md), SaladCloud had the lower modeled compute cost per valid delivery at USD 0.000749 versus Vast.ai at USD 0.001377. Vast had the shorter median complete run at 299 seconds versus 385 seconds. These trials used RTX 4090 workers. Final bills and matched RunPod and Modal comparisons are outstanding. Choose only among configured, permitted providers and verify current prices before estimating a new project.

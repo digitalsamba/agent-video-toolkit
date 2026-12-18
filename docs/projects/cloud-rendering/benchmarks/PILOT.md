@@ -8,7 +8,7 @@
 | RunPod Community 4090 | 0 | 361.78 | 0.034509 estimated | undefined |
 | Modal L40S | 3 | 87.89 + 63.24 | 0.062709 reported | 0.020903 |
 
-[Matched records](results/fireside-1080.json) include per-frame times, checksums, price sources and unknowns. Total provisional $0.117921 of $2. RunPod billing buckets were empty at export. Use reservation exposure until settled. Modal workspace billing showed $0.02689651 and $0.03581230 by app, with no component breakdown. Recheck late charges. No finalist spend.
+[Matched records](results/fireside-1080.json) include per-frame times, checksums, price sources and unknowns. Total provisional $0.117921 of $2. RunPod billing buckets were empty at export. Use reservation exposure until settled. Modal workspace billing showed $0.02689651 and $0.03581230 by app, with a [verified GPU, CPU and memory breakdown](../research/modal.md#18-december-billing-check) on 18 December. No separate transfer line appeared. These amounts precede invoice adjustments. No finalist spend.
 
 ## Method and exceptions
 

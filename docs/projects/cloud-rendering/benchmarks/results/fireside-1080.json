@@ -218,6 +218,15 @@
       "started": "2026-12-17T11:12:56.668967+00:00",
       "elapsed_s": 87.88798341700021,
       "setup_s": 41.09128320799937,
+      "metered_report": {
+        "source": "Modal Workspace.billing.report",
+        "sdk": "1.7.1",
+        "retrieved": "2026-12-18T09:16:05Z",
+        "interval_start": "2026-12-17T11:00:00Z",
+        "resolution": "h",
+        "resource_usd": {"CPU": "0.00133484", "L40S": "0.02473937", "Memory": "0.00082230"},
+        "separate_transfer_line": false
+      },
       "posted_usd": 0.02689651
     },
     {
@@ -291,6 +300,15 @@
       "cpu_cores": 2,
       "ram_gib": 8,
       "egress_usd_gib": 0.04,
+      "metered_report": {
+        "source": "Modal Workspace.billing.report",
+        "sdk": "1.7.1",
+        "retrieved": "2026-12-18T09:16:05Z",
+        "interval_start": "2026-12-17T11:00:00Z",
+        "resolution": "h",
+        "resource_usd": {"CPU": "0.00157900", "L40S": "0.03316663", "Memory": "0.00106667"},
+        "separate_transfer_line": false
+      },
       "posted_usd": 0.0358123,
       "estimated_usd": 0.037948210487944424
     }

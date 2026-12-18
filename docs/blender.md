@@ -33,6 +33,7 @@ its own page, so read the one the job needs.
 
 | For | Read |
 |-----|------|
+| Resumable Cycles frames, offline provider plans and film assembly | [Batch quickstart](projects/cloud-rendering/QUICKSTART.md) and [operator guide](projects/cloud-rendering/OPERATIONS.md) |
 | Timing repeated object creation before rendering | [Sphere build benchmark](blender/benchmarks/spheres.md) |
 | Local Blender exits before an Eevee still | [Mac graphics and startup checks](blender/discoveries/local-checks.md) |
 | Checking a small feature in a saved orthographic shot | [Render a detail](blender/discoveries/ortho-detail.md) |

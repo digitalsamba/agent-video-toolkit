@@ -178,6 +178,22 @@ class DistributedTests(unittest.TestCase):
         Image.new("RGBA", (64, 32), (n, 0, 0, 255)).save(path)
         return dict(path=str(path), frame=n)
 
+    def test_cancelled_reference_exit_codes(self):
+        from blender_batch import main
+        from blender_state import Journal
+
+        path = self.root / "job.json"
+        path.write_text(self.job.json_text)
+        db = Journal(self.root / "reference.sqlite")
+        self.addCleanup(db.close)
+        db.submit(self.job)
+        with patch("blender_dispatch.verify_tree"), patch("blender_dispatch.worker_session") as worker:
+            for action, code in (("cancel", 0), ("resume", 2), ("reference", 2), ("status", 0), ("report", 0)):
+                with self.subTest(action=action), patch("builtins.print") as output:
+                    self.assertEqual(main(SimpleNamespace(action=action, job=path)), code)
+                    self.assertEqual(json.loads(output.call_args.args[0])["state"], "CANCELLED")
+            worker.assert_not_called()
+
     def test_ten_workers_with_failure(self):
         from blender_dispatch import dispatch
         import threading
