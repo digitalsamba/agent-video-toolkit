@@ -157,3 +157,29 @@ CR-SEC-006 after PR 423. The [offline exercise](OPERATIONS.md#remove-a-disposabl
 Both recovered copies kept frame one's original digest and generation, reissued frame two once, refused stale completion and reached FINALISING. Separate copies refused replacement receipts. Tests blocked recovery on a still-present container, inventory failure and engine mismatch. The Docker host stayed up. The receiver used simulated APIs and synthetic digests. No cloud requests, credentials or spend were needed.
 
 D53 keeps CR-SEC-002 in review. The previous live drill verified remote cleanup while the primary laptop stayed available. This separate rehearsal verifies removal of the sole synthetic controller. Combined live recovery after verifiable primary loss still requires an approved exercise and a repeatable handoff.
+
+## Combined Salad controller loss on 18 December
+
+CR-SEC-002 after PR 424. The owner authorised one public worker for up to 15 minutes under USD 0.50 within the existing USD 10 Salad ceiling. Separate members saw an empty project at 11:17:45 UTC. The disposable primary also passed a read-only inventory and quote check before removal in a dry run. The temporary Linux receiver refused a simulated identity mismatch and verified access independently.
+
+The local budget supervisor held the journal lock and reserved USD 0.150000. The primary ran in an unprivileged disposable Docker container with a read-only root, no restart policy, no Docker socket and no provider settings file. It received the primary key through standard input. The Linux receiver received only the separate recovery credential over verified SSH. Neither key went to the GPU. The single medium RTX 4090 ran the [public cube exercise](#separate-salad-member-on-18-december) with the same pinned image and render settings.
+
+The primary submitted one request at 11:19:32 UTC. The supervisor saved the receipt and cancelled further dispatch at 11:19:35. The receiver checked the exact name and ID, armed its independent timer and detached from SSH at 11:19:38. The deadline was the earlier of seven minutes from launch or 80 seconds after the receiver observed a running replica.
+
+| UTC | Observation |
+| --- | --- |
+| 11:21:22.655 | Primary observed a running replica |
+| 11:21:28.311 | Independent receiver observed a running replica |
+| 11:21:38.657 | Supervisor initiated forced removal of the primary |
+| 11:21:39.330 | Docker confirmed the full container ID absent on the original engine |
+| 11:22:48.312 | Detached receiver reached the deadline |
+| 11:22:49.197 | Full inventory and direct lookup agreed on exact name and receipt |
+| 11:22:51.096 | Receiver recorded deletion acknowledgement |
+| 11:23:07.758 | Five absence checks passed and the full project inventory was empty |
+| 11:23:11 and 11:23:16 | Local supervisor independently confirmed absence and empty inventory twice |
+
+The initial log query returned HTTP 400 and a shorter query reached the 100-entry limit. Overlapping 12-second windows across the active interval stayed below the limit. After deduplication, 182 consecutive completion markers had increasing timestamps. Markers 34 and 35 bracketed confirmed removal. Markers 169 and 170 bracketed the deadline. The last marker arrived at 11:22:54.760. The 148 markers dated after removal support continued rendering. Provider logs and host clocks can differ. These self-reports do not prove output quality. No frame files were published or counted toward benchmarks.
+
+The independent receiver completed cleanup without fallback deletion. Its process exited and the temporary directory was removed. All 37 Salad journal rows were closed. At USD 0.347 per hour, 216 seconds from submission to remote confirmation would cost about USD 0.0208 if billed throughout. Keep the entire hold pending settlement. Salad exposure rose to USD 8.150068. Vast exposure is unchanged.
+
+D54 closes CR-SEC-002 for the supervised single-worker Salad exercise. The disposable primary was the sole submitter. The one-shot supervisor held the journal lock, recorded a single submission intent, cancelled dispatch and verified removal. The receiver enforced its own timer independently of the observer. It had no dependency on Docker or proof of primary removal. The laptop stayed online to record evidence and provide emergency cleanup. This private harness cannot prevent another client using the account, cover loss before receipt handoff or establish standard operator recovery, live Vast isolation or fleet safety. Keep general release on hold under CR-TEST-002.
