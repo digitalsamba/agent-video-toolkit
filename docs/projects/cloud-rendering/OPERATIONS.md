@@ -201,6 +201,30 @@ Treat review_only as a shortlist for manual review. Before any retirement, stop 
 
 ## Recover transfers without renting a worker
 
+After provider reconciliation, use the original trusted journal with the controller output store beside it. The CLI supports the toolkit's private R2 configuration only. It never uses public upload fallbacks. For other storage clients use the Python helper below.
+
+Create a private file (0600) from the independently recorded placement for the job. Include only these three fields. This example uses synthetic values.
+
+```json
+{"job":"00000000-0000-4000-8000-000000000001","account_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bucket_name":"example-render"}
+```
+
+Preview one bucket locally. Check the target, job, recorded work and applicable request or transfer costs before approving. The preview does not load R2 credentials or connect to a provider. The journal stores only the bucket name hash. If historical account or placement evidence is missing, stop and investigate.
+
+```sh
+uv run tools/blender_render.py batch recover-transfers "$JOB_ID" --journal "$JOURNAL" --scope-file "$SCOPE_FILE" --wait-seconds 660
+```
+
+To apply an approved preview, set R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY using the existing private toolkit settings. Use access restricted to the approved bucket. The configured account, bucket, standard HTTPS endpoint and client endpoint must match the placement file. Never put secrets in that file. Use the same options and supply the reviewed approval digest.
+
+```sh
+uv run tools/blender_render.py batch recover-transfers "$JOB_ID" --journal "$JOURNAL" --scope-file "$SCOPE_FILE" --wait-seconds 660 --approve-recovery "$DIGEST"
+```
+
+This can commit recovered frames and delete recorded worker files and attempt objects, including a repeat check on previously swept keys. It leaves shared assets intact. Exit 2 indicates pending work, another outstanding bucket or an error. Recheck status and preview again after an interruption or changed work. Use the independent placement for each remaining bucket. The digest checks consistency and does not establish access rights or spending authority.
+
+### Recovery with a configured storage client
+
 After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Only the bucket name hash is recorded. Keep the controller online while waiting.
 
 ```python

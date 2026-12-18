@@ -333,6 +333,13 @@ def add_parser(sub):
     billing.add_argument("--provider", choices=("salad", "vast"), required=True)
     billing.add_argument("--journal", required=True)
     billing.add_argument("--statement", required=True)
+    recovery = actions.add_parser("recover-transfers", help="preview or recover one private R2 bucket",
+                                  allow_abbrev=False)
+    recovery.add_argument("job", help="marketplace job UUID")
+    recovery.add_argument("--journal", required=True)
+    recovery.add_argument("--scope-file", required=True, help="private operator-approved R2 scope")
+    recovery.add_argument("--wait-seconds", type=int, default=0)
+    recovery.add_argument("--approve-recovery", help="apply the reviewed preview digest")
     retention = actions.add_parser("retention", help="review shared input references offline without deletion")
     retention.add_argument("--journal", required=True, action="append", help="repeat for each controller journal")
     retention.add_argument("--retain-days", required=True, type=int)
@@ -423,6 +430,12 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "recover-transfers":
+            from blender_channel import recover_r2
+
+            result = recover_r2(args.journal, args.job, args.scope_file, args.wait_seconds, args.approve_recovery)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["preview"] or result["ok"] else 2
         if args.action == "recovery-drill":
             from blender_recovery import drill
 

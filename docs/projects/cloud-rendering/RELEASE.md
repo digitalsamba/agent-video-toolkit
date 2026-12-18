@@ -245,3 +245,7 @@ At 12:32 UTC CR-SEC-008 passed live comparison for two distinct keys and complet
 CR-CORE-015 exercised batch cancel from a separate Python process against the controller's writable journal. The Vast double rejected lease renewal after cancellation. The Salad double retained the first accepted frame and stopped before the next. Failed deletion left an active cleanup record and positive hold. Repeated cancellation preserved the first terminal event, reported pending storage and left completed jobs unchanged. Missing paths stayed absent. An initial regression when callers omitted the journal argument was fixed. All 208 focused tests passed and the storage audit reported no warnings.
 
 These checks used HTTP doubles and simulated storage. A cancelled job can have outstanding cleanup. The CLI relies on a running controller or watchdog to terminate rentals. Independent recovery and provider settlement remain separate release gates.
+
+## Transfer recovery CLI on 18 December
+
+CR-STOR-009 exercised bucket-scoped recovery with simulated R2. Preview made no client calls. Changed account, endpoint, bucket, wait or recorded work prevented cleanup. A failed delete and retry preserved shared inputs. Replaying a completed fixture verified four attempt keys. The focused run passed 212 tests. One subsequent test separately recovered an interrupted delivery and left its future sweep pending. No storage audit warnings. No live R2 reads or deletes were issued. Legacy journal bucket hashes cannot establish historical account ownership.

@@ -248,16 +248,98 @@ def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep, bucket_only=
     if not path:
         raise ValueError("A durable worker journal is required")
     with lock(Path(path + ".market.lock")):
-        result = channel.recover(bucket_only=bucket_only)
-        if wait_seconds and result["sweep"]["pending"]:
-            store = channel.store
-            latest = channel.db.db.execute(
-                "SELECT MAX(sweep_after) FROM revoked_outputs WHERE job=? AND bucket_hash=?",
-                (channel.key, store.bucket_hash),
-            ).fetchone()[0]
-            # No open workers. Keep dispatch fenced and release SQLite before waiting.
-            sleep(min(wait_seconds, max(0, latest - store.clock())))
-            result["sweep"] = store.sweep_revoked()
-        if bucket_only:
-            result["other_buckets_pending"] = len(channel.db.outstanding_buckets(channel.key) - {channel.store.bucket_hash})
-        return result
+        return _recover_locked(channel, wait_seconds, sleep, bucket_only)
+
+
+def _recover_locked(channel, wait_seconds, sleep, bucket_only):
+    result = channel.recover(bucket_only=bucket_only)
+    if wait_seconds and result["sweep"]["pending"]:
+        store = channel.store
+        latest = channel.db.db.execute(
+            "SELECT MAX(sweep_after) FROM revoked_outputs WHERE job=? AND bucket_hash=?",
+            (channel.key, store.bucket_hash),
+        ).fetchone()[0]
+        # No open workers. Keep dispatch fenced and release SQLite before waiting.
+        sleep(min(wait_seconds, max(0, latest - store.clock())))
+        result["sweep"] = store.sweep_revoked()
+    if bucket_only:
+        result["other_buckets_pending"] = len(channel.db.outstanding_buckets(channel.key) - {channel.store.bucket_hash})
+    return result
+
+
+def _transfer_plan(db, job, scope, wait):
+    """Fingerprint exactly one job's recorded work before contacting storage."""
+    import re
+    from blender_storage import SWEEP_GRACE_SECONDS
+
+    doc = job.to_dict()
+    key = doc["id"]
+    if (set(scope) != {"job", "account_id", "bucket_name"} or scope["job"] != key
+            or not re.fullmatch("[a-f0-9]{32}", scope["account_id"])
+            or not re.fullmatch("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", scope["bucket_name"])
+            or doc["execution"]["sensitivity"] != "public"
+            or type(wait) is not int or not 0 <= wait <= MAX_GRANT_SECONDS + SWEEP_GRACE_SECONDS):
+        raise ValueError("Invalid transfer scope")
+    if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
+        raise ValueError("Reconcile open workers first")
+    bucket = hashlib.sha256(scope["bucket_name"].encode()).hexdigest()
+    def rows(sql):
+        return [tuple(row) for row in db.db.execute(sql, (key, bucket))]
+
+    channels = rows("""SELECT worker FROM channel_cleanup JOIN workers ON worker=id
+                       WHERE job=? AND bucket_hash=? ORDER BY worker""")
+    outputs = rows("""SELECT token,number,sha,size,expires,outcome FROM queue_outputs JOIN attempts USING(token)
+                      WHERE job=? AND bucket_hash=? AND cleaned=0 ORDER BY token""")
+    revoked = rows("""SELECT token,sweep_after FROM revoked_outputs
+                      WHERE job=? AND bucket_hash=? ORDER BY token""")
+    if (not (channels or outputs or revoked)
+            or any(not re.fullmatch("studio-[a-f0-9]{16}", w[0]) for w in channels)
+            or any(not re.fullmatch("[a-f0-9]{32}", r[0]) for r in outputs + revoked)):
+        raise ValueError("Expected recorded marketplace work")
+    proof = [job.json_text, scope, wait, channels, outputs, revoked]
+    digest = hashlib.sha256(json.dumps(proof, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return dict(preview=True, approval=digest, channels=len(channels), outputs=len(outputs),
+                revoked=len(revoked), wait_seconds=wait, other_buckets_pending=len(db.outstanding_buckets(key) - {bucket}))
+
+
+def recover_r2(path, key, scope_file, wait, approval):
+    """Require an independently recorded target and explicit confirmation of the current plan."""
+    from contextlib import closing
+    from blender_batch import read
+    from blender_session import lock
+    from blender_state import Journal
+    from blender_storage import PrivateStore
+
+    with private_errors():
+        scope_path = Path(scope_file)
+        if scope_path.is_symlink() or not scope_path.is_file() or scope_path.stat().st_mode & 0o077:
+            raise ValueError("Expected private scope")
+        scope = read(scope_path)
+        path = Path(path).resolve(strict=True)
+        with closing(Journal(path, readonly=True)) as db:
+            job = db.load(key)
+            if job.to_dict()["id"] != key:
+                raise ValueError("Job identity mismatch")
+            plan = _transfer_plan(db, job, scope, wait)
+        if approval is None:
+            return plan
+        if plan["approval"] != approval:
+            raise ValueError("Recovery plan changed")
+
+        from file_transfer import get_r2_client
+
+        with lock(Path(str(path) + ".market.lock")), closing(Journal(path, existing=True)) as db:
+            with db.transaction():
+                if db.load(key) != job or _transfer_plan(db, job, scope, wait) != plan:
+                    raise ValueError("Recovery plan changed")
+            client, config = get_r2_client()
+            with closing(client):
+                endpoint = "https://" + scope["account_id"] + ".r2.cloudflarestorage.com"
+                if (config["account_id"] != scope["account_id"] or config["bucket_name"] != scope["bucket_name"]
+                        or config["endpoint_url"] != endpoint or client.meta.endpoint_url != endpoint):
+                    raise ValueError("Storage configuration changed")
+                store = PrivateStore(client, scope["bucket_name"], job, journal=db)
+                channel = Channel(job, path.parent, path.parent, store)
+                result = _recover_locked(channel, wait, time.sleep, True)
+                return dict(result, preview=False,
+                            ok=not (result["sweep"]["pending"] or result["other_buckets_pending"]))
