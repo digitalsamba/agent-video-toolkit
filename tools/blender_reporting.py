@@ -46,7 +46,8 @@ def enrich(db, key, status, rows):
     hours, gaps, failed_only = [], [], []
     active_rate = 0
     can_project = (status["state"] == "RENDERING" and status["valid"] > 0 and status["elapsed_s"] > 0
-                   and status["outstanding"] > 0 and not status["counts"].get("FAILED") and not expired)
+                   and status["outstanding"] > 0 and status["eta_s"] is not None
+                   and not status["counts"].get("FAILED") and not expired)
     for row, view in zip(rows, status["workers"], strict=True):
         price = prices.get(row["id"], {})
         rate = price.get("hourly")
@@ -59,6 +60,9 @@ def enrich(db, key, status, rows):
         if closed and not released and not row["handle"]:
             # Operator review time is not a rental duration.
             rate = None
+        # Whole-job throughput cannot predict a smaller replacement wave.
+        if closed and (row["id"], "leased") in durations:
+            can_project = False
         if not closed:
             if (cleanup or not row["handle"] or row["state"] not in ("READY", "BUSY") or rate is None
                     or now + (status["eta_s"] or 0) > row["deadline"]):
@@ -107,7 +111,8 @@ def enrich(db, key, status, rows):
         failed_only_s=total(failed_only),
         projected_compute_usd=projected,
         estimated_compute_per_frame_usd=(
-            sum(estimates) / status["valid"] if compute is not None and status["valid"] and not unknown_owner else None
+            sum(estimates) / status["valid"] if compute is not None and status["valid"] and len(hours) == len(rows)
+            and not unknown_owner else None
         ),
         active_workers=sum(w["state"] != "CLOSED" for w in rows),
         cleanup_required=sum(w["cleanup_required"] for w in status["workers"]),

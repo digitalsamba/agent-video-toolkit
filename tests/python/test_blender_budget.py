@@ -262,6 +262,31 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(result["projected_compute_usd"], result["estimated_compute_usd"])
         self.assertEqual(result["unleased_s"], 2)
 
+    def test_replacement_wave_cannot_inherit_prior_throughput(self):
+        from blender_dispatch import report
+
+        args = fixture()
+        args["execution"]["batch_size"] = 1
+        job = RenderJob.resolve(**args, frames=[1, 2, 3])
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "runpod", "EU", 0.60, self.approval.expires, True)
+        first = self.b.reserve(key, self.offer, approval)
+        self.b.record(first, "PROVISIONING", handle="first")
+        self.b.record(first, "READY")
+        self.b.record(first, "BUSY")
+        lease = self.db.claim(key, first)[0]
+        self.now += 3
+        self.db.finish(lease, digest="1" * 64)
+        self.assertIsNotNone(report(self.db, key)["projected_compute_usd"])
+        self.b.record(first, "CLOSED")
+        second = self.b.reserve(key, self.offer, approval)
+        self.assertIsNone(report(self.db, key)["estimated_compute_per_frame_usd"])
+        self.b.record(second, "PROVISIONING", handle="second")
+        self.b.record(second, "READY")
+        view = report(self.db, key)
+        self.assertIsNotNone(view["estimated_compute_per_frame_usd"])
+        self.assertIsNone(view["projected_compute_usd"])
+
     def test_paid_report_cli(self):
         import io
         import json
