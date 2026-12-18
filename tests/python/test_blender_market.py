@@ -219,7 +219,7 @@ class MarketplaceTests(unittest.TestCase):
             raise AssertionError("Unexpected provider operation")
         return Mock(status_code=200, json=Mock(return_value=data))
 
-    def execute(self, api, *, quote=None, ceiling=2):
+    def execute(self, api, *, quote=None, ceiling=2, checkpoint=None):
         terms = {
             "startup_s": 20,
             "load_s": 1,
@@ -249,7 +249,96 @@ class MarketplaceTests(unittest.TestCase):
                 terms,
                 self.channel,
                 sleep=lambda _: None,
+                checkpoint=checkpoint,
             )
+
+    def check_handoff(self, api, receipt):
+        calls = []
+
+        def accept(phase, payload):
+            marker = self.db.db.execute("SELECT COUNT(*) FROM market_submissions").fetchone()[0]
+            row = self.db.db.execute("SELECT * FROM workers").fetchone()
+            calls.append((phase, json.loads(payload), self.db.db.in_transaction, marker,
+                          row["handle"], list(self.storage.frames)))
+            return hashlib.sha256(payload).hexdigest()
+
+        self.assertEqual(self.execute(api, checkpoint=accept)["state"], "COMPLETED")
+        intent = calls[0][1]
+        self.assertEqual(set(intent), {"format", "worker", "provider", "binding",
+                                       "deadline_us", "held_micro_usd"})
+        self.assertEqual(intent["format"], "marketplace-v1")
+        self.assertEqual(intent["provider"], api.provider)
+        self.assertEqual(intent["binding"], hashlib.sha256(
+            json.dumps([intent["worker"], self.key]).encode()).hexdigest())
+        self.assertEqual(calls, [
+            ("intent", intent, False, 0, None, []),
+            ("receipt", dict(intent, receipt=receipt), False, 1, receipt, []),
+        ])
+
+    def test_salad_handoff(self):
+        self.check_handoff(self.salad, "receipt")
+
+    def test_vast_handoff(self):
+        self.check_handoff(self.vast, "42")
+
+    def test_missing_intent_reply(self):
+        with self.assertRaisesRegex(ValueError, "^Recovery acknowledgement unavailable$"):
+            self.execute(self.vast, checkpoint=Mock(side_effect=TimeoutError("private-key")))
+        self.assertFalse(self.created)
+        self.assertEqual(tuple(self.db.db.execute("SELECT state,reserved FROM workers").fetchone()),
+                         ("CLOSED", 0))
+
+    def test_cancel_during_handoff(self):
+        def cancel(phase, payload):
+            self.db.cancel(self.key)
+            return hashlib.sha256(payload).hexdigest()
+
+        with self.assertRaisesRegex(ValueError, "Reservation changed"):
+            self.execute(self.salad, checkpoint=cancel)
+        self.assertFalse(self.created)
+
+    def test_committed_marker_blocks_release(self):
+        def mark(phase, payload):
+            with self.db.transaction() as conn:
+                conn.execute("INSERT INTO market_submissions(worker) VALUES(?)",
+                             (json.loads(payload)["worker"],))
+            raise TimeoutError()
+
+        with self.assertRaisesRegex(ValueError, "Cannot release"):
+            self.execute(self.vast, checkpoint=mark)
+        self.assertGreater(self.db.db.execute("SELECT reserved FROM workers").fetchone()[0], 0)
+
+    def test_stale_receipt_reply(self):
+        replies = []
+
+        def stale(phase, payload):
+            replies.append(hashlib.sha256(payload).hexdigest())
+            return replies[0]
+
+        with self.assertRaisesRegex(ValueError, "Invalid recovery"):
+            self.execute(self.salad, checkpoint=stale)
+        self.assertIsNone(self.active)
+        self.assertFalse(self.storage.frames)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLOSED")
+        self.assertGreater(row["reserved"], 0)
+
+    def test_receipt_timeout_and_failed_delete(self):
+        def lose(phase, payload):
+            if phase == "receipt":
+                raise TimeoutError()
+            return hashlib.sha256(payload).hexdigest()
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast, checkpoint=lose)
+        row = self.db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLEANUP_REQUIRED")
+        self.assertGreater(row["reserved"], 0)
+        self.assertFalse(self.storage.frames)
+        with self.assertRaisesRegex(ValueError, "Reconcile"):
+            self.execute(self.vast)
+        self.assertEqual(len(self.created), 1)
 
     def test_vast(self):
         self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")

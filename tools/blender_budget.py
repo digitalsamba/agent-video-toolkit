@@ -172,6 +172,7 @@ class Budget:
                 or not (row["provider"] in ("runpod", "runpod-community") or
                         (row["provider"] in ("salad", "vast") and reason == "NOT_SUBMITTED"
                          and row["state"] == "INTENT"))
+                or db.execute("SELECT 1 FROM market_submissions WHERE worker=?", (worker,)).fetchone()
                 or row["handle"]
                 or row["billed"]
                 or row["state"] not in ("INTENT", "CLEANUP_REQUIRED")

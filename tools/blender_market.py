@@ -1,5 +1,6 @@
 """Public Blender marketplace trials. No paid CLI or account credentials on workers."""
 
+import hashlib
 import json
 import re
 import time
@@ -484,15 +485,47 @@ class _WavePreflight:
         verify_tree(root, job.to_dict()["inputs"]["files"])
 
 
+def _checkpoint(callback, row, handle=None):
+    """Trusted, account-bound transport must enforce its own ten second timeout."""
+    record = dict(format="marketplace-v1", worker=row["id"], provider=row["provider"],
+                  binding=hashlib.sha256(json.dumps([row["id"], row["job"]]).encode()).hexdigest(),
+                  deadline_us=int(row["deadline"] * 1_000_000), held_micro_usd=row["reserved"])
+    if handle is not None:
+        record["receipt"] = handle
+    payload = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    started = time.monotonic()
+    try:
+        reply = callback("intent" if handle is None else "receipt", payload)
+    except Exception:
+        raise ValueError("Recovery acknowledgement unavailable") from None
+    if (time.monotonic() - started >= 10 or type(reply) is not str
+            or reply != hashlib.sha256(payload).hexdigest()):
+        raise ValueError("Invalid recovery acknowledgement")
+
+
+def _check_reservation(db, row, handle=None):
+    current = db.db.execute("SELECT * FROM workers WHERE id=?", (row["id"],)).fetchone()
+    if (
+        not current
+        or any(current[k] != row[k] for k in ("job", "provider", "deadline", "reserved"))
+        or current["state"] != ("INTENT" if handle is None else "PROVISIONING")
+        or current["handle"] != handle
+        or db.row(row["job"])["state"] not in ("QUEUED", "RENDERING")
+    ):
+        raise ValueError("Reservation changed during recovery acknowledgement")
+
+
 @contextmanager
 def allocation(
     api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
-    alternates=(), wave=None, require_work=False,
+    alternates=(), wave=None, require_work=False, checkpoint=None,
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
     from blender_watchdog import guard
 
+    if checkpoint is not None and (not callable(checkpoint) or wave is not None):
+        raise ValueError("Expected a single worker recovery callback")
     doc = job.to_dict()
     key = doc["id"]
     db = budget.journal
@@ -559,8 +592,12 @@ def allocation(
                 raise TimeoutError("Worker preparation expired")
             with guard(db, name) as child:
                 try:
+                    if checkpoint is not None:
+                        _checkpoint(checkpoint, row)
                     with db.transaction() as conn:
                         check_peer()
+                        if checkpoint is not None:
+                            _check_reservation(db, row)
                         if (
                             child.poll() is not None
                             or budget.due(row, db.clock())
@@ -579,6 +616,9 @@ def allocation(
                     if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
                         raise CatalogError("Invalid creation receipt")
                     budget.record(name, "PROVISIONING", handle=handle)
+                    if checkpoint is not None:
+                        _checkpoint(checkpoint, row, handle)
+                        _check_reservation(db, row, handle)
                     if provisioned is not None:
                         provisioned.set()
                     while db.clock() < worker.end and not budget.due(row, db.clock()):
@@ -621,7 +661,7 @@ def allocation(
             budget._release_unallocated(name, "NOT_SUBMITTED")
 
 
-def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.sleep):
+def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.sleep, checkpoint=None):
     """Run one bounded public worker. Replan for another start, never silently rent a replacement."""
     from pathlib import Path
 
@@ -631,10 +671,10 @@ def run_worker(api, budget, approval, job, quote, terms, channel, *, sleep=time.
     if not path:
         raise ValueError("A durable worker journal is required")
     with lock(Path(path + ".market.lock")):
-        return _run_one(api, budget, approval, job, quote, terms, channel, sleep)
+        return _run_one(api, budget, approval, job, quote, terms, channel, sleep, checkpoint)
 
 
-def _run_one(api, budget, approval, job, quote, terms, channel, sleep):
+def _run_one(api, budget, approval, job, quote, terms, channel, sleep, checkpoint):
     db = budget.journal
     key = job.to_dict()["id"]
     if channel.db is not db or channel.job != job:
@@ -654,7 +694,7 @@ def _run_one(api, budget, approval, job, quote, terms, channel, sleep):
         ).fetchone()
     ):
         return db.status(key)
-    with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep) as worker:
+    with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep, checkpoint=checkpoint) as worker:
         _render_batches(worker, budget, key, sleep)
     db.refresh(key)
     if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):

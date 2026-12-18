@@ -213,3 +213,7 @@ CR-CORE-011 after PR 428. The approved independent Linux receiver repeated the s
 Both trials rejected truncated transfers, changed job bindings, deadlines and held amounts, invalid synthetic receipts and an intent replay after receipt publication. Lost acknowledgement blocked simulated dispatch. Exact retries passed. Fresh processes verified both records after removal of the local test databases. Temporary remote files were removed. No journal, asset, account credential or project document went to the receiver. Local tests also blocked rendering on a missing receipt acknowledgement and rejected unexpected fields, malformed amounts and duplicate keys.
 
 D58 supersedes the earlier snapshot format for this private rehearsal only. No live provider launch or deletion was exercised. Real account scope, receipt provenance and scheduling still require independent checks.
+
+## Allocation checks on 18 December
+
+CR-CORE-012 exercised the single worker controller with both HTTP doubles. Acknowledgements ran outside SQLite transactions. Submission followed intent confirmation and dispatch followed local receipt persistence and confirmation. A lost intent reply prevented creation. Cancellation invalidated a valid reply. A committed marker prevented release. A stale receipt triggered cleanup with the hold retained. Denied deletion blocked a second rental. All 160 focused tests passed. No remote delivery, billing or provider access was involved. Independent authenticated delivery remains open.
