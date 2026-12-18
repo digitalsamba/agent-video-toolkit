@@ -319,3 +319,23 @@ Use one cumulative nonnegative USD cost string per rental, up to six decimal pla
 Exit zero means all applicable workers have consistent, operator-marked final matches within their holds. This checks the supplied evidence only. Exit two indicates an error or review item. Repeated receipt IDs invalidate the statement. MISSING, UNCONFIRMED, MISMATCH and AMBIGUOUS require identity review. OPEN means the worker is still open locally. STALE predates closure. CONFLICT contradicts recorded charges. PARTIAL and OVER_HOLD require updated evidence or investigation. Findings show one reason per worker. Recheck after resolving it.
 
 matched_statement_usd sums exact identity matches including provisional and disputed amounts. unmatched_charges counts entries that could not be assigned. final_matches counts only consistent final entries. over_hold_usd sums positive excess per matching rental. committed_usd comes from the existing journal and does not include any new statement adjustments. Never add those totals together or use the result to authorise more spending. No receipt is settled and no reservation is released. Missing final Salad charges, the unconfirmed Vast creation and the partial Vast launch remain open.
+
+## Rehearse marketplace controls
+
+Use a public fixture. Before preparing the example above, set providers to ["vast"] or ["salad"], regions to ["ANY"] and backends to ["CUDA"]. Keep one retry. Save the single object inside the example offers array as scratch/offer.json. Set provider to the chosen marketplace, backend to CUDA, region to ANY and bounded_extras to true for this synthetic exercise. Set retrieved to current UTC and expires to 15 minutes later. Use the same expiry for both commands below.
+
+```sh
+expiry=$(date -u -v+15M +%Y-%m-%dT%H:%M:%SZ) # macOS
+rehearse_batch() {
+  uv run tools/blender_render.py batch rehearse scratch/demo-batch/job.json \
+    --offer scratch/offer.json --ceiling-usd 1 --expires "$expiry" --scenario recover "$@"
+}
+rehearse_batch
+rehearse_batch --approve-simulation REVIEWED_REQUEST_SHA256
+```
+
+Check the job, offer, first hold and limits before substituting the preview's request_sha256. The digest confirms the exact inputs for this exercise. It grants no rental authority. Changing the scenario, job, offer, expiry or ceiling requires another preview. On Linux use date -u -d '+15 minutes' +%Y-%m-%dT%H:%M:%SZ.
+
+The recover scenario loses a worker after one frame, or before the only frame. It closes the worker, reopens SQLite and reserves a replacement with the first hold still counted. A refused replacement exits with code 2. Check progress for completed and outstanding counts, retries and cleanup. Use cancel to stop during a lease or complete to finish normally. Check active_workers is zero. FAILED exits with code 2.
+
+This single invocation uses a fresh temporary journal and freezes time at entry. It tests control flow without measuring throughput, reading accounts, validating assets or producing frames. Simulated holds exclude existing commitments in other journals. Never use them as available funds. Live operation still requires the [release checks](RELEASE.md).

@@ -1,12 +1,12 @@
 # Cloud rendering status
 
-Updated 2026-12-17. Phase 0 complete. Phase 1 offline foundation complete. Phase 2 recovery tested locally. Phase 3 pilots partially complete.
+Updated 2026-12-18. Phase 0 complete. Phase 1 offline foundation complete. Phase 2 recovery tested locally. Phase 3 pilots partially complete.
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 59 | 1 | 1 | 1 | 2 | 1 | 3 |
+| 60 | 1 | 1 | 1 | 2 | 1 | 3 |
 
-CR-TEST-002 release checks are in progress. CR-STOR-005 passed local recovery and journal export checks on both providers. CR-STOR-006 verified restart cleanup and a bounded final sweep with simulated storage. CR-STOR-007 and CR-STOR-008 passed mixed-bucket recovery, request replay and shared retention review offline. 219 focused Blender and 17 Modal tests passed. [Production review](RELEASE.md) complete under D43. Keep public trials supervised. General release is on hold for independent cleanup, settlement and operator controls. CR-CORE-007 inventory checks passed. CR-COST-005 offline statement review passed. Follow [operator checks](OPERATIONS.md#audit-marketplace-resources). The 22:33 UTC inventories were empty. One missing Vast receipt still requires review. Next CR-CORE-008 with doubles.
+CR-TEST-002 release checks are in progress. CR-STOR-005 passed local recovery and journal export checks on both providers. CR-STOR-006 verified restart cleanup and a bounded final sweep with simulated storage. CR-STOR-007 and CR-STOR-008 passed mixed-bucket recovery, request replay and shared retention review offline. 225 focused Blender and 17 Modal tests passed. [Production review](RELEASE.md) complete under D43. Keep public trials supervised. General release is on hold for independent cleanup, settlement and operator controls. CR-CORE-007 inventory checks passed. CR-COST-005 offline statement review passed. Follow [operator checks](OPERATIONS.md#audit-marketplace-resources). The 22:33 UTC inventories were empty. One missing Vast receipt still requires review. CR-CORE-008 passed offline under D46. Next CR-SEC-003 offline recovery drill.
 
 CR-ARCH-003 and CR-SCHED-002 passed catalogue and offline controller checks. CR-COST-002 and CR-SCHED-003 passed. CR-TEST-004 is in review pending settlement. CR-SCHED-004 verified a [live Salad pair](benchmarks/PAIR.md). D28 verified no active Vast rental for the unmatched request. No historical receipt or release of funds. [Batch operations](OPERATIONS.md) run offline. No paid dispatch CLI is enabled.
 

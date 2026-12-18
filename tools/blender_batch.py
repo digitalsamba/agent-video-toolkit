@@ -302,6 +302,13 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    rehearsal = actions.add_parser("rehearse", help="simulate marketplace controls offline", allow_abbrev=False)
+    rehearsal.add_argument("job")
+    rehearsal.add_argument("--offer", required=True, help="one bounded offer JSON object")
+    rehearsal.add_argument("--ceiling-usd", required=True, type=float)
+    rehearsal.add_argument("--expires", required=True, help="approval expiry in UTC")
+    rehearsal.add_argument("--scenario", choices=("complete", "recover", "cancel"), default="complete")
+    rehearsal.add_argument("--approve-simulation", help="digest from the offline preview")
     audit = actions.add_parser("audit", help="compare a controller journal with marketplace inventory")
     audit.add_argument("--provider", choices=("salad", "vast"), required=True)
     audit.add_argument("--journal", required=True)
@@ -411,7 +418,16 @@ def main(args):
                 result = billing(args.provider, args.journal, args.statement)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
-        if args.action == "retention":
+        if args.action == "rehearse":
+            from blender_operator import rehearse
+
+            result = rehearse(
+                RenderJob(Path(args.job).read_text()), read(args.offer), args.ceiling_usd,
+                args.expires, args.scenario, args.approve_simulation,
+            )
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 2 if result.get("state") == "FAILED" else 0
+        elif args.action == "retention":
             from blender_storage import retention_report
 
             result = retention_report(args.journal, args.retain_days)

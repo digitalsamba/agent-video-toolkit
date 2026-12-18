@@ -45,3 +45,7 @@
 * CR-TEST-007 reviewed runtime aca8b51 and held general release under D43. CR-TEST-001 combined local failure and audio recovery. CR-SCHED-004 scale evidence passed. Rechecked 348 frames, 43 trial rows and 15 prefixes. 205 focused Blender and 17 Modal tests passed. See [release findings](RELEASE.md).
 * CR-CORE-007 added a read-only resource audit under D44. Initial offline checks passed. The two live GET checks returned empty inventories and preserved journal hashes. Vast still has one unconfirmed receipt.
 * CR-COST-005 added an offline USD statement comparison under D45. Fourteen audit and billing tests, 219 focused Blender tests including those fourteen, and 17 Modal tests passed. No settlement or spending change.
+
+## 2026-12-18
+
+* PR 414 merged at f2f9d17. CR-CORE-008 added offline controls under D46. Six new tests cover both marketplaces, restart, cancellation, limits, approval scope and CLI output. 225 focused Blender and 17 Modal tests passed. No cloud requests or hold changes.
