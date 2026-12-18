@@ -1,5 +1,6 @@
 """Rehearse receipt-only recovery on an isolated copy with a simulated marketplace."""
 
+from collections import Counter
 from contextlib import closing
 import json
 import os
@@ -68,6 +69,19 @@ def _changes(initial, later):
     return dict(late=len(additions) - changed, changed_identity=changed)
 
 
+def _receipt_gaps(db, rows, resources, report):
+    """Report only local row numbers. A matching name cannot establish ownership."""
+    flagged = {finding["worker_row"] for finding in report["findings"]}
+    names = Counter(item["name"] for item in resources)
+    marked = {r[0] for r in db.db.execute("SELECT worker FROM market_submissions")}
+    return [
+        dict(worker_row=row["ordinal"], submission_marker=row["id"] in marked,
+             name_matches=names[row["id"]], retained_micro_usd=exposure(row))
+        for row in rows
+        if not row["handle"] and row["ordinal"] in flagged
+    ]
+
+
 def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
     result = dict(simulation=True, provider=provider, ok=False, attempted=0)
     try:
@@ -84,12 +98,13 @@ def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
             # Check receipt tables before writable Journal can create missing ones.
             with closing(Journal(copy, readonly=True)) as reader:
                 reader.db.execute("SELECT worker,handle FROM market_deletions LIMIT 0")
+                reader.db.execute("SELECT worker FROM market_submissions LIMIT 0")
                 if reader.db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or reader.db.execute(
                     "PRAGMA foreign_key_check"
                 ).fetchone():
                     raise ValueError("Invalid snapshot")
             with closing(Journal(copy, clock=lambda: observed)) as db:
-                rows = list(db.db.execute("SELECT * FROM workers"))
+                rows = list(db.db.execute("SELECT rowid AS ordinal,* FROM workers ORDER BY rowid"))
                 if any(max(w["started"], w["seen"], w["ended"] or 0) > captured for w in rows):
                     raise ValueError("Snapshot predates worker")
                 latest = db.db.execute("SELECT MAX(at) FROM events").fetchone()[0]
@@ -98,6 +113,7 @@ def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
                 before = _compare(db, provider, resources, observed)
                 held = sum(map(exposure, rows))
                 result.update(before=before, retained_micro_usd=held)
+                result["receipt_gaps"] = _receipt_gaps(db, rows, resources, before)
                 if follow_up is not None:
                     later, stamp = _snapshot(follow_up, provider)
                     later_time = _utc(stamp).timestamp()
@@ -117,6 +133,7 @@ def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
                     # No reconciliation on this observation, even for an exact match.
                     with closing(Journal(copy, readonly=True, clock=lambda: later_time)) as reader:
                         check = _compare(reader, provider, later, later_time)
+                        check["receipt_gaps"] = _receipt_gaps(reader, rows, later, check)
                     result["follow_up"] = check
                     if not check["ok"]:
                         result.setdefault("error", "Review later inventory before proceeding")
@@ -127,6 +144,9 @@ def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
 
 
 def _cleanup(db, rows, provider, resources, deletion, result):
+    if result["receipt_gaps"]:
+        result["error"] = "Missing receipt. Verify ownership and retain holds before retrying"
+        return
     before = result["before"]
     if before["untracked"] or set(before["counts"]) - {"DUE"}:
         result["error"] = "Review inventory and ownership before simulated cleanup"

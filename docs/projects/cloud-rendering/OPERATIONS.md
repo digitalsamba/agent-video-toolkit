@@ -370,6 +370,14 @@ Only an exact receipt and name match due for cleanup at inventory capture can en
 
 All worker updates occur in a disposable copy. The drill never contacts providers, changes the exported journal, releases funds or starts a replacement. A single inventory cannot detect later arrivals. Use the [host loss procedure](#if-the-controller-host-is-lost) for a real incident.
 
+### Loss before a provider receipt
+
+Inspect receipt_gaps in the offline drill and follow_up.receipt_gaps when a later inventory is supplied. Each item lists the local worker_row, submission_marker, name_matches and retained_micro_usd. Match row numbers only within the same snapshot. A missing submission table invalidates the snapshot.
+
+A true marker means the controller committed its intent before the API call. Delivery and provider acceptance remain uncertain. A false marker means the snapshot has no committed marker for that row. A later commit may be missing from the copy. A matching name can belong to a replacement. Even an empty listing cannot resolve an unconfirmed hold.
+
+Keep dispatch paused. Check the original journal, provider receipts and later inventory under independent supervision. Preserve the hold and avoid resubmission or deletion by name. Any initial gap blocks all simulated cleanup, including due peers. An unresolved follow-up exits 2 without a second deletion.
+
 ### Check for late workers
 
 Add a second simulated inventory to the recovery drill. Use the same provider and account scope. Capture both complete inventories in the five minute drill window, with the second strictly later. Either file failing validation stops the drill before cleanup.

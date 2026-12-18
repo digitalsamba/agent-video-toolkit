@@ -485,6 +485,72 @@ class RecoveryDrillTests(unittest.TestCase):
         self.inventory.update(total=1, resources=[dict(id="2", name="studio-0000000000000002")])
         self.assertEqual(self.run_drill(later=self.later(), ok=True)["attempted"], 1)
 
+    def test_loss_before_receipt_commit(self):
+        from blender_batch import recovery_snapshot
+
+        for provider in ("salad", "vast"):
+            for marked in (False, True):
+                with self.subTest(provider=provider, marked=marked):
+                    self.fence["provider"] = self.inventory["provider"] = provider
+                    self.inventory.update(resources=[], total=0)
+                    self.copy = self.root / f"{provider}-{marked}.sqlite"
+                    with tempfile.TemporaryDirectory() as source:
+                        path = Path(source) / "controller.db"
+                        with closing(Journal(path, clock=lambda: self.now - 20)) as db:
+                            key = db.submit(RenderJob.resolve(**fixture(), frames=[1]))
+                            db.db.execute(
+                                """INSERT INTO workers(id,job,provider,state,started,deadline,seen,reserved)
+                                VALUES(?,?,?,'INTENT',?,?,?,310000)""",
+                                (self.name, key, provider, self.now - 20, self.now + 1, self.now - 5),
+                            )
+                            if marked:
+                                db.db.execute("INSERT INTO market_submissions VALUES(?)", (self.name,))
+                            db.db.execute("BEGIN IMMEDIATE")
+                            if not marked:
+                                db.db.execute("INSERT INTO market_submissions VALUES(?)", (self.name,))
+                            db.db.execute("UPDATE workers SET handle='123456',state='PROVISIONING'")
+                            report = recovery_snapshot(path, self.copy)
+                    self.assertFalse(path.exists())
+                    self.assertEqual(report["missing_receipts"], 1)
+                    self.fence["sha256"] = report["sha256"]
+                    later = self.later(dict(name=self.name, id="123456"))
+                    with patch("blender_recovery.reconcile", side_effect=AssertionError):
+                        result = self.run_drill(later=later)
+                    gap = dict(worker_row=1, submission_marker=marked, name_matches=0,
+                               retained_micro_usd=310000)
+                    self.assertEqual(result["receipt_gaps"], [gap])
+                    self.assertEqual(result["follow_up"]["receipt_gaps"], [dict(gap, name_matches=1)])
+                    self.assertEqual(result["attempted"], 0)
+                    self.assertEqual(result["retained_micro_usd"], 310000)
+                    self.assertEqual(result["follow_up"]["counts"], {"UNCONFIRMED": 1})
+
+    def test_missing_submission_table_cannot_imply_no_marker(self):
+        self.edit_copy("DROP TABLE market_submissions")
+        result = self.run_drill()
+        self.assertNotIn("receipt_gaps", result)
+        self.assertEqual(result["attempted"], 0)
+
+    def test_receipt_gap_blocks_due_peer(self):
+        self.edit_copy("""INSERT INTO workers(id,job,provider,state,started,deadline,seen,reserved)
+                          SELECT 'studio-0000000000000002',job,provider,'INTENT',started,deadline,seen,50000
+                          FROM workers""")
+        with patch("blender_recovery.reconcile", side_effect=AssertionError):
+            result = self.run_drill()
+        self.assertEqual(result["before"]["counts"], {"DUE": 1, "UNCONFIRMED": 1})
+        self.assertEqual(result["receipt_gaps"][0]["worker_row"], 2)
+        self.assertEqual(result["retained_micro_usd"], 250000)
+        self.assertEqual(result["attempted"], 0)
+
+    def test_historical_gap_and_duplicate_labels(self):
+        self.edit_copy("UPDATE workers SET state='CLOSED',handle=NULL")
+        self.inventory["resources"].append(dict(id="2", name=self.name))
+        self.inventory["total"] = 2
+        result = self.run_drill(later=self.later())
+        self.assertEqual(result["receipt_gaps"][0]["name_matches"], 2)
+        self.assertEqual(result["follow_up"]["receipt_gaps"][0]["name_matches"], 0)
+        self.assertEqual(result["attempted"], 0)
+        self.assertEqual(result["retained_micro_usd"], 200000)
+
     def test_isolated_cli_handoff_from_live_wal(self):
         """Export while a controller has an uncommitted update, then lose the source."""
         import hashlib
