@@ -381,7 +381,7 @@ class LocalDeliveryTests(unittest.TestCase):
         probe.submit_once()
         self.db = db
 
-    def send(self, body=None, path="/render", method="POST"):
+    def send(self, body=None, path="/render", method="POST", job=HostedProbeTests.receipt):
         import http.client
         import json
 
@@ -389,7 +389,10 @@ class LocalDeliveryTests(unittest.TestCase):
             body = json.dumps(self.payload)
         conn = http.client.HTTPConnection(*self.server.server_address, timeout=5)
         try:
-            conn.request(method, path, body=body, headers={"Content-Type": "application/json"})
+            headers = {"Content-Type": "application/json"}
+            if job:
+                headers["Salad-Job-Id"] = job
+            conn.request(method, path, body=body, headers=headers)
             response = conn.getresponse()
             self.assertEqual(json.loads(response.read()), {"ok": response.status == 200})
             return response.status
@@ -401,15 +404,18 @@ class LocalDeliveryTests(unittest.TestCase):
         self.assertEqual(self.send("", "/ready", "GET"), 200)
         for body in ('{"toolkit_probe":"wrong"}', '{"toolkit_probe":"x","toolkit_probe":"y"}',
                      '{"toolkit_probe":"x","request":{}}', "x" * 1000, "null", "[]"):
-            self.assertIn(self.send(body), (400, 403))
-        self.assertEqual(self.send(path="/other"), 400)
+            self.assertEqual(self.send(body), 503)
+        self.assertEqual(self.send(path="/other"), 503)
+        self.assertEqual(self.send(job=None), 503)
+        self.assertEqual(self.send(job="invalid"), 503)
         render.assert_not_called()
         for _ in range(4):
             self.assertEqual(self.send(), 200)
+        self.assertEqual(self.send(job=HostedProbeTests.queue_id), 503)
         render.assert_called_once_with(single_deadline=40)
         self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM frames").fetchone()[0], 0)
         self.now = 40
-        self.assertEqual(self.send(), 410)
+        self.assertEqual(self.send(), 503)
         self.assertEqual(self.send("", "/ready", "GET"), 503)
 
     @patch("market_worker.run", side_effect=TimeoutError("private"))
@@ -422,7 +428,7 @@ class LocalDeliveryTests(unittest.TestCase):
     def test_expired_delivery_cannot_acknowledge(self, render):
         render.side_effect = lambda **kwargs: setattr(self, "now", 41)
         self.assertEqual(self.send(), 500)
-        self.assertEqual(self.send(), 410)
+        self.assertEqual(self.send(), 503)
         render.assert_called_once()
 
     @patch("market_worker.run")
@@ -435,3 +441,20 @@ class LocalDeliveryTests(unittest.TestCase):
                 self.send()
         self.assertEqual(self.send(), 200)
         render.assert_called_once()
+
+    def test_delivery_entrypoint_exits_at_deadline(self):
+        import os
+        import salad_delivery
+
+        real_server = salad_delivery.DeliveryServer
+
+        def create(expected, seconds):
+            self.assertEqual(expected, "a" * 64)
+            self.assertEqual(seconds, 10)
+            return real_server(expected, seconds, port=0, clock=Mock(side_effect=[0, 10]))
+
+        with patch.dict(os.environ, {"CR_SECONDS": "10", "CR_DELIVERY_SHA": "a" * 64}), patch.object(
+            salad_delivery, "DeliveryServer", side_effect=create
+        ) as constructor:
+            salad_delivery.run()
+        constructor.assert_called_once()

@@ -18,7 +18,7 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def send_error(self, code, message=None, explain=None):
-        self._reply(code)
+        self._reply(503)
 
     def _reply(self, status):
         body = b'{"ok":true}' if status == 200 else b'{"ok":false}'
@@ -33,26 +33,30 @@ class _Handler(BaseHTTPRequestHandler):
         self._reply(200 if self.path == "/ready" and self.server.remaining() > 0 else 503)
 
     def do_POST(self):
+        # The SDK treats most 4xx responses as successful job output.
+        jobs = self.headers.get_all("Salad-Job-Id", [])
+        if len(jobs) != 1 or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", jobs[0]):
+            return self._reply(503)
         lengths = self.headers.get_all("Content-Length", [])
         if (self.path != "/render" or "Transfer-Encoding" in self.headers
                 or len(lengths) != 1 or not re.fullmatch(r"[1-9][0-9]{0,2}", lengths[0])
                 or self.headers.get_content_type() != "application/json"):
-            return self._reply(400)
+            return self._reply(503)
         size = int(lengths[0])
         body = self.rfile.read(size)
         try:
             pairs = json.loads(body.decode("utf-8"), object_pairs_hook=lambda items: tuple(items))
             if len(body) != size or not isinstance(pairs, tuple) or len(pairs) != 1:
-                return self._reply(400)
+                return self._reply(503)
             key, marker = pairs[0]
             if key != "toolkit_probe" or not isinstance(marker, str):
-                return self._reply(400)
+                return self._reply(503)
             digest = hashlib.sha256(marker.encode("ascii")).hexdigest()
         except (ValueError, TypeError, RecursionError):
-            return self._reply(400)
+            return self._reply(503)
         if not hmac.compare_digest(self.server.expected, digest):
-            return self._reply(403)
-        self._reply(self.server.deliver())
+            return self._reply(503)
+        self._reply(self.server.deliver(jobs[0]))
 
 
 class DeliveryServer(HTTPServer):
@@ -65,6 +69,7 @@ class DeliveryServer(HTTPServer):
         self.expected = expected
         self.clock = clock
         self.deadline = clock() + seconds
+        self.job = None
         self.result = None
         super().__init__(("127.0.0.1", port), _Handler)
 
@@ -75,9 +80,10 @@ class DeliveryServer(HTTPServer):
         # A disconnected SDK must not leak the payload or reset the result.
         pass
 
-    def deliver(self):
-        if self.remaining() <= 0:
-            return 410
+    def deliver(self, job):
+        if self.remaining() <= 0 or self.job not in (None, job):
+            return 503
+        self.job = job
         if self.result is None:
             self.result = 500
             try:

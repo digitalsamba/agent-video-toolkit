@@ -696,6 +696,21 @@ class MarketplaceTests(unittest.TestCase):
             self.storage, "private", job, journal=self.db, clock=self.db.clock))
         with self.assertRaises(ValueError), channel.prepare(job, row, delivery_sha="wrong"):
             self.fail()
+        with self.assertRaises(ValueError), channel.prepare(job, dict(row, provider="vast"), delivery_sha="a" * 64):
+            self.fail()
+        with self.assertRaises(ValueError), self.channel.prepare(
+            self.job, dict(row, job=self.key), delivery_sha="a" * 64
+        ):
+            self.fail()
+        private = RenderJob.resolve(**fixture(), frames=[1])
+        private_key = self.db.submit(private)
+        private_channel = Channel(private, self.root, self.root, PrivateStore(
+            self.storage, "private", private, journal=self.db, clock=self.db.clock))
+        with self.assertRaises(ValueError), private_channel.prepare(
+            private, dict(row, job=private_key), delivery_sha="a" * 64
+        ):
+            self.fail()
+        self.assertFalse(self.storage.items)
         with channel.prepare(job, row, delivery_sha="a" * 64):
             self.assertEqual(channel.env["CR_DELIVERY_SHA"], "a" * 64)
             code = next(data for name, data in self.storage.items.items() if name.endswith("/code"))

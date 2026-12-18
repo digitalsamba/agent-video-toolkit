@@ -297,4 +297,4 @@ CR-COST-006 passed 227 focused tests, including the text and JSON views, concurr
 
 ## Local queue delivery on 18 December
 
-CR-SAL-005 passed 233 focused tests. The [local worker](research/saladcloud.md#loopback-delivery-on-18-december-2026) rejected invalid requests and stale triggers. A dropped HTTP response followed by redelivery made one mocked render call. Separate tests packaged the worker and exercised one upload with Blender and storage doubles. The normal worker continued polling. No SDK installation, hosted queue, group, new credentials or storage activity. CR-SAL-003 remains blocked for live verification.
+CR-SAL-005 passed 234 focused tests. The [local worker](research/saladcloud.md#loopback-delivery-on-18-december-2026) rejected invalid requests and stale triggers. A dropped HTTP response followed by redelivery made one mocked render call. Separate tests packaged the worker and exercised one upload with Blender and storage doubles. The normal worker continued polling. No SDK installation, hosted queue, group, new credentials or storage activity. CR-SAL-003 remains blocked for live verification.

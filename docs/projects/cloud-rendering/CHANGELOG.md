@@ -77,4 +77,4 @@
 * CR-TEST-002 recorded 448 Blender tests passing with local Metal access and 17 Modal tests. PR 440 merged at 6990527. Release remains on hold.
 * After PR 441 merged at cacb812, CR-STOR-011 added a separate expiry pass for external scheduling. 164 focused tests passed including independent command replay. D70.
 * After PR 442 merged at e481dc3, CR-COST-006 added reservation hours, lease gaps, failed-only time and projected compute. D71. 227 focused tests passed and the film estimate matched the previous report.
-* After PR 443 merged at c8419c4, CR-SAL-005 added one-frame loopback delivery. D72. 233 focused tests passed with simulated cloud services.
+* After PR 443 merged at c8419c4, CR-SAL-005 added one-frame loopback delivery. D72. 234 focused tests passed with simulated cloud services.
