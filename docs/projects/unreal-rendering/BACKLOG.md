@@ -32,12 +32,12 @@ Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, 
 
 ## U5  Supervised distribution
 
-READY P0 after U4. Extend tools/unreal_cloud.py and operator docs. Compare U2 serial RunPod, U4 serial candidate and two independently restored concurrent hosts on the same candidate provider. Reuse matched serial measurements. Follow the [comparison protocol](benchmarks/README.md). Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
+DONE P0 after U4. Extend tools/unreal_cloud.py and operator docs. Compare U2 serial RunPod, U4 serial candidate and two independently restored concurrent hosts on the same candidate provider. Reuse matched serial measurements. Follow the [comparison protocol](benchmarks/README.md). Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
 
-Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. Rehearse the operator guide from a clean journal. Evidence pending.
+Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. [Operator steps](PAIR.md) rehearsed from a clean journal. [U5 report](../../unreal/discoveries/concurrent-delivery.md) and [evidence](benchmarks/results/runpod-u5.json) on the pair branch based on 11f8a6d. Two real sites overlapped. Recovered one lost assignment without replacing wide. Cancellation and both deletions verified. 219 Unreal passes, two environment skips, 73 affected Blender passes. Warm delivery faster but more expensive.
 
 ## U6  Provider decision
 
-TODO P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
+READY P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
 
 Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. Evidence pending.

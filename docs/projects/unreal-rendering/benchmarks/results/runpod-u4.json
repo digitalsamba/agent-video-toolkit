@@ -35,7 +35,7 @@
   "reserved_usd": 0.9138095238095238,
   "elapsed_through_deletion_s": 2045.9704928398132,
   "estimated_gpu_and_disk_usd": 0.519340922719524,
-  "provider_billed_usd": null,
+  "provider_billed_usd": 0.5164926659781486,
   "estimated_usd_per_unique_frame": 0.00173113640906508,
   "deleted": true,
   "render_retries": 0,

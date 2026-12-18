@@ -483,6 +483,9 @@ class Studio(unittest.TestCase):
         sha = cloud.add_take(archive, store, take)
         self.assertEqual(sha, studio.digest(archive))
         with zipfile.ZipFile(archive) as reader:
+            for info in reader.infolist():
+                if info.filename.startswith("private-take/"):
+                    self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
             self.assertTrue(all(b"omit-me" not in reader.read(k) for k in reader.namelist()))
             reader.extractall(self.root / "worker")
         replica = self.root / "worker/private-take"

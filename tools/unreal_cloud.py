@@ -907,12 +907,14 @@ def return_sequence(entry, store, arc, expected):
     return accept_sequence(entry, store, parent, arc, take, parent_id=expected)
 
 
-def boot(entry, data):
+def boot(entry, data, *, cancel=None):
     limit = entry["expires"] - 120
+    if cancel is not None:
+        limit = min(limit, entry["started"] + 1200)
     sent = False
     unavailable = 0
     while time.time() < limit:
-        if (HOME / entry["name"]).exists():
+        if (cancel is not None and cancel.exists()) or (HOME / entry["name"]).exists():
             raise InterruptedError("Cancelled")
         try:
             if not sent:
@@ -1040,13 +1042,14 @@ def add_take(target, store, take):
             data = source.read_bytes()
             if hashlib.sha256(data).hexdigest() != h:
                 raise ValueError("Corrupt snapshot object")
-            archive.writestr("private-take/" + h, data)
+            # Stable timestamps let the two workers compare complete bundle hashes.
+            archive.writestr(zipfile.ZipInfo("private-take/" + h), data, zipfile.ZIP_DEFLATED)
     if target.stat().st_size > 24 * 1024**2:
         raise ValueError("Use a volume for compressed bundles larger than 24 MiB")
     return digest(target)
 
 
-def allocate(args, entries):
+def allocate(args, entries, *, pair=None):
     if getattr(args, "reference", False) and not getattr(args, "blank", False):
         raise ValueError("The reference rehearsal needs a blank stage")
     store = getattr(args, "local_store", None)
@@ -1064,11 +1067,20 @@ def allocate(args, entries):
         raise ValueError("Expected private volume ID")
     if not 900 <= args.max_seconds <= 3600 or not 60 <= args.idle_timeout <= 900:
         raise ValueError("Lease must be 900-3600s and idle limit 60-900s")
-    if (
-        any(e["status"] != "terminated" and not provider.rejected(e) for e in entries)
-        or provider.pods()
-    ):
-        raise RuntimeError("Resolve outstanding studio leases first")
+    active = [e for e in entries if e["status"] != "terminated" and not provider.rejected(e)]
+    live = provider.pods()
+    if active or live:
+        if not (
+            pair and len(active) == len(live) == 1
+            and active[0].get("pair") == pair
+            and active[0]["status"] == "allocated"
+            and active[0]["id"] == live[0]["id"]
+            and active[0]["name"] == live[0]["name"]
+            and active[0]["take"] == args.take
+            and not set(active[0]["locations"]).intersection(args.data_center)
+        ):
+            raise RuntimeError("Resolve outstanding studio leases first")
+        check(active[0])
     if provider.api("GET", "global-volumes/" + args.volume)["id"] != args.volume:
         raise ValueError("Unknown global volume")
     plan = quote(args)
@@ -1077,6 +1089,12 @@ def allocate(args, entries):
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "worker.zip"
         sha = bundle(target, worker=True)["sha256"]
+        if pair:
+            with zipfile.ZipFile(target, "a") as archive:
+                helper = EXAMPLE / "pair_pixels.py"
+                if helper.is_symlink() or not helper.is_file():
+                    raise ValueError("Missing or linked transfer helper")
+                archive.writestr(zipfile.ZipInfo("tools/pair_pixels.py"), helper.read_bytes())
         if store is not None:
             sha = add_take(target, store, args.take)
         data = target.read_bytes()
@@ -1100,6 +1118,8 @@ def allocate(args, entries):
         ceiling=args.max_hourly_usd,
         reserved_usd=amount,
     )
+    if pair:
+        entry.update(pair=pair, bundle_sha256=sha)
     request = body(args, entry, sha)
     ledger = HOME / "pod-receipts.json"
     try:
@@ -1125,6 +1145,8 @@ def allocate(args, entries):
             entry["status"] = "allocated"
             write(ledger, entries)
         check(entry)
+        if pair:
+            return entry, data
         timings = boot(entry, data)
         check(entry)
         entry.update(status="ready", **timings)

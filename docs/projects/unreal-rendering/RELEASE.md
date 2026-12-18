@@ -1,6 +1,6 @@
 # Evidence required for release
 
-Two separate serial hosts verified. Distributed release pending. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
+Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](../../unreal/discoveries/concurrent-delivery.md) and [operator guide](PAIR.md), pair branch based on 11f8a6d. The combined economic target was missed. Portability remains unproven. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
 
 ## Supervised core through U5
 
@@ -8,10 +8,10 @@ Two separate serial hosts verified. Distributed release pending. Link a revision
 - [x] U2 private Linux restore, reference renders, chart, edit and teardown checks pass. See [U2 results](../../unreal/discoveries/runpod-reference.md), [procedure](benchmarks/reference.md) and pinned worker hashes. U2 posted USD 0.305750.
 - [x] U3 crash, duplicate, retry, cancellation, commitment and cleanup tests pass. [Offline evidence](RECOVERY.md) on the U3 branch based on 7f6dbe7.
 - [x] U4 second host passed the same reference and failure drills within approved limits. [Evidence on the qualification branch based on c664ba7](../../unreal/discoveries/second-host.md).
-- [ ] U5 two hosts overlap, a lost assignment recovers, all accepted intact setups survive and every selected frame appears once in the correct order. Review all three seams, sound and final movie.
-- [ ] Compare the three configurations in the [benchmark protocol](benchmarks/README.md). Record the economic outcome separately from functional acceptance. Claim the goal achieved only if both delivered cost and elapsed time fall at equal quality beyond measurement uncertainty.
-- [ ] Show cold and warm serial and distributed cost per delivered frame, elapsed time, estimate error and limitations. Separate estimates from bills. Verify no remaining rentals, temporary grants or remote trial data. Keep unresolved charges reserved.
-- [ ] Publish tested setup, dry run, recovery, cancellation and audit instructions. Confirm existing studio and affected Blender suites, document skips and resolve critical defects.
+- [x] U5 two hosts overlap, a lost assignment recovers, all accepted intact setups survive and every selected frame appears once in the correct order. Review all three seams, sound and final movie.
+- [x] Compare the three configurations in the [benchmark protocol](benchmarks/README.md). Record the economic outcome separately from functional acceptance. Claim the goal achieved only if both delivered cost and elapsed time fall at equal quality beyond measurement uncertainty.
+- [x] Show cold and warm serial and distributed cost per delivered frame, elapsed time, estimate error and limitations. Separate estimates from bills. Verify no remaining rentals, temporary grants or remote trial data. Keep unresolved charges reserved.
+- [x] Publish tested setup, dry run, recovery, cancellation and audit instructions. Confirm existing studio and affected Blender suites, document skips and resolve critical defects.
 
 ## Separate portability claim
 

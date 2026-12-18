@@ -10,3 +10,9 @@
 8. **U2 transfer.** Prefer serial resumable reads over parallel exec requests after HTTP 429 responses. This trades throughput for recoverability. Before U5 evaluate private bulk transport with equivalent integrity checks and explicit transfer permission.
 9. **U4 host selection.** Use a different Secure data centre to prove physical separation while retaining the approved private engine path. Reject a lower advertised rate when host trust, staging or graphics remain unresolved. Revisit at U6 with evidence for a specific operator and transfer route. See [economics](benchmarks/providers.md).
 10. **U4 recovery boundary.** Preserve the approved U2 store. Restore separate disposable copies for each drill and each cold editor. Cancel by stopping the single assigned editor and discard partial output. This costs startup time and avoids unsafe in-place recovery. Revisit when U5 can retain previously validated setups independently.
+
+## 18 December 2026, U5
+
+11. **Bounded sibling admission.** The individual command still rejects outstanding workers. Only the supervised pair controller can admit a second worker, under the same lock, job and take, with a separate site and receipt. Parallel boot avoids serial staging. Keep the existing JSON spending ledger alongside a new SQLite attempt journal. Revisit for larger fleets.
+12. **Cache-aware return.** Private exec avoids exposing ports and granting storage access. Compare decoded RGBA tiles with the verified U2 edit and validate full SHA256 per reconstructed frame. This trades controller CPU for fewer bytes and excludes first-time renders. Revisit for high change rates or a qualified private bulk path.
+13. **One warm editor by default.** The pair saved time at a premium. Revisit with a representative film workload and comparable host performance. See [measurements](../../unreal/discoveries/concurrent-delivery.md).
