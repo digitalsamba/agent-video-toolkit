@@ -82,22 +82,39 @@ class OperatorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 rehearse(**{**self.params, **change}, approval_digest=digest)
 
-    def test_cli_preview_and_complete(self):
+    def cli(self, job, scenario, ceiling, digest=None, code=0):
         with tempfile.TemporaryDirectory() as folder:
-            job, offer = Path(folder) / "job", Path(folder) / "offer"
-            job.write_text(self.job.json_text)
+            path, offer = Path(folder) / "job", Path(folder) / "offer"
+            path.write_text(job.json_text)
             offer.write_text(json.dumps(self.offer))
-            args = ["blender_render.py", "batch", "rehearse", str(job), "--offer", str(offer),
-                    "--ceiling-usd", "1", "--expires", self.offer["expires"]]
-            for preview in (True, False):
-                with (patch("sys.argv", args), patch("builtins.print") as output,
-                      patch("blender_operator.rehearse", side_effect=lambda *a: rehearse(*a, clock=self.params["clock"])),
-                      self.assertRaises(SystemExit) as exit):
-                    blender_render.main()
-                self.assertEqual(exit.exception.code, 0)
-                result = json.loads(output.call_args.args[0])
-                self.assertTrue(result["simulation"])
-                self.assertEqual(result["preview"], preview)
-                args.extend(["--approve-simulation", result["request_sha256"]])
-            self.assertEqual(result["state"], "COMPLETED")
-            self.assertEqual(set(Path(folder).iterdir()), {job, offer})
+            args = ["blender_render.py", "batch", "rehearse", str(path), "--offer", str(offer),
+                    "--ceiling-usd", str(ceiling), "--expires", self.offer["expires"], "--scenario", scenario]
+            if digest is not None:
+                args.extend(["--approve-simulation", digest])
+            with (patch("sys.argv", args), patch("builtins.print") as output,
+                  patch("blender_operator.rehearse", side_effect=lambda *a: rehearse(*a, clock=self.params["clock"])),
+                  self.assertRaises(SystemExit) as exit):
+                blender_render.main()
+            self.assertEqual(exit.exception.code, code)
+            self.assertEqual(set(Path(folder).iterdir()), {path, offer})
+            return json.loads(output.call_args.args[0])
+
+    def test_cli_preview_and_complete(self):
+        for scenario, state in (("complete", "COMPLETED"), ("cancel", "CANCELLED")):
+            preview = self.cli(self.job, scenario, 1)
+            self.assertTrue(preview["preview"])
+            result = self.cli(self.job, scenario, 1, preview["request_sha256"])
+            self.assertTrue(result["simulation"])
+            self.assertFalse(result["preview"])
+            self.assertEqual(result["state"], state)
+
+    def test_cli_refusals(self):
+        self.assertIn("error", self.cli(self.job, "complete", 1, "wrong", code=2))
+        preview = self.cli(self.job, "recover", 0.25)
+        refused = self.cli(self.job, "recover", 0.25, preview["request_sha256"], code=2)
+        self.assertIn("Replacement refused", refused["error"])
+        self.data["execution"]["max_retries"] = 0
+        job = RenderJob.resolve(**self.data, frames=[1])
+        preview = self.cli(job, "recover", 1)
+        failed = self.cli(job, "recover", 1, preview["request_sha256"], code=2)
+        self.assertEqual(failed["state"], "FAILED")

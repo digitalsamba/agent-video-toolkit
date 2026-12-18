@@ -426,7 +426,10 @@ def main(args):
                 args.expires, args.scenario, args.approve_simulation,
             )
             print(json.dumps(result, indent=2, allow_nan=False))
-            return 2 if result.get("state") == "FAILED" else 0
+            if result["preview"]:
+                return 0
+            expected = "CANCELLED" if args.scenario == "cancel" else "COMPLETED"
+            return 0 if result["state"] == expected and result["active_workers"] == 0 else 2
         elif args.action == "retention":
             from blender_storage import retention_report
 
