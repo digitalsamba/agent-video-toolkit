@@ -6,3 +6,7 @@
 !/projects/cloud-rendering/**/
 !/projects/cloud-rendering/**/*.md
 !/projects/cloud-rendering/benchmarks/results/*.json
+!/projects/unreal-rendering/
+/projects/unreal-rendering/**
+!/projects/unreal-rendering/**/
+!/projects/unreal-rendering/**/*.md

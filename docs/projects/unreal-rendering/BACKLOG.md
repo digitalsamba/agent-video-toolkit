@@ -1,0 +1,43 @@
+# Unreal work and acceptance
+
+Each U number is a phase and a stable task. Track evidence and PR references here as each goal lands. Pending entries have no execution evidence yet.
+
+## U0  Inventory
+
+DONE P0. No dependencies. [Review](../../unreal/discoveries/offline-rendering.md) at 39c46c7 identifies existing paths, gaps and timing limits. Baseline 174 passed, six skipped. Scope and gates recorded in SPEC.md and RELEASE.md.
+
+## U1  Offline shot plan
+
+READY P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. Produce a documented dry run with JSON and a readable summary. Use the existing wide, insert and return example in [HD ranges](../../unreal/discoveries/hd-ranges.md).
+
+Pass when all 300 story indices map once, the eight selected insert frames use the correct offsets, and handles and unused frames are priced separately. Test invalid cuts, missing dependencies, unsafe history, bounds and snapshot drift. Swapping provider preferences must preserve render identity. Run without editor, credentials, network or billing. Evidence pending.
+
+## U2  Local reference
+
+TODO P0 after U1. Use tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Use an existing authorised editor. Check optional test dependencies and explain skips.
+
+Pass with a clean restore, repeated cold and warm renders, chart results, exact edit mapping and decoded movie with sync checks. Compare full sequences with trimmed renders across all three cuts. Establish tolerances before any cloud comparison. Document any preset or setup that must stay on one machine. Evidence pending.
+
+## U3  Recovery without rentals
+
+TODO P0 after U1. Exercise the SPEC journal through the Unreal controller and simulated adapters. Review tools/blender_state.py, tools/blender_budget.py and tools/blender_queue.py before extracting any shared function. Add tests under tests/python.
+
+Pass with two fake workers, process restart between publication and journal update, expired and duplicate leases, corrupt or missing output, GPU failure, cancellation, retry exhaustion, budget refusal and failed cleanup. Preserve valid setup hashes and reject stale publication. Verify no real start or transfer. Run affected Blender tests. Evidence pending.
+
+## U4  Private Linux qualification
+
+TODO P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Use a second host relative to the prior studio observation.
+
+Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, interrupted save and request loss on a disposable copy. Demonstrate cancellation, recovery from the last verified snapshot, resource audit and cost reconciliation. Hold distribution if visual or recovery checks fail. Evidence pending.
+
+## U5  Supervised distribution
+
+TODO P1 after U4. Extend tools/unreal_cloud.py and operator docs. Run the same edit serially and across two independently restored hosts. Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
+
+Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. Rehearse the operator guide from a clean journal. Evidence pending.
+
+## U6  Provider decision
+
+TODO P1 after U5. Add a dated evidence matrix under benchmarks. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
+
+Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. Evidence pending.

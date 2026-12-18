@@ -113,6 +113,8 @@ Epic changed source-sharing terms in 5.9. Fork notices, release forms, Engine Pr
 
 [Fab Standard](https://www.fab.com/eula) allows incorporation and private collaboration subject to terms. Check each listing, Reference Only limitations, attribution and other licences. Do not publish standalone assets. Check [MetaHuman terms](https://www.metahuman.com/license), performer permission, voice and likeness rights, AI training restrictions and plugin seats separately. Directing a scene is distinct from training a model. Keep restricted inputs and screenshots away from external inference until rights are clear.
 
+For batch delivery, follow the [offline Movie Render Queue goals](projects/unreal-rendering/ROADMAP.md). Keep interactive authoring on one host.
+
 ## What to do next
 
 1. Repeat the idle and interrupted save checks on another host. Test a network loss during a request. Require an explicit private deployment decision before a paid test.

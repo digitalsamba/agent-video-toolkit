@@ -1,0 +1,10 @@
+# Open risks
+
+| Risk | Likelihood | Impact | Mitigation and task |
+| --- | --- | --- | --- |
+| History or exposure jump | Medium | High | Reference repeats, chart and seam review U2 U4 |
+| Restore misses plugins or private content | Medium | High | Clean restore and dependency checks U1 U2 |
+| Stale output or surviving rental | Medium | High | Lease fencing, expiry and independent audit U3 U4 |
+| Cold staging dominates | High | Medium | Compare warm serial delivery U5 |
+| Host lacks graphics or authorised engine access | Medium | High | Reject before transfer U4 U6 |
+| Tiny edit misprices a film | High | High | Require a representative shot mix U5 |
