@@ -10,3 +10,4 @@
 /projects/unreal-rendering/**
 !/projects/unreal-rendering/**/
 !/projects/unreal-rendering/**/*.md
+!/projects/unreal-rendering/benchmarks/results/runpod-u2.json

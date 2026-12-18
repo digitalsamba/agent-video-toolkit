@@ -10,3 +10,5 @@
 | Tiny edit misprices a film | High | High | Require a representative shot mix U5 |
 | Recipe misses external references | Medium | High | Verify actual editor dependencies and clean restore U2 |
 | Simulation passes while live cleanup fails | Medium | High | Verify independent expiry and provider receipts before scaling U2 U4 |
+| Returning PNGs costs more time than rendering | High | High | U2 observed throttling. Compare private bulk delivery and account for overlap U4 U5 |
+| Provider billing delayed | Medium | Medium | Retain lease and request reserves until reconciled U2 U4 |

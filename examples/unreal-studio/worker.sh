@@ -24,7 +24,12 @@ trap 'echo engine > startup-failed; sleep 40' ERR
 python3 /opt/toolkit/examples/unreal-studio/restore_engine.py --cache "/vault/epic-$1" --out "$HOME/UnrealEngine" --prefetch
 STUDIO
 wait "$packages"
-exec "${as_editor[@]}" /bin/bash -se -- "$2" "$4" "$5" "${6:-no}" <<'STUDIO'
+if [[ "${7:-no}" == reference ]]; then
+    apt-get install -y --no-install-recommends python3-venv
+    "${as_editor[@]}" python3 -m venv --system-site-packages /home/ue4/reference-env
+    "${as_editor[@]}" /home/ue4/reference-env/bin/python -m pip install --only-binary=:all: --disable-pip-version-check numpy==2.4.6 OpenEXR==3.5.5
+fi
+exec "${as_editor[@]}" /bin/bash -se -- "$2" "$4" "$5" "${6:-no}" "${7:-no}" <<'STUDIO'
 exec >>studio.log 2>&1
 phase=graphics
 trap 'echo "$phase" > startup-failed; sleep 40' ERR
@@ -51,6 +56,14 @@ if [[ "$4" = yes ]]; then
 fi
 python3 "$t/unreal_controller.py" --project film start "${opts[@]}" --idle-timeout "$2" --max-seconds "$3"
 trap - ERR
+# A supervised reference can restart the editor on clean copies. The outer
+# timeout and stopAt still apply. The controller must keep renewing the hold.
+if [[ "$1" = blank && "$5" = reference ]]; then
+    while test -f reference-active && (( $(date +%s) - $(stat -c %Y reference-active) < $2 )); do
+        sleep 5
+    done
+    exit 0
+fi
 # Returning a sequence from a restored take never writes to the shared volume.
 if test "$1" != blank && test -f return-request; then
     arc=$(cat return-request)

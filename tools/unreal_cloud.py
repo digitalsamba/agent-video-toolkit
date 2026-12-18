@@ -104,6 +104,7 @@ def body(args, entry, sha):
             str(args.idle_timeout),
             str(args.max_seconds),
             "yes" if getattr(args, "distance_fields", False) else "no",
+            *(["reference"] if getattr(args, "reference", False) else []),
         ],
     )
 
@@ -1046,6 +1047,8 @@ def add_take(target, store, take):
 
 
 def allocate(args, entries):
+    if getattr(args, "reference", False) and not getattr(args, "blank", False):
+        raise ValueError("The reference rehearsal needs a blank stage")
     store = getattr(args, "local_store", None)
     if store is None and getattr(args, "allow_upload", False):
         raise ValueError("Supply --local-store when allowing a startup upload")
@@ -1090,6 +1093,7 @@ def allocate(args, entries):
         volume=args.volume,
         take=args.take,
         distance_fields=getattr(args, "distance_fields", False),
+        reference=getattr(args, "reference", False),
         rate=plan["gpu_usd_h"],
         model=plan["model"],
         locations=plan["eligible"],
@@ -1151,6 +1155,8 @@ def main():
     source.add_argument("--take")
     source.add_argument("--blank", action="store_true")
     p.add_argument("--distance-fields", action="store_true")
+    p.add_argument("--reference", action="store_true",
+                   help="Prepare the blank Linux reference worker for supervised restarts")
     p.add_argument("--local-store", type=Path, help="Restore --take from this private store")
     p.add_argument("--allow-upload", action="store_true")
     p.add_argument("--idle-timeout", type=int, default=600)
@@ -1300,7 +1306,11 @@ def main():
             not entry["take"] or entry["take"] != decision["snapshot"]
         ):
             raise ValueError("Restore the selected snapshot first")
-        check(entry)
+        pod_state = check(entry)
+        if args.op == "status" and entry.get("reference"):
+            # The initial editor exits before the two independent restores.
+            return dict(status=pod_state, name=entry["name"], deadline=entry["deadline"],
+                        reference=True, region=entry["region"])
         if args.op == "dialogue":
             return dialogue_shot(entry, args, scene, data)
         if args.op == "perform":

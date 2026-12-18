@@ -9,3 +9,5 @@
 18 December 2026. U1 added a [provider comparison](benchmarks/providers.md), a pinned synthetic recipe and a one or two worker dry run. Six new tests passed. U3 is ready.
 
 18 December 2026. U3 added controller simulation, persistent setup recovery, cancellation and simulated spending limits. Ten recovery tests and 47 related Blender tests passed. Recorded USD 5 total project ceiling. No spend.
+
+18 December 2026. U2 verified the private RunPod baseline. All 90 chart checks and five 300-frame edits passed. Added a supervised reference client, local verifier and [trial record](benchmarks/results/runpod-u2.json). Recorded HTTP 429 recovery, verified deletion and retained pending billing exposure. 205 offline checks passed and two skipped.

@@ -34,6 +34,11 @@ WORKER_PAYLOAD = PAYLOAD + (
     "examples/unreal-studio/stage_image.py",
     "examples/unreal-studio/product.json",
     "examples/unreal-studio/lighting.json",
+    "examples/unreal-studio/check_linear.py",
+    "examples/unreal-studio/shot-plan.json",
+    "examples/unreal-studio/reference.py",
+    "lib/unreal_studio/shot_plan.py",
+    "lib/unreal_studio/edit.py",
 )
 
 

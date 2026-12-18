@@ -82,7 +82,7 @@ class Studio(unittest.TestCase):
         result = smoke.bundle(first, worker=True)
         self.assertEqual(result, smoke.bundle(self.root / "second.zip", worker=True))
         with zipfile.ZipFile(first) as archive:
-            self.assertEqual(len(archive.namelist()), 18)
+            self.assertEqual(len(archive.namelist()), 23)
             self.assertTrue(
                 all(
                     k.endswith((".py", ".uproject", ".json"))
