@@ -433,4 +433,4 @@ python3 examples/unreal-studio/cache_editor.py "${SOURCE:?}" "${TARGET:?}"
 python3 examples/unreal-studio/cache_editor.py "$SOURCE" "$TARGET" --copy
 ```
 
-A retry reuses completed layers. Use a fresh directory after corruption. Supply TARGET to restore_engine.py as its cache. This subset cannot run as a container or pass a full image audit. No endpoint, credentials or provider are configured by the script. See [cost and shutdown constraints](../../docs/unreal/discoveries/vast-cache.md).
+Use a private POSIX filesystem supporting file and directory sync. A hard interruption can strand up to 13.4 GB in a .editor-copy- directory. Confirm the writer has exited and inspect the abandoned directory before clearing it. The helper blocks further copying until it is gone. A retry reuses completed layers. Use a fresh directory after corruption. Supply TARGET to restore_engine.py as its cache. This subset cannot run as a container or pass a full image audit. No endpoint, credentials or provider are configured by the script. See [cost and shutdown constraints](../../docs/unreal/discoveries/vast-cache.md).

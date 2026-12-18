@@ -67,6 +67,15 @@ class EditorCache(unittest.TestCase):
         with self.assertRaises(ValueError):
             editor.cache(self.source, self.target, copy=True)
 
+    def test_abandoned_copy_blocks_retry_without_deleting_it(self):
+        stale = self.target / ".editor-copy-old"
+        stale.mkdir()
+        (stale / "part").write_bytes(b"partial")
+        with self.assertRaisesRegex(ValueError, "abandoned"):
+            editor.cache(self.source, self.target, copy=True)
+        self.assertEqual((stale / "part").read_bytes(), b"partial")
+        self.assertEqual(list(self.target.iterdir()), [stale])
+
     def test_refuse_wrong_manifest(self):
         (self.source / "manifest.json").write_bytes(b"{}")
         with self.assertRaises(ValueError):

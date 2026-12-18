@@ -18,4 +18,4 @@
 
 18 December 2026. U6 closed by [provider assessment](../../unreal/discoveries/provider-eligibility.md). Added cloud tier verification and offline refusal coverage. 223 Unreal passes, two environment skips and 73 Blender passes. No spend.
 
-18 December 2026. U7 added a read-only contract screen and incremental private editor cache copy. [U7 evidence](../../unreal/discoveries/vast-cache.md). No rental. U5 billing refreshed. 228 Unreal passes, two environment skips and 73 Blender passes.
+18 December 2026. U7 added a read-only contract screen and incremental private editor cache copy. [U7 evidence](../../unreal/discoveries/vast-cache.md). No rental. U5 billing refreshed. 229 Unreal passes, two environment skips and 73 Blender passes.

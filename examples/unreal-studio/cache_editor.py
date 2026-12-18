@@ -8,11 +8,24 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import tempfile
 
 from restore_engine import EDITOR_LAYERS, PIN
 from stage_image import transfer, verified
+
+
+def publish(part, dest):
+    # Flush file data and persist each rename before publishing the next object.
+    with part.open("rb+") as stream:
+        os.fsync(stream.fileno())
+    os.replace(part, dest)
+    fd = os.open(dest.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def cache(source, target, *, copy=False):
@@ -52,7 +65,13 @@ def cache(source, target, *, copy=False):
                   missing_layers=len(missing), copied_bytes=0, ready=published)
     if not copy or published:
         return result
-    with tempfile.TemporaryDirectory(dir=target) as work:
+    if not hasattr(os, "O_DIRECTORY"):
+        raise ValueError("Copy requires directory sync support")
+    if any(p.name.startswith(".editor-copy-") for p in target.iterdir()):
+        raise ValueError("Inspect abandoned editor copy before retry")
+    if shutil.disk_usage(target).free < pending:
+        raise ValueError("Insufficient cache space")
+    with tempfile.TemporaryDirectory(dir=target, prefix=".editor-copy-") as work:
         part = Path(work) / "part"
         for sha, size in missing.items():
             src = source / sha
@@ -62,11 +81,11 @@ def cache(source, target, *, copy=False):
                 transfer(stream, part, size, sha)
             if not verified(part, size, sha):
                 raise ValueError("Layer readback failed")
-            os.replace(part, target / sha)
+            publish(part, target / sha)
         part.write_bytes(raw)
         if not verified(part, len(raw), PIN):
             raise ValueError("Manifest readback failed")
-        os.replace(part, manifest)
+        publish(part, manifest)
     result.update(copied_bytes=pending, ready=True)
     return result
 
@@ -80,4 +99,5 @@ if __name__ == "__main__":
     try:
         print(json.dumps(cache(args.source, args.target, copy=args.copy)))
     except (OSError, ValueError) as exc:
-        parser.exit(1, f"Cache check failed ({type(exc).__name__})\n")
+        reason = str(exc) if type(exc) is ValueError else type(exc).__name__
+        parser.exit(1, f"Cache check failed ({reason})\n")
