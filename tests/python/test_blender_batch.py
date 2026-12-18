@@ -245,22 +245,26 @@ class DistributedTests(unittest.TestCase):
     "Blender and FFmpeg required",
 )
 class AssemblyTests(unittest.TestCase):
+    def prepare_held_job(self, tmp):
+        src = Path(tmp) / "spec.json"
+        spec = tiny_spec()
+        spec["score"] = [{"from": 0, "to": 0.25, "mood": "calm"}]
+        src.write_text(json.dumps(spec))
+        root = Path(tmp) / "job"
+        local = config()
+        local["frames"] = [1, 3, 4, 6]
+        local["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
+                                  project_budget_usd=0)
+        job = prepare(src, root, local)
+        return root, job
+
     def test_held_poses_across_cut(self):
         from contextlib import closing
         from blender_dispatch import assemble, reference_run
         from blender_state import Journal
 
         with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp) / "spec.json"
-            spec = tiny_spec()
-            spec["score"] = [{"from": 0, "to": 0.25, "mood": "calm"}]
-            src.write_text(json.dumps(spec))
-            root = Path(tmp) / "job"
-            local = config()
-            local["frames"] = [1, 3, 4, 6]
-            local["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
-                                      project_budget_usd=0)
-            job = prepare(src, root, local)
+            root, job = self.prepare_held_job(tmp)
             with closing(Journal(root / "reference.sqlite")) as db:
                 self.assertEqual(reference_run(job, root, db)["valid"], 4)
                 with self.assertRaisesRegex(ValueError, "complete timeline"):
@@ -278,6 +282,56 @@ class AssemblyTests(unittest.TestCase):
                 self.assertEqual((video["nb_frames"], video["r_frame_rate"]), ("6", "24/1"))
                 self.assertFalse((root / "film.mp4").exists())
 
+    def test_controller_hold_playback(self):
+        import argparse
+        from contextlib import closing, redirect_stdout
+        import io
+        import subprocess
+
+        from blender_batch import add_parser, main
+        from blender_dispatch import dispatch
+        from blender_state import Journal
+        from blender_storage import Outputs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "controller"
+            store.mkdir()
+            journal = store / "state.db"
+            root, job = self.prepare_held_job(tmp)
+
+            # Distinct grey levels make one misplaced frame visible even after lossy encoding.
+            def swatch(msg):
+                n = msg["frame"]
+                path = store / f"{n}.png"
+                Image.new("RGB", (96, 64), (36 * n,) * 3).save(path)
+                return dict(path=str(path), frame=n)
+
+            with closing(Journal(journal)) as db:
+                key = db.submit(job)
+                dispatch(db, job, Outputs(store, job), [SimpleNamespace(render=swatch)], reference=True)
+                db.complete(key)
+
+            parser = argparse.ArgumentParser()
+            add_parser(parser.add_subparsers())
+            args = parser.parse_args(["batch", "assemble", str(root / "job.json"),
+                                      "--journal", str(journal), "--hold", "2"])
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(main(args), 0)
+            film = Path(json.loads(output.getvalue())["output"])
+            raw = subprocess.check_output([
+                "ffmpeg", "-v", "error", "-xerror", "-i", film, "-pix_fmt", "gray", "-f", "rawvideo", "-"
+            ])
+            size = 96 * 64
+            self.assertEqual(len(raw), 6 * size)
+            for i, pose in enumerate([1, 1, 3, 4, 4, 6]):
+                frame = raw[i * size:(i + 1) * size]
+                self.assertAlmostEqual(sum(frame) / size, 36 * pose, delta=4, msg=f"frame {i + 1}")
+            streams = json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-show_streams", "-of", "json", film
+            ]))["streams"]
+            self.assertCountEqual([s["codec_type"] for s in streams], ["video", "audio"])
+            for stream in streams:
+                self.assertAlmostEqual(float(stream["duration"]), 0.25, delta=0.02)
 
     def test_real_animation_repair_and_audio(self):
         import subprocess
