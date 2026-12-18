@@ -205,3 +205,11 @@ CR-CORE-010 after PR 427. The [synthetic exercise](OPERATIONS.md#rehearse-a-dura
 Both Salad and Vast fixtures discarded the reply after the first complete intent transfer. The controller had no submission marker until an identical retry succeeded. The receiver refused truncated copies, a receipt with a different hold, a conflicting replay and an intent replay after receipt publication. An identical receipt retry passed. After removal of the source journals, fresh processes reopened and verified both phases on the independent host. Temporary host files were removed. Local fault injection verified refusal on file and directory sync failure, including recovery when publication preceded the failed directory sync.
 
 D57 covers process restart and loss of the source directory. The receiver host stayed online. The lost reply was simulated at the sender. The exercise cannot prove power-loss durability, recovery from storage loss, provider acceptance or safe live dispatch. The separate Linux operator path still needs authenticated, minimal live records and a policy for unresolved submissions.
+
+## Minimal handoff on 18 December
+
+CR-CORE-011 after PR 428. The approved independent Linux receiver repeated the synthetic exercise with compact JSON. The primary verified the reader digest. Each provider used 13 fresh SSH connections. The Salad fixture transferred 212 bytes for intent and 259 for receipt. The Vast fixture transferred 211 and 258 bytes respectively. Counts exclude SSH overhead and repeated attempts.
+
+Both trials rejected truncated transfers, changed job bindings, deadlines and held amounts, invalid synthetic receipts and an intent replay after receipt publication. Lost acknowledgement blocked simulated dispatch. Exact retries passed. Fresh processes verified both records after removal of the local test databases. Temporary remote files were removed. No journal, asset, account credential or project document went to the receiver. Local tests also blocked rendering on a missing receipt acknowledgement and rejected unexpected fields, malformed amounts and duplicate keys.
+
+D58 supersedes the earlier snapshot format for this private rehearsal only. No live provider launch or deletion was exercised. Real account scope, receipt provenance and scheduling still require independent checks.

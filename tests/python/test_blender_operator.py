@@ -39,7 +39,8 @@ class OperatorTests(unittest.TestCase):
             steps = result["progress"]
             self.assertEqual([s["action"] for s in steps],
                              ["submit", "lost", "cleanup", "resume", "first_batch", "cleanup"])
-            self.assertTrue(all(steps[i]["intent_acknowledged"] for i in (0, 3)))
+            self.assertTrue(all(steps[i]["intent_acknowledged"] and steps[i]["receipt_acknowledged"]
+                                for i in (0, 3)))
             self.assertEqual(steps[3]["counts"], {"COMPLETED": 1, "RETRY_PENDING": 1, "PENDING": 2})
             self.assertEqual(steps[-1]["retries"], 1)
             self.assertEqual(steps[-1]["outstanding"], 0)
@@ -64,13 +65,28 @@ class OperatorTests(unittest.TestCase):
 
         def replay(*args, **kwargs):
             replies.append(actual(*args, **kwargs))
-            return replies[0]
+            return replies[0] if len(replies) == 3 else replies[-1]
 
         with patch("blender_operator.subprocess.run", side_effect=replay):
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 self.simulate()
-        self.assertEqual(len(replies), 2)
-        self.assertNotEqual(replies[0].stdout, replies[1].stdout)
+        self.assertEqual(len(replies), 3)
+        self.assertNotEqual(replies[0].stdout, replies[2].stdout)
+
+    def test_missing_receipt_ack_blocks_render(self):
+        import subprocess
+
+        actual = subprocess.run
+
+        def lose_reply(*args, **kwargs):
+            if (Path(kwargs["cwd"]) / "receipt.json").exists():
+                raise subprocess.TimeoutExpired("reader", 10)
+            return actual(*args, **kwargs)
+
+        with (patch("blender_operator.subprocess.run", side_effect=lose_reply),
+              patch("blender_operator._simulate", side_effect=AssertionError)):
+            with self.assertRaisesRegex(ValueError, "during receipt"):
+                self.simulate()
 
     def test_changed_intent_blocks_submission(self):
         from contextlib import closing

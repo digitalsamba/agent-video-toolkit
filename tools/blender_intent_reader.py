@@ -1,84 +1,90 @@
 """Private subprocess for synthetic marketplace rehearsals. Standard library only."""
 
-from contextlib import closing
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
-import sqlite3
+import re
 import sys
 import tempfile
 
-
-def _reservation(path, phase):
-    uri = path.resolve().as_uri() + "?mode=ro&immutable=1"
-    with closing(sqlite3.connect(uri, uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        rows = db.execute(
-            """SELECT w.state, w.handle, s.worker, w.id, w.job, w.provider, w.gpu, w.reserved,
-                      w.started, w.deadline, j.picture, j.document
-               FROM workers w JOIN jobs j ON j.id=w.job
-               LEFT JOIN market_submissions s ON s.worker=w.id WHERE w.state!='CLOSED'"""
-        ).fetchall()
-        if len(rows) != 1:
-            raise ValueError("Expected one outstanding reservation")
-        identity = dict(rows[0])
-        state = identity.pop("state")
-        handle = identity.pop("handle")
-        marker = identity.pop("worker")
-        if phase == "intent":
-            valid = state == "INTENT" and handle is None and marker is None
-        else:
-            valid = state == "PROVISIONING" and handle == "simulation-" + identity["id"] and marker == identity["id"]
-        if not valid or identity["reserved"] < 0:
-            raise ValueError("Invalid simulation phase")
-    return identity
+LIMIT = 1024
 
 
-def _digest(path):
+def encode(record):
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
+
+
+def validate(data, phase):
+    if phase not in ("intent", "receipt") or len(data) > LIMIT:
+        raise ValueError("Invalid synthetic record")
+    record = json.loads(data.decode("ascii"))
+    fields = {"format", "worker", "provider", "binding", "deadline_us", "held_micro_usd"}
+    if phase == "receipt":
+        fields.add("receipt")
+    if (not isinstance(record, dict) or set(record) != fields or encode(record) != data
+            or record["format"] != "simulation-v1" or record["provider"] not in ("salad", "vast")
+            or not re.fullmatch("studio-[a-f0-9]{16}", record["worker"])
+            or not re.fullmatch("[a-f0-9]{64}", record["binding"])):
+        raise ValueError("Invalid synthetic record")
+    for field in ("deadline_us", "held_micro_usd"):
+        if type(record[field]) is not int or not 0 <= record[field] < 2**63:
+            raise ValueError("Invalid synthetic limits")
+    if record["deadline_us"] == 0:
+        raise ValueError("Missing deadline")
+    if phase == "receipt" and record.pop("receipt") != "simulation-" + record["worker"]:
+        raise ValueError("Invalid synthetic receipt")
+    return record
+
+
+def _read(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Expected a regular file")
     with path.open("rb") as stream:
-        digest = sha256()
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        data = stream.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        raise ValueError("Synthetic record too large")
+    return data
+
+
+def _verify(path, phase, expected):
+    data = _read(path)
+    digest = sha256(data).hexdigest()
+    if expected is not None and digest != expected:
+        raise ValueError("Record mismatch")
+    identity = validate(data, phase)
+    if phase == "receipt" and identity != validate(_read(Path("intent.json")), "intent"):
+        raise ValueError("Receipt does not match intent")
+    return sha256((identity["worker"] + digest).encode("ascii")).hexdigest()
 
 
 def acknowledge():
-    path = Path("intent.sqlite")
-    worker = _reservation(path, "intent")["id"]
-    return sha256((worker + _digest(path)).encode("ascii")).hexdigest()
+    phase = "receipt" if Path("receipt.json").exists() else "intent"
+    return _verify(Path(phase + ".json"), phase, None)
 
 
 def durable(phase, expected, stream=None):
     """One trusted synthetic reservation per private directory on a POSIX host."""
     if phase not in ("intent", "receipt") or Path.cwd().stat().st_mode & 0o077:
         raise ValueError("Expected a private rehearsal directory and known phase")
-    destination = Path(phase + ".sqlite")
-
-    def verify(path):
-        if path.is_symlink() or _digest(path) != expected:
-            raise ValueError("Snapshot mismatch")
-        identity = _reservation(path, phase)
-        if phase == "receipt" and identity != _reservation(Path("intent.sqlite"), "intent"):
-            raise ValueError("Receipt does not match intent")
-        return sha256((identity["id"] + expected).encode("ascii")).hexdigest()
+    destination = Path(phase + ".json")
 
     if stream is not None:
-        if phase == "intent" and Path("receipt.sqlite").exists():
+        if phase == "intent" and Path("receipt.json").exists():
             raise ValueError("Already received a receipt")
-        limit = 8 * 1024 * 1024
-        data = stream.read(limit + 1)
-        if len(data) > limit:
-            raise ValueError("Synthetic journal too large")
+        data = stream.read(LIMIT + 1)
+        if len(data) > LIMIT:
+            raise ValueError("Synthetic record too large")
         with tempfile.NamedTemporaryFile(dir=".") as staged:
             staged.write(data)
             staged.flush()
             os.fsync(staged.fileno())
-            verify(Path(staged.name))
+            _verify(Path(staged.name), phase, expected)
             try:
                 os.link(staged.name, destination)
             except FileExistsError:
                 pass  # Only an exact replay can pass the committed copy check.
-    reply = verify(destination)
+    reply = _verify(destination, phase, expected)
     directory = os.open(".", os.O_RDONLY)
     try:
         os.fsync(directory)
@@ -96,5 +102,5 @@ if __name__ == "__main__":
             if action not in ("store", "check"):
                 raise ValueError("Unknown action")
             print(durable(phase, expected, sys.stdin.buffer if action == "store" else None))
-        except (OSError, sqlite3.Error, ValueError, TypeError):
+        except (OSError, RecursionError, ValueError, TypeError):
             sys.exit("Synthetic handoff refused")
