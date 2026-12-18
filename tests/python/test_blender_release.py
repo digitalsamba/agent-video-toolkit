@@ -34,6 +34,30 @@ def write_scene(spec):
 
 
 class ScaleEvidenceTests(unittest.TestCase):
+    def test_hosted_queue_failures_keep_cost_without_a_frame_rate(self):
+        data = json.loads((RESULTS / "hosted-salad.json").read_text())
+        prior = json.loads((RESULTS / "supervised-salad.json").read_text())
+        for key in ("blend_sha256", "image_sha256"):
+            self.assertEqual(data[key], prior[key])
+        self.assertEqual(data["valid_frames"], 0)
+        self.assertFalse(data["prediction_eligible"])
+        self.assertIsNone(data["effective_cost_per_valid_frame_usd"])
+        self.assertIsNone(data["settled_usd"])
+        first, second = data["runs"]
+        self.assertEqual([first["state"], second["state"]], ["CANCELLED", "FAILED"])
+        self.assertFalse(first["group_delete_ack"])
+        self.assertTrue(second["group_delete_ack"])
+        self.assertEqual(second["job_events"], ["created", "cancelled"])
+        estimate = 0
+        for run in data["runs"]:
+            self.assertLessEqual(run["hourly_usd"], data["rate_cap_usd_h"])
+            self.assertLessEqual(run["reserved_to_close_s"], data["worker_limit_s"])
+            cost = run["reserved_to_close_s"] * run["hourly_usd"] / 3600
+            self.assertAlmostEqual(run["estimated_compute_usd"], cost, places=7)
+            estimate += cost
+        self.assertAlmostEqual(data["estimated_compute_usd"], estimate, places=7)
+        self.assertAlmostEqual(data["reserved_usd"], first["reserved_usd"] + second["reserved_usd"])
+
     def test_supervised_salad_evidence(self):
         data = json.loads((RESULTS / "supervised-salad.json").read_text())
         prior = json.loads((RESULTS / "scale-ten.json").read_text())

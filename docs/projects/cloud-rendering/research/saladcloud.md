@@ -68,3 +68,13 @@ The internal probe generates a unique random marker before submission. Pass its 
 No hosted deployment is enabled. Require separate approval for a live group, queue, public inputs, storage operations and spending. Confirm independent shutdown, late upload recovery, actual charge and resource absence before changing D20.
 
 The pinned [SDK forwarding code](https://github.com/SaladTechnologies/salad-cloud-job-queue-worker/blob/73d7a3c80a73f26339194e024cb47c8501c67f75/internal/workers/workers.go#L115-L127) passes the input to localhost. Its [HTTP executor](https://github.com/SaladTechnologies/salad-cloud-job-queue-worker/blob/73d7a3c80a73f26339194e024cb47c8501c67f75/cmd/salad-http-job-queue-worker/main.go#L66-L94) supplies the JSON and job ID headers. It treats most 4xx responses as successful output. Return 503 for invalid or expired requests and 500 for uncertain render outcomes. Allow for all four delivery attempts even on permanent failures. Confirm the deployed SDK revision before use.
+
+## Hosted attempt on 18 December 2026
+
+The [supervised queue exercise](../benchmarks/HOSTED.md) verified connection configuration, job cancellation and independent group deletion on the corrected attempt. No queue delivery was observed. A running group and a successful submit are insufficient evidence of SDK readiness. The [SDK](https://github.com/SaladTechnologies/salad-cloud-job-queue-worker/blob/b788070320afda986fb58a281b9f8ecfd4ef8b3d/internal/workers/workers.go) checks instance readiness, acquires a workload token and opens a job stream. Never forward unfiltered SDK logs. The [provider logs](https://docs.salad.com/container-engine/explanation/container-groups/container-logs) did not establish which stage failed. Keep queue execution disabled in the CLI.
+
+### Private SDK diagnostics
+
+CR-SAL-006 adds a standalone [stage filter](../../../lib/blender/salad_sdk.py). It accepts the combined standard output and error of the pinned SDK through a private binary pipe. Use `SALAD_LOG_LEVEL=info` only with both streams captured from process start. Never send the raw stream to container logs, a file or a second consumer. Drain the pipe continuously and supervise the SDK separately. Use the existing process deadline even if the filter exits. No cloud launcher enables this automatically.
+
+The filter emits each recognised stage once and discards everything else. It handles long lines in bounded chunks. A disconnected pipe, changed SDK format, process restart or forged line makes these hints unreliable for accounting, image acceptance or deletion. The isolated Linux image with networking disabled returned only `started`, `status_failed` and `stopped`. Live readiness and redelivery remain unverified.

@@ -694,9 +694,12 @@ def _run_one(api, budget, approval, job, quote, terms, channel, sleep, checkpoin
         ).fetchone()
     ):
         return db.status(key)
-    with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep, checkpoint=checkpoint) as worker:
-        _render_batches(worker, budget, key, sleep)
-    db.refresh(key)
+    try:
+        with allocation(api, budget, approval, job, quote, terms, channel, sleep=sleep, checkpoint=checkpoint) as worker:
+            _render_batches(worker, budget, key, sleep)
+    finally:
+        # The last transfer may exhaust retries while unwinding the worker.
+        db.refresh(key)
     if db.row(key)["state"] == "FINALISING" and not channel.queue.outputs.inspect(db):
         db.complete(key)
     return db.status(key)

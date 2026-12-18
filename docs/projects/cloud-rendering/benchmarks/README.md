@@ -66,3 +66,5 @@ Keep raw events private. Export sanitised JSON per run and a Markdown comparison
 ## Supervised controller qualification
 
 The [18 December Salad run](SUPERVISED.md) checks the merged single-worker CLI, independent handoff and reference quality. It is a three-frame operational test. Use the matched cohorts for scheduling comparisons.
+
+See the [hosted queue trial](HOSTED.md) for both failed starts and independent cleanup evidence.

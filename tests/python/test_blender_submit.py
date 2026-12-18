@@ -1,7 +1,7 @@
 """Supervised submission with local storage and HTTP doubles. Never use real accounts."""
 
 import argparse
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, closing, nullcontext
 from pathlib import Path
 import hashlib
 import io
@@ -126,7 +126,7 @@ class SubmitTests(TestCase):
         self.connector.assert_not_called()
         self.client.assert_not_called()
 
-    def test_fresh_approval_resumes_after_partial_delivery(self):
+    def interrupt_second_frame(self):
         from blender_channel import Channel
 
         render = Channel.render
@@ -138,9 +138,30 @@ class SubmitTests(TestCase):
 
         with patch.object(Channel, "render", interrupt):
             self.cli(self.cli()["approval"], 2)
+
+    def test_last_timeout_persists_failure_without_another_start(self):
+        self.case.args["execution"]["max_retries"] = 0
+        job = market.RenderJob.resolve(**self.case.args, frames=[1, 2001])
+        self.job.write_text(job.json_text)
+        self.journal = self.case.root / "timeout.sqlite"
+        self.interrupt_second_frame()
+        with closing(market.Journal(self.journal, readonly=True)) as db:
+            key = job.to_dict()["id"]
+            state = db.status(key)
+            self.assertEqual(state["state"], "FAILED")
+            self.assertEqual(state["counts"], {"COMPLETED": 1, "FAILED": 1})
+            self.assertTrue(db.outstanding_buckets(key))
+            worker, = db.db.execute("SELECT state, reserved FROM workers")
+            self.assertEqual(worker["state"], "CLOSED")
+            self.assertGreater(worker["reserved"], 0)
+        self.assertEqual(self.case.storage.frames, [1])
+        self.assertEqual(len(self.case.created), 1)
+
+    def test_fresh_approval_resumes_after_partial_delivery(self):
+        self.interrupt_second_frame()
         self.assertIsNone(self.case.active)
         self.assertEqual(self.case.storage.frames, [1])
-        self.assertEqual(self.case.db.status(self.case.key)["counts"]["COMPLETED"], 1)
+        self.assertEqual(self.case.db.status(self.case.key)["counts"], {"COMPLETED": 1, "RETRY_PENDING": 1})
         self.request["recovery"]["scope"] = "c" * 32
         plan = self.cli()
         self.assertGreater(plan["pending_sweeps"], 0)

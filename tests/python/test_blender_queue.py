@@ -458,3 +458,32 @@ class LocalDeliveryTests(unittest.TestCase):
         ) as constructor:
             salad_delivery.run()
         constructor.assert_called_once()
+
+
+class SdkDiagnosticsTests(unittest.TestCase):
+    def test_only_fixed_stages_leave_the_pipe(self):
+        from salad_sdk import stages
+
+        stamp = b"2026/12/18 15:29:09 "
+        lines = [
+            b"INFO starting SaladCloud Job Queue worker... version=private",
+            b"INFO token expired token=private",
+            b"INFO readiness changed ready=true",
+            b"ERROR failed to open job stream error=private",
+            b"ERROR failed to open job stream error=another",
+            b"INFO received job job=private",
+            b"INFO job completed jobId=private",
+            b"INFO stopped SaladCloud Job Queue worker",
+        ]
+        stream = io.BytesIO(b"".join(stamp + line + b"\n" for line in lines))
+        self.assertEqual(list(stages(stream)), [
+            "started", "ready", "stream_failed", "received", "completed", "stopped",
+        ])
+
+    def test_overlong_continuations_are_never_events(self):
+        from salad_sdk import stages
+
+        stamp = b"2026/12/18 15:29:09 "
+        raw = b"x" * 4096 + stamp + b"INFO received job job=private\n"
+        raw += stamp + b"ERROR failed to fetch workload instance status error=" + b"\xff" * 20000
+        self.assertEqual(list(stages(io.BytesIO(raw))), ["status_failed"])

@@ -298,3 +298,9 @@ CR-COST-006 passed 227 focused tests, including the text and JSON views, concurr
 ## Local queue delivery on 18 December
 
 CR-SAL-005 passed 234 focused tests. The [local worker](research/saladcloud.md#loopback-delivery-on-18-december-2026) rejected invalid requests and stale triggers. A dropped HTTP response followed by redelivery made one mocked render call. Separate tests packaged the worker and exercised one upload with Blender and storage doubles. The normal worker continued polling. No SDK installation, hosted queue, group, new credentials or storage activity. CR-SAL-003 remains blocked for live verification.
+
+## Hosted cancellation on 18 December
+
+CR-SAL-003 did not qualify hosted delivery. [Two attempts](benchmarks/HOSTED.md) produced no frames. On the second attempt a separate host verified and deleted the exact running group while the primary remained online. Earlier absence review lacked a deletion acknowledgement. Retain USD 8.510068 on Salad and USD 6.142720 on Vast. All 49 journal rows are closed. Final billing, the missing Vast receipt and routine independent cleanup remain open.
+
+CR-CORE-017 fixed the stale RENDERING state observed after the final failed lease. The live journal was refreshed manually after closure. The offline regression failed before the change and passed afterwards. The controller now refreshes after unwinding allocation even when the transfer raises. Valid frames and holds survive. Retryable work still needs fresh approval. CR-SAL-006 verified the [SDK filter](research/saladcloud.md#private-sdk-diagnostics) offline. 243 focused tests passed including release evidence, interrupted submission and cleanup.
