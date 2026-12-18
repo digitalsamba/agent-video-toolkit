@@ -34,10 +34,10 @@ except Exception:
 class Channel:
     image = IMAGE
 
-    def __init__(self, job, root, folder, store):
+    def __init__(self, job, root, folder, store, *, output_root=None):
         self.job, self.root, self.folder, self.store = job, root, folder, store
         self.db = store.journal
-        self.queue = QueueTransfers(store, Outputs(root, job))
+        self.queue = QueueTransfers(store, Outputs(output_root or root, job))
         self.client = store.client
         self.key = store.job
 

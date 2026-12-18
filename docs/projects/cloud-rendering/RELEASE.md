@@ -2,7 +2,7 @@
 
 17 December 2026. Runtime reviewed at aca8b51, after PR 412. CR-TEST-007 covers this assessment. CR-TEST-002 remains open for release qualification.
 
-**Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. They do not offer ordinary users a complete paid submit, resume, cancel and resource audit workflow. No new spend or transfer of private assets follows from this review.
+**Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. The [supervised CLI](OPERATIONS.md#submit-one-supervised-public-worker) now covers one approved trial worker. Live qualification remains open. No new spend or transfer of private assets follows from this review.
 
 ## Evidence by release criterion
 
@@ -253,3 +253,9 @@ CR-STOR-009 exercised bucket-scoped recovery with simulated R2. Preview made no 
 ## Storage binding on 18 December
 
 CR-STOR-010 tested endpoint persistence before the first upload, failed staging, rollback, restart, a competing controller and old journals. The wrong account failed before remote cleanup and the preview showed whether the independently supplied R2 endpoint matched durable evidence. All 217 focused tests passed. Storage audit showed no warnings. These tests used simulated clients and do not certify live placement, retention or residency.
+
+## Supervised submission on 18 December
+
+CR-CORE-016 exercised the new [single worker interface](OPERATIONS.md#submit-one-supervised-public-worker) with provider and storage doubles. One simulated interruption preserved frame 1. A fresh approved scope rendered only frame 2001. Replay, changed terms, wrong account, unavailable recovery access, excessive rate and previous ambiguous exposure blocked further starts. A separate exercise used real SSH delivery to the installed receiver with HTTP, Blender, watchdog and R2 doubles. Both providers returned two accepted synthetic images each. The private intent and receipt survived fixture disposal. Both slots were emptied and disabled. All 228 focused tests passed. No storage warnings.
+
+The controller can now initiate an explicitly approved supervised rental. This path has no live qualification yet. It requires the authoritative journal, a trusted operator controlling the SSH configuration, correct ancillary limits, explicit coverage of uploads and an independent emergency cleanup plan. No paid launch or provider mutation was part of this verification. Keep the general release hold.

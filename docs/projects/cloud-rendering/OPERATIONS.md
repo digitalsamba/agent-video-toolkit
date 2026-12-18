@@ -125,9 +125,45 @@ Set the following execution fields in the configuration above for an approved pu
 * For a workload-specific model use a reviewed report with eligible_for_prediction true, the exact picture_hash, gpu (for example 4090), backend, frames and runs in the finalist format. Each complete run must provide elapsed_s and passing ordered frames with render_s and optional upload_s. Supply ancillary entries per matched provider with nonnegative USD estimates named fixed_usd, worker_usd and output_usd. The latter is per frame. Use a single backend per report. No committed pilot is eligible for automatic prediction. Do not change eligibility solely to bypass this check.
 * The timing model takes medians across full runs and within each run. Residual time includes provisioning, asset download, load, polling and teardown. It adds elapsed time from incomplete runs per valid delivery as a conservative allowance. Salad estimated billable time excludes initial allocation and download when running events are present. All estimates remain provisional. Quotes expire after two minutes. Host counts and successful placement can change.
 
+## Submit one supervised public worker
+
+This is a supervised trial interface. **Applying approval can upload assets and incur charges.** General release and unattended operation remain on hold. Obtain explicit authority for this exact public job, account, storage location, cost, recovery host and cleanup plan. Keep an independent operator available to terminate the rental. Checkpoint delivery stores evidence only. Never send private assets.
+
+1. Prepare an independently renderable public job with [the pinned image](../../../tools/blender_channel.py), CUDA, GPU 4090, region ANY, max_workers 1 and max_seconds at most 600. Use a single private controller directory (0700) and authoritative journal per provider for the entire spending period. Never replace a ledger or use another path to bypass holds.
+2. Verify membership and [recovery access](research/setup.md#optional-vast-recovery-access) for the selected provider. Check [R2 placement](#recover-transfers-without-renting-a-worker). Configure a fresh private [receiver slot](#restrict-receiver-access) with a new random scope, fixed provider and trusted SSH profile. Keep the profile and request private (0600). Independently record account, bucket, job ID and scope.
+3. Use a request file like this synthetic example. Replace the expired timestamp with a UTC expiry covering the maximum job duration and no more than one hour ahead. For Salad use provider salad and the organisation/project string for account. For Vast use provider vast and the positive integer user ID. Never put API keys in the request.
+
+```json
+{
+  "provider": "salad", "account": "example-org/example-project",
+  "ceiling_usd": 1, "expires": "2026-01-01T10:00:00Z",
+  "storage": {"account_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bucket_name": "example-render"},
+  "recovery": {"scope": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "alias": "checkpoint-salad",
+               "profile": "/absolute/private/ssh-profile"},
+  "terms": {"startup_s": 90, "load_s": 5, "transfer_s": 8, "idle_s": 2,
+            "seconds_per_frame": 6, "retry_fraction": 0.1, "fixed_usd": 0.06, "bounded_extras": true}
+}
+```
+
+Use measured timings for the specific workload. Independently bound all ancillary costs in fixed_usd, including retries, bandwidth, disk, requests and cleanup. Do not set bounded_extras unless verified. The ceiling applies cumulatively to the whole journal. Limits are best effort when termination or billing lags.
+
+```sh
+uv run tools/blender_render.py batch submit "$JOB_JSON" --request "$REQUEST" --journal "$JOURNAL"
+```
+
+Review the offline hold, existing commitments and job identity. A successful preview makes no network requests and cannot confirm available capacity, ownership or sufficient runtime. With explicit spending and upload approval only, apply the reviewed digest once.
+
+```sh
+uv run tools/blender_render.py batch submit "$JOB_JSON" --request "$REQUEST" --journal "$JOURNAL" --approve-start "$DIGEST"
+```
+
+Stay online. The controller checks both access keys, empty inventory, account, live offers and the R2 destination. It consumes the scope before staging. A failed call may already have uploaded data or started a worker. Never blindly retry. Inspect [status and logs](#read-controller-journals), [cancel if needed](#cancel-a-supervised-marketplace-job), [audit](#audit-marketplace-resources) and [recover transfers](#recover-transfers-without-renting-a-worker). Even a completed render can have pending expiry sweeps and unsettled costs. Confirm absence independently and archive receiver evidence before retiring the slot.
+
+To resume a recoverable partial render, use the same job file and journal with a fresh receiver scope and fresh approval. Reconcile open workers and uncollected transfers first. Pending sweeps of already revoked grants on the bound endpoint can coexist with a new lease. The controller revalidates committed images and reuses the remaining job time and budget. A cancelled job is terminal. A missing receipt with positive exposure blocks further submission on that ledger.
+
 ## Marketplace controller boundary
 
-The internal run_worker entry in tools/blender_market.py handles one supervised public allocation. It requires a submitted job, matching explicit approval, aggregate Budget, fresh provider quote, independently bounded ancillary total and Channel bound to a private store with the same Journal. Neither a plan nor a command line flag can start it. The controller checks placement, local preflight, quote terms and budget before creation. Only a pinned Blender 5.3 image is supported. Input assets use project-scoped content hashes. The controller distributes scoped links and immutable worker code, never account credentials.
+The internal run_worker entry in tools/blender_market.py handles one supervised public allocation. It requires a submitted job, matching explicit approval, aggregate Budget, fresh provider quote, independently bounded ancillary total and Channel bound to a private store with the same Journal. The supervised submit command shares its single worker loop and dispatch lock. A plan alone cannot start a rental. The controller checks placement, local preflight, quote terms and budget before creation. Only a pinned Blender 5.3 image is supported. Input assets use project-scoped content hashes. The controller distributes scoped links and immutable worker code, never account credentials.
 
 The disposable process reads a controller task object over HTTPS. It checks hashes, Blender build and CUDA device. It declares the digest and size of each result before receiving a conditional PNG upload URL. The controller validates the upload and commits it under the lease. Polling, startup and transfer consume the ten-minute channel limit. Set lease_seconds to cover a frame and initial worker loading. A longer job needs another approved worker. The runtime limit inside the container cannot terminate a rental.
 

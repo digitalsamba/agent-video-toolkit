@@ -306,6 +306,12 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    submit = actions.add_parser("submit", help="preview one supervised public marketplace worker",
+                                allow_abbrev=False)
+    submit.add_argument("job", help="prepared job file")
+    submit.add_argument("--journal", required=True, help="authoritative private provider journal")
+    submit.add_argument("--request", required=True, help="private supervised request JSON")
+    submit.add_argument("--approve-start", help="rent one worker with the authorised preview digest")
     rehearsal = actions.add_parser("rehearse", help="simulate marketplace controls offline", allow_abbrev=False)
     rehearsal.add_argument("job")
     rehearsal.add_argument("--offer", required=True, help="one bounded offer JSON object")
@@ -430,6 +436,12 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "submit":
+            from blender_submit import submit
+
+            result = submit(args.job, args.journal, args.request, args.approve_start)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "recover-transfers":
             from blender_channel import recover_r2
 

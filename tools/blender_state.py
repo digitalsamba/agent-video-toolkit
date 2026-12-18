@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS channel_cleanup(
  worker TEXT PRIMARY KEY REFERENCES workers(id), bucket_hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_deletions(
  worker TEXT PRIMARY KEY REFERENCES workers(id), handle TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS market_starts(
+ scope_hash TEXT PRIMARY KEY, approval TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS market_submissions(worker TEXT PRIMARY KEY REFERENCES workers(id));
 """
 
