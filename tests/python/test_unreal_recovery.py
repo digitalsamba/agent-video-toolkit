@@ -184,6 +184,16 @@ j.finish(sys.argv[3],j.expected('wide'))
         left = j.claim("left")
         right = j.claim("right")
         j.finish(left, j.expected("wide"))
+        # Cancel on the lease clock before a real-time CLI could expire it.
+        j.cancel()
+        state = j.status()
+        self.assertEqual(
+            [r["outcome"] for r in state["attempts"]], ["accepted", "cancelled"]
+        )
+        self.assertEqual(state["cleanup"], [left, right])
+        self.assertEqual(state["reserved_micro_usd"], 200)
+        self.assertFalse(j.finish(right, j.expected("next")))
+        self.assertFalse(j.output(right).exists())
         result = self.cli("cancel")
         self.assertEqual(result["state"], "cancelled")
         self.assertFalse(result["cleanup"])
