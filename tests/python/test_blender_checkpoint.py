@@ -104,3 +104,46 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.send("intent", encode(self.intent))
         self.assertTrue((self.root / "intent.record").exists())
+
+    def test_restricted_command(self):
+        import shutil
+
+        for name in ("blender_checkpoint", "blender_checkpoint_receiver", "blender_intent_reader"):
+            shutil.copyfile(RECEIVER.with_name(name + ".py"), self.root / (name + ".py"))
+        slot = self.root / "vast"
+        slot.mkdir(mode=0o700)
+        scope = slot / "scope"
+        body = f"vast {SCOPE} intent\n".encode() + encode(self.intent)
+
+        def invoke(command="toolkit-checkpoint"):
+            return subprocess.Popen(
+                [sys.executable, "-ISB", str(self.root / "blender_checkpoint_receiver.py"), "vast"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                env={"SSH_ORIGINAL_COMMAND": command},
+            )
+
+        def refused(command="toolkit-checkpoint"):
+            with invoke(command) as process:
+                self.assertEqual(process.communicate(body, timeout=5), (b"", b"Recovery checkpoint refused\n"))
+                self.assertNotEqual(process.returncode, 0)
+                self.assertFalse((slot / "intent.record").exists())
+
+        refused()
+        scope.write_text(f"salad {SCOPE}\n")
+        refused()
+        scope.write_text(self.scope.read_text())
+        refused("toolkit-checkpoint extra")
+        refused("")
+        slot.chmod(0o755)
+        refused()
+        slot.chmod(0o700)
+        with invoke() as process:
+            from hashlib import sha256
+            self.assertEqual(process.communicate(body, timeout=5),
+                             (sha256(body).hexdigest().encode() + b"\n", b""))
+            self.assertEqual(process.returncode, 0)
+            self.assertEqual((slot / "intent.record").read_bytes(), body)
+
+    def test_explicit_ssh_profile(self):
+        delivery("fixture", "vast", SCOPE, profile=self.scope)("intent", encode(self.intent))
+        self.assertEqual(self.connection.call_args.args[0][:3], ["ssh", "-F", str(self.scope.resolve())])

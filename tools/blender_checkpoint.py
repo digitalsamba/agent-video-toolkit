@@ -63,13 +63,16 @@ def receive(stream):
     return persist(phase, request, io.BytesIO(request), verify, ".record")
 
 
-def delivery(alias, provider, scope):
+def delivery(alias, provider, scope, *, profile=None):
     """The operator binds the profile and a random non-secret scope to the approved account."""
     if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9.-]{0,127}", alias):
         raise ValueError("Expected a configured SSH alias")
     command = ["ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
                "-oForwardAgent=no", "-oClearAllForwardings=yes", "-oConnectTimeout=5",
                "-oControlPath=none", alias, "toolkit-checkpoint"]
+
+    if profile is not None:
+        command[1:1] = ["-F", str(Path(profile).resolve(strict=True))]
 
     def send(phase, payload):
         request = _request(provider, scope, phase, payload)

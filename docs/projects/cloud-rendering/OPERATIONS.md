@@ -455,3 +455,17 @@ Use one empty private POSIX directory per reservation, owned by a trusted receiv
 For a supervised test, delivery(alias, provider, scope) in blender_checkpoint returns the run_worker checkpoint callback. Use a dedicated SSH profile with a verified host key and a restricted receiver command. The only requested command is toolkit-checkpoint. The trusted launcher must select its own directory, use a private umask and clean environment, then exec python3 -ESB with the absolute receiver script path. Keep the script directory free of untrusted modules. Do not select a directory from incoming data. No service installation, key changes or credential transfer is part of the test suite.
 
 Each .record contains a header line with provider, scope and phase followed by the canonical JSON. A fresh process verifies both records before acknowledging a receipt. Preserve both files for recovery. Never change a directory's scope or delete it to retry a launch. A lone intent needs investigation. The identifier detects routing errors. It cannot verify which account an API key controls or grant authority to delete a worker.
+
+## Restrict receiver access
+
+For an approved POSIX installation use an operator-owned directory (0700) containing the reviewed blender_checkpoint_receiver.py, blender_checkpoint.py and blender_intent_reader.py files, with no untrusted writers. Create private salad or vast subdirectories only for enabled providers. No daemon is needed. Leave scope absent until a specific reservation is approved.
+
+Give each provider a dedicated SSH identity. Keep the private key only on the controller. An example public key entry for a server with a trusted installation under /opt/receiver follows. Substitute the absolute path and actual public key. Preserve existing administrative access.
+
+```text
+restrict,command="/usr/bin/python3 -ISB /opt/receiver/blender_checkpoint_receiver.py salad" ssh-ed25519 PUBLIC_KEY_HERE
+```
+
+Use a dedicated config file with one identity per alias, IdentitiesOnly yes, IdentityAgent none, BatchMode yes and StrictHostKeyChecking yes. Point UserKnownHostsFile at the independently verified host file. Pass that config path as the profile keyword to delivery. Test the exact command, reject extra arguments and crossed destinations and independently read back both synthetic records. Do not copy any account credentials to the receiver.
+
+Remove the scope to disable new writes after fencing the controller and waiting for in-flight calls to exit. Preserve evidence separately before rotating a slot. To revoke access remove only the dedicated public key entry, confirm it no longer works and retire its local identity. The receiver neither lists nor terminates rentals. A separate authorised operator must verify the provider account and immutable receipt before cleanup.
