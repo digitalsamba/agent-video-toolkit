@@ -271,7 +271,7 @@ def _recover_locked(channel, wait_seconds, sleep, bucket_only):
     return result
 
 
-def _transfer_plan(db, job, scope, wait):
+def _transfer_plan(db, job, scope, wait, *, sweep_path=None):
     """Fingerprint exactly one job's recorded work before contacting storage."""
     import re
     from blender_storage import SWEEP_GRACE_SECONDS, check_endpoint
@@ -304,12 +304,25 @@ def _transfer_plan(db, job, scope, wait):
             or any(not re.fullmatch("[a-f0-9]{32}", r[0]) for r in outputs + revoked)):
         raise ValueError("Expected recorded marketplace work")
     proof = [job.json_text, scope, bound, wait, channels, outputs, revoked]
+    extra = {}
+    if sweep_path is not None:
+        import math
+
+        if (not bound or wait or channels or outputs or db.outstanding_buckets(key) - {bucket}
+                or db.db.execute("""SELECT 1 FROM revoked_outputs JOIN sweep_checks
+                    USING(job,bucket_hash,token) WHERE job=? AND bucket_hash=? AND verified_at<sweep_after""",
+                    (key, bucket)).fetchone()
+                or db.db.execute("SELECT 1 FROM attempts WHERE job=? AND ended IS NULL", (key,)).fetchone()):
+            raise ValueError("Scheduled checks require an isolated, idle, verified target")
+        # Keep the digest stable across partial success, including a lost scheduler reply.
+        proof.extend(["sweep-only-v1", str(sweep_path)])
+        extra = dict(sweep_only=True, run_after_unix=math.ceil(max(row[1] for row in revoked)))
     digest = hashlib.sha256(json.dumps(proof, sort_keys=True, allow_nan=False).encode()).hexdigest()
-    return dict(preview=True, endpoint_verified=bound, approval=digest, channels=len(channels), outputs=len(outputs),
+    return dict(**extra, preview=True, endpoint_verified=bound, approval=digest, channels=len(channels), outputs=len(outputs),
                 revoked=len(revoked), wait_seconds=wait, other_buckets_pending=len(db.outstanding_buckets(key) - {bucket}))
 
 
-def recover_r2(path, key, scope_file, wait, approval):
+def recover_r2(path, key, scope_file, wait, approval, *, sweep_only=False):
     """Require an independently recorded target and explicit confirmation of the current plan."""
     from contextlib import closing
     from blender_batch import read
@@ -323,11 +336,12 @@ def recover_r2(path, key, scope_file, wait, approval):
             raise ValueError("Expected private scope")
         scope = read(scope_path)
         path = Path(path).resolve(strict=True)
+        sweep_path = path if sweep_only else None
         with closing(Journal(path, readonly=True)) as db:
             job = db.load(key)
             if job.to_dict()["id"] != key:
                 raise ValueError("Job identity mismatch")
-            plan = _transfer_plan(db, job, scope, wait)
+            plan = _transfer_plan(db, job, scope, wait, sweep_path=sweep_path)
         if approval is None:
             return plan
         if plan["approval"] != approval:
@@ -337,8 +351,17 @@ def recover_r2(path, key, scope_file, wait, approval):
 
         with lock(Path(str(path) + ".market.lock")), closing(Journal(path, existing=True)) as db:
             with db.transaction():
-                if db.load(key) != job or _transfer_plan(db, job, scope, wait) != plan:
+                if db.load(key) != job or _transfer_plan(db, job, scope, wait, sweep_path=sweep_path) != plan:
                     raise ValueError("Recovery plan changed")
+                if sweep_only:
+                    pending = db.db.execute(
+                        """SELECT COUNT(*) FROM revoked_outputs LEFT JOIN sweep_checks
+                           USING(job,bucket_hash,token) WHERE job=? AND bucket_hash=? AND verified_at IS NULL""",
+                        (key, hashlib.sha256(scope["bucket_name"].encode()).hexdigest()),
+                    ).fetchone()[0]
+                    if not pending or db.clock() < plan["run_after_unix"]:
+                        return dict(preview=False, sweep_only=True, ok=not pending,
+                                    sweep=dict(pending=pending, verified=0))
             client, config = get_r2_client()
             with closing(client):
                 endpoint = "https://" + scope["account_id"] + ".r2.cloudflarestorage.com"
@@ -346,6 +369,9 @@ def recover_r2(path, key, scope_file, wait, approval):
                         or config["endpoint_url"] != endpoint or client.meta.endpoint_url != endpoint):
                     raise ValueError("Storage configuration changed")
                 store = PrivateStore(client, scope["bucket_name"], job, journal=db)
+                if sweep_only:
+                    sweep = store.sweep_revoked(incremental=True)
+                    return dict(preview=False, sweep_only=True, ok=not sweep["pending"], sweep=sweep)
                 channel = Channel(job, path.parent, path.parent, store)
                 result = _recover_locked(channel, wait, time.sleep, True)
                 return dict(result, preview=False,

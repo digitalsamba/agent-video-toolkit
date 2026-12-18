@@ -286,3 +286,7 @@ mkdir -p "$BLENDER_USER_CONFIG"
 ```
 
 This confirms local compatibility for the tested checkout. The independent receiver stored evidence but had no automatic teardown role. Require external resolution of the outstanding Vast request, final billing and a separately authorised independent recovery exercise before lifting the release hold.
+
+## Scheduled expiry on 18 December
+
+CR-STOR-011 adds [a single scheduled expiry pass](OPERATIONS.md#schedule-one-expiry-check). After closing the test controller, one child process verified four targets. A second process used the same journal and opened no storage client. An injected deletion failure preserved three receipts and retried just one target. Early calls and unapproved changes made no storage requests. 164 focused tests passed. The scheduler example has not run on a live controller. No timer was installed and no real credentials or paid services were used. This does not resolve provider cleanup or settlement.

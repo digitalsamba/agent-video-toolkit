@@ -263,6 +263,30 @@ uv run tools/blender_render.py batch recover-transfers "$JOB_ID" --journal "$JOU
 
 This can commit recovered frames and delete recorded worker files and attempt objects, including a repeat check on previously swept keys. It leaves shared assets intact. Exit 2 indicates pending work, another outstanding bucket or an error. Recheck status and preview again after an interruption or changed work. Use the independent placement for each remaining bucket. The digest checks consistency and does not establish access rights or spending authority.
 
+### Schedule one expiry check
+
+When only revoked upload targets remain, preview a separate sweep on the original controller. Use the same private scope and absolute paths. All workers must be closed, all attempts ended and all pending deliveries and worker files reconciled. The endpoint must already be bound. Resolve other outstanding buckets first. No additional wait is allowed.
+
+```sh
+.venv/bin/python tools/blender_render.py batch recover-transfers "$JOB_ID" --journal "$JOURNAL" --scope-file "$SCOPE_FILE" --sweep-only
+```
+
+Record run_after_unix and approval privately as RUN_AFTER and DIGEST. The timestamp rounds the latest expiry plus grace up to a whole Unix second. Check the controller clock. Set a single external invocation at or after this time. The digest covers this mode, the canonical journal path, the job, placement and every revoked token and expiry. It cannot approve the broader recovery command. Use the same trusted checkout and authoritative journal. Account for up to one delete and one absence check per outstanding target per pass, plus client retries.
+
+On Linux with a running user service manager, one option is a [transient timer](https://man7.org/linux/man-pages/man1/systemd-run.1.html). Run from the repository root with the approved private R2 configuration available to that user. Keep paths and job metadata private. Never pass access keys to the timer. Use a valid numeric timestamp from the reviewed preview.
+
+```sh
+delay=$((RUN_AFTER - $(date +%s)))
+if [ "$delay" -lt 1 ]; then delay=1; fi
+systemd-run --user --on-active="${delay}s" --working-directory="$PWD" --unit="render-expiry-$JOB_ID" \
+  "$PWD/.venv/bin/python" "$PWD/tools/blender_render.py" batch recover-transfers "$JOB_ID" \
+  --journal "$JOURNAL" --scope-file "$SCOPE_FILE" --sweep-only --approve-recovery "$DIGEST"
+```
+
+Scheduling success only confirms registration. Inspect the service result with `journalctl --user -u "render-expiry-$JOB_ID.service"`. Require exit zero, ok true and pending zero. This transient timer can be lost on logout, reboot or host loss. On other platforms use an existing scheduler or invoke the same CLI directly. No scheduler is installed by the toolkit.
+
+An early invocation exits 2 with pending work and makes no storage requests. Changed work or a busy journal also fails closed. Inspect failures before repeating within the approved request allowance. The same approved sweep skips successful receipts on restart. A complete replay makes no storage calls. Use a fresh full recovery preview for suspected writes after verification. The timer never collects frames, removes shared assets, launches workers or qualifies independent provider teardown.
+
 ### Recovery with a configured storage client
 
 After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Verify the endpoint fingerprint where recorded. Keep the controller online while waiting.
@@ -288,7 +312,7 @@ print(result["sweep"]["pending"], result["other_buckets_pending"])
 
 Check every bucket with outstanding work. Repeat until both counts are zero. Scoped recovery never provisions a worker. It refuses an unrecorded bucket. The bucket name hash alone cannot distinguish accounts or endpoints with identical bucket names. Stop and investigate if ownership is uncertain. New dispatch still refuses unresolved records elsewhere.
 
-Run the full cleanup pass before acquiring fresh quotes for a large restart. An unresolved deletion, an uncollected delivery or a bucket mismatch blocks provisioning. A revoked key still inside the grace period stays fenced and allows new work with fresh tokens. No timer runs after exit. Run the helper after the last wave even if no more work is planned. Each eligible key costs a DELETE and normally a HEAD per pass, including repeat audits. Allow for request costs and refresh quotes if a sweep outlasts them.
+Run the full cleanup pass before acquiring fresh quotes for a large restart. An unresolved deletion, an uncollected delivery or a bucket mismatch blocks provisioning. A revoked key still inside the grace period stays fenced and allows new work with fresh tokens. No timer runs after exit unless the operator schedules the [expiry check](#schedule-one-expiry-check). Run the helper after the last wave even if no more work is planned. Each eligible key costs a DELETE and normally a HEAD per pass, including repeat audits. Allow for request costs and refresh quotes if a sweep outlasts them.
 
 The controller records cleanup before writing a worker task, input manifest or code. It attempts all three deletions and confirms absence before removing that record. Older journals gain an empty channel_cleanup table on writable open. For workers predating that change, review the original storage prefix and use Channel.clear with the exact worker name and original bucket. Inspect any in-flight writes separately. Never purge the shared input cache as part of worker cleanup. Retain the journal until storage and billing review is complete. Signed links already issued may remain usable until expiry. The controller checks remaining time before issuing links and rejects responses that arrive past the deadline.
 

@@ -1642,7 +1642,7 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
             check_endpoint(second, self.key, self.channel.store.bucket_hash, "https://other.invalid", bind=True)
         self.assertTrue(check_endpoint(second, self.key, self.channel.store.bucket_hash, config["endpoint_url"]))
 
-    def recovery_cli(self, approval=None, *, code=0, wait=0, account="a" * 32, bucket="private"):
+    def recovery_cli(self, approval=None, *, code=0, wait=0, sweep=False, account="a" * 32, bucket="private"):
         import argparse
         from blender_batch import add_parser, main
 
@@ -1653,6 +1653,8 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         scope.chmod(0o600)
         args = ["batch", "recover-transfers", self.key, "--journal", str(self.root / "state"),
                 "--scope-file", str(scope), "--wait-seconds", str(wait)]
+        if sweep:
+            args.append("--sweep-only")
         if approval is not None:
             args += ["--approve-recovery", approval]
         with patch("builtins.print") as output:
@@ -1668,6 +1670,96 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.storage.meta = Mock(endpoint_url=endpoint)
         self.storage.close = Mock()
         return self.storage, dict(account_id=account, endpoint_url=endpoint, bucket_name="private")
+
+    def test_external_sweep_after_controller_exit(self):
+        import subprocess
+
+        self.fake_r2()
+        self.execute(self.salad)
+        self.db.db.execute("UPDATE revoked_outputs SET sweep_after=0")
+        plan = self.recovery_cli(sweep=True)
+        self.db.close()
+        # Separate scheduler invocations share only the journal and private scope.
+        runner = """
+import sys
+from unittest.mock import patch
+from test_blender_market import MemoryStore
+import blender_render
+
+store = MemoryStore()
+endpoint = "https://" + "a"*32 + ".r2.cloudflarestorage.com"
+config = dict(account_id="a"*32, bucket_name="private", endpoint_url=endpoint)
+from types import SimpleNamespace
+store.meta = SimpleNamespace(endpoint_url=endpoint)
+store.close = lambda: None
+with patch("file_transfer.get_r2_client", return_value=(store, config)) as get_client:
+    expected_calls = int(sys.argv.pop(1))
+    try:
+        blender_render.main()
+    finally:
+        if get_client.call_count != expected_calls:
+            raise AssertionError("Unexpected client count")
+"""
+        for count in (1, 0):
+            proc = subprocess.run(
+                [sys.executable, "-c", runner, str(count), "batch", "recover-transfers",
+                 self.key, "--journal", str(self.root / "state"), "--scope-file", str(self.root / "scope.json"),
+                 "--sweep-only", "--approve-recovery", plan["approval"]],
+                capture_output=True, text=True, timeout=30, cwd=Path(__file__).resolve().parent,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            result = json.loads(proc.stdout)
+            self.assertEqual(result["sweep"], {"pending": 0, "verified": 4 * count})
+        check = Journal(self.root / "state", readonly=True)
+        self.addCleanup(check.close)
+        self.assertEqual(check.outstanding_buckets(self.key), set())
+
+    @patch("file_transfer.get_r2_client")
+    def test_scheduled_sweep_waits_and_refuses_changed_work(self, client):
+        self.fake_r2()
+        self.execute(self.salad)
+        self.db.db.execute("UPDATE revoked_outputs SET sweep_after=9999999999.2")
+        plan = self.recovery_cli(sweep=True)
+        self.assertEqual(plan["run_after_unix"], 10000000000)
+        digest = plan["approval"]
+        early = self.recovery_cli(digest, sweep=True, code=2)
+        self.assertEqual(early["sweep"], {"pending": 4, "verified": 0})
+        self.assertIn("error", self.recovery_cli(digest, code=2))
+        self.assertIn("error", self.recovery_cli(self.recovery_cli()["approval"], sweep=True, code=2))
+        self.assertIn("error", self.recovery_cli(sweep=True, wait=1, code=2))
+        self.db.db.execute("UPDATE revoked_outputs SET sweep_after=0")
+        self.assertIn("error", self.recovery_cli(digest, sweep=True, code=2))
+        self.db.db.execute("DELETE FROM storage_endpoints")
+        self.assertIn("error", self.recovery_cli(sweep=True, code=2))
+        client.assert_not_called()
+
+    @patch("file_transfer.get_r2_client")
+    def test_scheduled_sweep_retries_only_failed_keys(self, client):
+        client.return_value = self.fake_r2()
+        self.execute(self.vast)
+        self.session.reset_mock()
+        self.db.db.execute("UPDATE revoked_outputs SET sweep_after=0")
+        digest = self.recovery_cli(sweep=True)["approval"]
+        with patch.object(self.storage, "delete_object", side_effect=[OSError(), None, None, None]):
+            self.assertIn("error", self.recovery_cli(digest, sweep=True, code=2))
+        with patch.object(self.storage, "delete_object", wraps=self.storage.delete_object) as delete:
+            result = self.recovery_cli(digest, sweep=True)
+            self.assertEqual(result["sweep"], {"pending": 0, "verified": 1})
+            self.assertEqual(delete.call_count, 1)
+        client.reset_mock()
+        result = self.recovery_cli(digest, sweep=True)
+        self.assertEqual(result["sweep"], {"pending": 0, "verified": 0})
+        client.assert_not_called()
+        self.session.request.assert_not_called()
+
+    @patch("file_transfer.get_r2_client")
+    def test_scheduled_sweep_refuses_uncollected_output(self, client):
+        self.fake_r2()
+        self.channel.store.stage(self.root)
+        lease = self.db.claim(self.key, "interrupted")[0]
+        self.channel.queue.issue(lease, hashlib.sha256(self.storage.png).hexdigest(), len(self.storage.png))
+        self.assertIn("error", self.recovery_cli(sweep=True, code=2))
+        client.assert_not_called()
 
     @patch("file_transfer.get_r2_client")
     def test_preview_and_recover_transfers(self, client):

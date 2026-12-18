@@ -75,3 +75,4 @@
 * After PR 438 merged at 9702797, CR-TEST-009 verified supervised Salad submission, three output comparisons and cleanup. Five release tests and 17 Modal tests passed. D68 keeps billing provisional.
 * After PR 439 merged at ee27752, CR-SAL-004 checked hosted job transport against HTTP doubles. All 160 focused tests passed. D69 keeps hosted jobs separate from publication.
 * CR-TEST-002 recorded 448 Blender tests passing with local Metal access and 17 Modal tests. PR 440 merged at 6990527. Release remains on hold.
+* After PR 441 merged at cacb812, CR-STOR-011 added a separate expiry pass for external scheduling. 164 focused tests passed including independent command replay. D70.

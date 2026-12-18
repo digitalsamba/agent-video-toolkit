@@ -345,6 +345,8 @@ def add_parser(sub):
     recovery.add_argument("--journal", required=True)
     recovery.add_argument("--scope-file", required=True, help="private operator-approved R2 scope")
     recovery.add_argument("--wait-seconds", type=int, default=0)
+    recovery.add_argument("--sweep-only", action="store_true",
+                          help="check outstanding revoked keys once after the last expiry")
     recovery.add_argument("--approve-recovery", help="apply the reviewed preview digest")
     retention = actions.add_parser("retention", help="review shared input references offline without deletion")
     retention.add_argument("--journal", required=True, action="append", help="repeat for each controller journal")
@@ -445,7 +447,8 @@ def main(args):
         if args.action == "recover-transfers":
             from blender_channel import recover_r2
 
-            result = recover_r2(args.journal, args.job, args.scope_file, args.wait_seconds, args.approve_recovery)
+            result = recover_r2(args.journal, args.job, args.scope_file, args.wait_seconds,
+                                args.approve_recovery, sweep_only=args.sweep_only)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["preview"] or result["ok"] else 2
         if args.action == "recovery-drill":
