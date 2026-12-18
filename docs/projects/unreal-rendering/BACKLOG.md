@@ -38,6 +38,6 @@ Pass every [core release check](RELEASE.md), publish a sanitised report and docu
 
 ## U6  Provider decision
 
-READY P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
+DONE P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
 
-Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. Evidence pending.
+Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. [U6 findings](../../unreal/discoveries/provider-eligibility.md) on 5e3ec88 plus refusal checks. No alternative qualified.

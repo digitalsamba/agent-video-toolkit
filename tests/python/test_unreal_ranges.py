@@ -239,6 +239,12 @@ class ShotPlan(unittest.TestCase):
 
         first = json.loads(run("--provider", "vast"))
         second = json.loads(run("--provider", "runpod", "--hourly", "2"))
+        for name in ("salad", "modal", "runpod-community", "unconfigured"):
+            with self.subTest(provider=name):
+                other = json.loads(run("--provider", name))
+                self.assertFalse(other["provisioning_enabled"])
+                self.assertEqual(other["render_id"], first["render_id"])
+                self.assertEqual(other["frames"], first["frames"])
         self.assertFalse(first["provisioning_enabled"])
         self.assertEqual(first["render_id"], second["render_id"])
         self.assertEqual(first["frames"], second["frames"])

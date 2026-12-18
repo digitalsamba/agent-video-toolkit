@@ -143,7 +143,8 @@ def check(entry):
     pod = provider.api("GET", path(entry))
     identity(entry, pod)
     if (
-        not same_deadline(pod.get("stopAt"), entry["deadline"])
+        pod.get("cloud") != "SECURE"
+        or not same_deadline(pod.get("stopAt"), entry["deadline"])
         or pod.get("dataCenterId") not in entry["locations"]
         or not 0 < float(pod["cost"]) <= entry["ceiling"]
         or pod["ports"]

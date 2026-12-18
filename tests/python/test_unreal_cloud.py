@@ -246,6 +246,28 @@ class Lifecycle(unittest.TestCase):
         cloud.recover(entry, self.entries)
         self.assertEqual(entry["id"], "pod")
 
+    def test_unconfirmed_secure_cloud_aborts_before_upload(self):
+        for tier in ("COMMUNITY", None):
+            with self.subTest(tier=tier):
+                def changed(method, path, body=None):
+                    data = self.request(method, path, body)
+                    if path == "pods/pod":
+                        if tier is None:
+                            data.pop("cloud", None)
+                        else:
+                            data["cloud"] = tier
+                    return data
+
+                self.api.side_effect = changed
+                self.terminate.side_effect = lambda path: setattr(self.pods, "return_value", [])
+                self.terminate.reset_mock()
+                entries = []
+                with self.assertRaisesRegex(RuntimeError, "Worker limits"):
+                    cloud.start(self.args, entries)
+                self.boot.assert_not_called()
+                self.terminate.assert_called_once()
+                self.assertEqual(entries[0]["status"], "terminated")
+
     def test_placement_mismatch_aborts(self):
         def changed(method, path, body=None):
             data = self.request(method, path, body)
@@ -381,6 +403,27 @@ class Retake(unittest.TestCase):
 
 
 class Quote(unittest.TestCase):
+    def test_no_credentials_or_fallback(self):
+        args = argparse.Namespace(op="quote", gpu="4090", max_seconds=1800, data_center=None)
+        with patch.object(cloud.provider, "get_runpod_api_key", return_value=None) as key:
+            with self.assertRaisesRegex(RuntimeError, "RUNPOD_API_KEY"):
+                cloud.quote(args)
+            key.assert_called_once()
+
+    def test_stock_without_sites_cannot_reserve(self):
+        args = argparse.Namespace(
+            op="quote", gpu="4090", max_seconds=1800, data_center=None,
+            authorize_spend=True, budget_usd=1, project_budget_usd=1, max_hourly_usd=1,
+        )
+        response = dict(id="NVIDIA GeForce RTX 4090", price={"secure": .89, "community": .34},
+                        availability="LOW", dataCenters=[])
+        with patch.object(cloud.provider, "api", return_value=response) as api:
+            plan = cloud.quote(args)
+            api.assert_called_once()
+            self.assertIn("cloud=SECURE", api.call_args.args[1])
+            with self.assertRaisesRegex(ValueError, "Insufficient stock"):
+                cloud.provider.reserve(args, plan, 0, storage=cloud.STORAGE)
+
     def test_location_filter(self):
         args = argparse.Namespace(max_seconds=1800, data_center=["EUR-IS-1"])
         plan = dict(

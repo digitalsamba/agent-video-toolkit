@@ -15,3 +15,4 @@
 | Recreated pilot changes Arc IDs | High | High | Pin the U2 snapshot and compare both render identities before accepting U4 U5 |
 | Large changes defeat tile reuse | High | Medium | Fail on oversized patches. Use full private delivery for new shots. U5 U6 |
 | Incomplete posted usage | Medium | High | Compare billed seconds with measured life and retain full holds. U5 U6 |
+| Cold engine transfer consumes the available budget | High | High | Requote both traffic directions and disk before any new host. See [U6](../../unreal/discoveries/provider-eligibility.md) |

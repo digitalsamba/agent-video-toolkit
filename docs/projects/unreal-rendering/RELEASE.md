@@ -1,6 +1,6 @@
 # Evidence required for release
 
-Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](../../unreal/discoveries/concurrent-delivery.md) and [operator guide](PAIR.md), pair branch based on 11f8a6d. The combined economic target was missed. Portability remains unproven. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
+Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](../../unreal/discoveries/concurrent-delivery.md) and [operator guide](PAIR.md), merged in #458. The combined economic target was missed. Portability remains unproven. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
 
 ## Supervised core through U5
 
@@ -15,4 +15,4 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 ## Separate portability claim
 
-- [ ] U6 records the eligibility decision. Claim multi-provider execution only after a second provider passes the same applicable live safety, recovery, delivery and accounting checks with unchanged visual identity. Record the exact tested topology. No mixed fleet claim.
+- [x] U6 [eligibility decision](../../unreal/discoveries/provider-eligibility.md) complete by exclusion. Portability unproven. Claim multi-provider execution only after a second provider passes the same applicable live safety, recovery, delivery and accounting checks with unchanged visual identity. Record the exact tested topology. No mixed fleet claim.
