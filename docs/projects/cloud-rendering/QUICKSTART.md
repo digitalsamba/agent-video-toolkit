@@ -67,7 +67,7 @@ uv run tools/blender_render.py batch assemble "$job"
 | Execution exits 2 | Read the JSON state or error. A FAILED or CANCELLED job is terminal. Prepare a new job in a new directory. A successful status query can describe a failed job. |
 | You want to stop permanently | Run `uv run tools/blender_render.py batch cancel "$job"` for this CPU reference only. For a supervised marketplace job use [journal cancellation](OPERATIONS.md#cancel-a-supervised-marketplace-job). For marketplace incidents follow [host loss recovery](OPERATIONS.md#if-the-controller-host-is-lost). |
 | Job or asset mismatch | Restore the exact prepared files or prepare a new job. Changing a provider, scene, settings or frame list requires fresh preparation. |
-| Assembly rejects the timeline | Use all frames of an opaque film. For whole selected shots use assemble with --clips. Sparse samples cannot make a full movie. |
+| Assembly rejects the timeline | Use all frames of an opaque film. For whole selected shots use assemble with --clips. For animation on twos or threes use the exact pose list described below. |
 
 ## Moving an existing workflow
 
@@ -76,3 +76,12 @@ Keep existing Blender check and render commands, [RunPod studio](../../blender-c
 [Optional providers](research/setup.md) can be configured individually. Use [offline plans](OPERATIONS.md) for offers and [operator rehearsals](OPERATIONS.md#rehearse-marketplace-controls) for simulated approvals. The batch CLI cannot launch paid workers. For audit and billing use [private controller records](OPERATIONS.md#audit-marketplace-resources). Read the [release limits](RELEASE.md) before considering supervised trials.
 
 On the [matched public fixture](benchmarks/FINALISTS.md), SaladCloud had the lower modeled compute cost per valid delivery at USD 0.000749 versus Vast.ai at USD 0.001377. Vast had the shorter median complete run at 299 seconds versus 385 seconds. These trials used RTX 4090 workers. Final bills and matched RunPod and Modal comparisons are outstanding. Choose only among configured, permitted providers and verify current prices before estimating a new project.
+
+
+## Animate on twos or threes
+
+Keep the original scene frame rate and unit frame step. Declare every camera cut in the job's shots. Choose the pose numbers in the top-level `frames` array of the preparation or packaging config. Start at the first frame of each shot and advance by the hold length within that shot. A final short hold stops at the cut.
+
+For the six-frame example above, the two shots cover 1–3 and 4–6. Prepare a new job with `"frames": [1, 3, 4, 6]` added to the config. Run the reference as before and use `batch_demo assemble "$job" --hold 2` with that new job path. The local output is `film-hold-2.mp4`. Its six frames show poses 1, 1, 3, 4, 4, 6. The score and frame rate stay on the original timeline. For threes, request 1 and 4 and use `--hold 3`.
+
+This option holds the entire picture, including camera motion. Use it only when the motion is designed for that cadence. Missing, extra or off-beat poses fail validation. Default assembly still requires all frames. Clip export requires whole shots without holds.

@@ -280,6 +280,8 @@ def add_parser(sub):
         if op == "cancel":
             parser.add_argument("--journal", help="cancel a supervised marketplace job by UUID")
         if op == "assemble":
+            parser.add_argument("--hold", type=int, choices=(1, 2, 3), default=1,
+                                help="film only, repeat each pose for this many frames, restarting at cuts")
             parser.add_argument("--clips", action="store_true")
             parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
@@ -536,7 +538,7 @@ def main(args):
                             db.db.backup(snapshot.db)
                             db.db.rollback()  # Release the read lock before decoding and encoding.
                             result = dict(output=str(assemble(
-                                snapshot, job, path.parent, clips=args.clips, store=store
+                                snapshot, job, path.parent, clips=args.clips, store=store, hold=args.hold
                             )))
                     elif args.action == "logs":
                         db.row(args.job)
@@ -611,7 +613,7 @@ def main(args):
                         for row in db.db.execute("SELECT * FROM events WHERE job=? ORDER BY seq", (key,))
                     ]
                 elif args.action == "assemble":
-                    result = dict(output=str(assemble(db, job, root, clips=args.clips)))
+                    result = dict(output=str(assemble(db, job, root, clips=args.clips, hold=args.hold)))
                 else:
                     if args.action == "cancel":
                         db.cancel(key)

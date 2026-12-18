@@ -245,6 +245,40 @@ class DistributedTests(unittest.TestCase):
     "Blender and FFmpeg required",
 )
 class AssemblyTests(unittest.TestCase):
+    def test_held_poses_across_cut(self):
+        from contextlib import closing
+        from blender_dispatch import assemble, reference_run
+        from blender_state import Journal
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "spec.json"
+            spec = tiny_spec()
+            spec["score"] = [{"from": 0, "to": 0.25, "mood": "calm"}]
+            src.write_text(json.dumps(spec))
+            root = Path(tmp) / "job"
+            local = config()
+            local["frames"] = [1, 3, 4, 6]
+            local["execution"].update(providers=[], regions=[], max_hourly_usd=0, budget_usd=0,
+                                      project_budget_usd=0)
+            job = prepare(src, root, local)
+            with closing(Journal(root / "reference.sqlite")) as db:
+                self.assertEqual(reference_run(job, root, db)["valid"], 4)
+                with self.assertRaisesRegex(ValueError, "complete timeline"):
+                    assemble(db, job, root)
+                with self.assertRaisesRegex(ValueError, "film assembly"):
+                    assemble(db, job, root, clips=True, hold=2)
+                film = assemble(db, job, root, hold=2)
+                self.assertEqual(film.name, "film-hold-2.mp4")
+                import subprocess
+                streams = json.loads(subprocess.check_output(
+                    ["ffprobe", "-v", "error", "-show_streams", "-of", "json", film]
+                ))["streams"]
+                self.assertEqual({s["codec_type"] for s in streams}, {"audio", "video"})
+                video = next(s for s in streams if s["codec_type"] == "video")
+                self.assertEqual((video["nb_frames"], video["r_frame_rate"]), ("6", "24/1"))
+                self.assertFalse((root / "film.mp4").exists())
+
+
     def test_real_animation_repair_and_audio(self):
         import subprocess
         from contextlib import closing
@@ -468,3 +502,18 @@ class FrameQualityTests(unittest.TestCase):
                 published["attempt_seconds"],
                 sum(r["elapsed_s"] for r in pilot["runs"] if r["provider"] == provider),
             )
+
+
+class HeldPoseTests(unittest.TestCase):
+    def test_cut_and_partial_last_pose(self):
+        from blender_dispatch import film_sources
+
+        pic = dict(alpha=False, shots=[dict(frames=[1, 3]), dict(frames=[4, 7])])
+        self.assertEqual(film_sources(pic, [1, 3, 4, 6], 7, 2), [1, 1, 3, 4, 4, 6, 6])
+        self.assertEqual(film_sources(pic, [1, 4, 7], 7, 3), [1, 1, 1, 4, 4, 4, 7])
+        for poses in ([1, 3, 5, 7], [1, 3, 4], [1, 2, 3, 4, 6]):
+            with self.assertRaises(ValueError):
+                film_sources(pic, poses, 7, 2)
+        for hold in (0, 4, True, 2.0):
+            with self.assertRaises(ValueError):
+                film_sources(pic, [1, 3, 4, 6], 7, hold)

@@ -98,7 +98,25 @@ def dispatch(db, job, outputs, workers, *, reference=False, persistent=True):
     return db.status(key)
 
 
-def assemble(db, job, root, *, clips=False, store=None):
+def film_sources(picture, frames, total, hold):
+    """Validate every requested pose before repeating it within its own shot."""
+    if type(hold) is not int or hold not in (1, 2, 3):
+        raise ValueError("Hold must be 1, 2 or 3")
+    if picture["alpha"] or total != picture["shots"][-1]["frames"][1]:
+        raise ValueError("Film requires an opaque complete timeline")
+    sources = []
+    for shot in picture["shots"]:
+        start, end = shot["frames"]
+        if shot.get("built_only"):
+            raise ValueError("Film requires an opaque complete timeline")
+        for pose in range(start, end + 1, hold):
+            sources.extend([pose] * min(hold, end - pose + 1))
+    if list(dict.fromkeys(sources)) != frames:
+        raise ValueError("Film requires an opaque complete timeline at the requested hold")
+    return sources
+
+
+def assemble(db, job, root, *, clips=False, store=None, hold=1):
     """Only assemble complete shots. A silent or sparse test must not replace a full film."""
     outputs = Outputs(store if store is not None else root, job)
     doc = job.to_dict()
@@ -113,17 +131,20 @@ def assemble(db, job, root, *, clips=False, store=None):
         != [(s["id"], s["frames"]) for s in picture["shots"]]
     ):
         raise ValueError("Assembly metadata mismatch")
-    if not clips and (picture["alpha"] or doc["frames"] != list(range(1, checks["frames"] + 1))):
-        raise ValueError("Film requires an opaque complete timeline")
-    selected = set(doc["frames"])
-    wanted = []
-    for shot in picture["shots"]:
-        a, b = shot["frames"]
-        span = range(a, b + 1)
-        if selected.intersection(span):
-            if not selected.issuperset(span):
-                raise ValueError("Clips require whole shots")
-            wanted.append(shot["id"])
+    if clips:
+        if hold != 1:
+            raise ValueError("Held poses require film assembly")
+        selected = set(doc["frames"])
+        wanted = []
+        for shot in picture["shots"]:
+            a, b = shot["frames"]
+            span = range(a, b + 1)
+            if selected.intersection(span):
+                if not selected.issuperset(span):
+                    raise ValueError("Clips require whole shots")
+                wanted.append(shot["id"])
+    else:
+        sources = film_sources(picture, doc["frames"], checks["frames"], hold)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp)
         rows = outputs.sequence(db, stage / "frames")
@@ -138,9 +159,10 @@ def assemble(db, job, root, *, clips=False, store=None):
             import sound
 
             heard = json.loads((stage / "events.json").read_text())
-            for row in rows:
-                name = f"f_{row['number']:04d}.png"
-                os.link(stage / "frames" / row["shot"] / name, stage / name)
+            paths = {row["number"]: stage / "frames" / row["shot"] / f"f_{row['number']:04d}.png"
+                     for row in rows}
+            for number, source in enumerate(sources, 1):
+                os.link(paths[source], stage / f"f_{number:04d}.png")
             silent = stage / "silent.mp4"
             blender_render.ffmpeg(
                 "-framerate",
@@ -190,9 +212,10 @@ def assemble(db, job, root, *, clips=False, store=None):
                     final,
                 ]
             )
-            if int(frames) != len(rows):
+            if int(frames) != len(sources):
                 raise ValueError("Encoded frame count mismatch")
-            target = root / ("film.mp4" if store is None else f"film-{uuid4().hex}.mp4")
+            stem = "film" if hold == 1 else f"film-hold-{hold}"
+            target = root / (f"{stem}.mp4" if store is None else f"{stem}-{uuid4().hex}.mp4")
             os.replace(final, target)
     return target
 
