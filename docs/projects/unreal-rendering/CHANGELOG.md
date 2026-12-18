@@ -5,3 +5,5 @@
 18 December 2026. Decision 4 moves U2 to private Linux after offline recovery. Repeated the suite without the local editor, 174 passed and six skipped.
 
 18 December 2026. Prioritised cheaper concurrent delivery. U1 screens providers, U2 measures serial RunPod and U4 and U5 separate provider savings from parallel speedup.
+
+18 December 2026. U1 added a [provider comparison](benchmarks/providers.md), a pinned synthetic recipe and a one or two worker dry run. Six new tests passed. U3 is ready.

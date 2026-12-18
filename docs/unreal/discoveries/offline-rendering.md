@@ -20,3 +20,7 @@ Reproduce from the root with the repository Python environment.
 ## Controller without an editor
 
 18 December 2026, 94800de. Repeating the command above with -v after local Unreal removal gave the same 174 passes. One test requires a running disposable editor, one requires GNU tar, two require OpenEXR and two require OpenColorIO. These skips leave live rendering and optional format checks unverified here. Run planning and simulated recovery locally before staging a private Linux reference.
+
+## Planning without the editor
+
+18 December 2026, U1 on c2cffd9. [Reproduce the dry run](../../projects/unreal-rendering/benchmarks/README.md#u1-offline-exercise). The 92 to 100 insert maps to native frames 92 through 99 and returned indices 6 through 13. Reusing the wide setup also renders eight unused frames. A second worker saves 150 modelled seconds but adds another staging bill in this example. This is arithmetic on a synthetic recipe. See the [provider screen](../../projects/unreal-rendering/benchmarks/providers.md) for deployment uncertainties. Verify real output and staging separately.

@@ -13,3 +13,19 @@ Divide all attributable costs including failures, startup, storage and transfer 
 Compare A (one RunPod worker), B (one eligible candidate worker) and C (two workers on that candidate). If only RunPod qualifies, B equals A and the comparison measures scaling alone. Match visual identity, GPU class where available, cache conditions and delivered frames. Record hardware differences. Require timestamps showing overlapping renders of distinct setups. Measure elapsed time from submission through validated delivery, including staging and assembly. Include teardown costs.
 
 Report savings as 100 × (1 − cost C / cost A) percent and speedup as time A / time C. Repeat against B to isolate scaling. Compare cold against cold and warm against warm. Model how many repeated setups amortise startup within the lease. Validate the predicted crossover on a longer representative sequence if approved. If only speed improves, report the premium. If uncertainty obscures either improvement, leave the combined goal unproven.
+
+## U1 offline exercise
+
+Run from the root with the repository Python environment. No editor, account or network is required. The inputs below are hypothetical. See the [provider screen](providers.md) before choosing a candidate.
+
+```sh
+.venv/bin/python tools/unreal_benchmark.py plan examples/unreal-studio/shot-plan.json \
+  --project examples/unreal-studio --provider example --hourly 1 \
+  --staging 600 --seconds-per-frame 1 --ancillary 0.01 --summary
+```
+
+Omit `--summary` for JSON including the complete story mapping, worker assignments and cost breakdown. Inputs are USD per worker hour, staging seconds per worker, seconds per rendered frame and extra USD per worker for items such as disk and transfer. Include startup and shader preparation in staging. Run separately per candidate. The provider label has no effect on the recipe.
+
+The example delivers 300 frames, pays for eight handles and eight unused wide frames, and renders 316. One worker takes 916 s at $0.264444. Two take 766 s at $0.441111. Both start together and each stops after its own queue. The largest setup goes to the least loaded worker first. This heuristic assumes identical workers, uniform frame times, linear billing and no failures. Time excludes assembly and cleanup. Use measured runs for release decisions.
+
+The [recipe](../../../../examples/unreal-studio/shot-plan.json) is a design for a synthetic take. Only the project descriptor exists today. The map, cameras, audio cue and requested preset still need building and verification in U2. For a prepared project copy the reviewed `files` object from `tools/unreal_benchmark.py manifest --project PATH` into a private recipe. The planner compares the existing manifest scope including project config and plugin sources. It cannot inspect asset references, compiled plugins or external dependencies. Never refresh hashes automatically after a mismatch. Verify actual dependencies and history in the editor before dispatch. Frame `source` is the native sequence number. Frame `index` starts at zero within the returned range.

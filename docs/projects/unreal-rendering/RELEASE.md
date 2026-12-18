@@ -1,10 +1,10 @@
 # Evidence required for release
 
-Planning only. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
+Offline planning only. Link a revision, reproducible command, environment and sanitised result for each check. Record failures and residual risks. A skipped check supplies no evidence.
 
 ## Supervised core through U5
 
-- [ ] U1 deterministic plan, settings identity and rejection tests pass with all cloud vendors absent.
+- [x] U1 deterministic plan, settings identity and rejection tests pass with all cloud vendors absent. See [example](benchmarks/README.md#u1-offline-exercise) and ShotPlan in tests/python/test_unreal_ranges.py on the U1 branch based on c2cffd9.
 - [ ] U2 private Linux restore, reference renders, chart, edit and teardown checks pass.
 - [ ] U3 crash, duplicate, retry, cancellation, commitment and cleanup tests pass.
 - [ ] U4 second host passes the same reference and failure drills within approved limits.

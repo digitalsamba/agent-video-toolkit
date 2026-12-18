@@ -8,3 +8,4 @@
 | Cold staging dominates | High | Medium | Compare warm serial delivery U5 |
 | Host lacks graphics or authorised engine access | Medium | High | Reject before transfer U2 U4 U6 |
 | Tiny edit misprices a film | High | High | Require a representative shot mix U5 |
+| Recipe misses external references | Medium | High | Verify actual editor dependencies and clean restore U2 |

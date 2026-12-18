@@ -8,9 +8,9 @@ DONE P0. No dependencies. [Review](../../unreal/discoveries/offline-rendering.md
 
 ## U1  Offline shot plan
 
-READY P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. Screen Vast, Salad and Modal against RunPod using dated official sources before any rentals. Record deployment rights, trust, graphics, disk, private staging, shutdown and candidate prices under benchmarks. Flag unknowns. Model one versus two workers with user-supplied rates and staging times, including duplicated costs and the longest assigned workload. Test a case where adding a worker loses. Produce a documented dry run with JSON and a readable summary. Use the existing wide, insert and return example in [HD ranges](../../unreal/discoveries/hd-ranges.md).
+DONE P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. Screen Vast, Salad and Modal against RunPod using dated official sources before any rentals. Record deployment rights, trust, graphics, disk, private staging, shutdown and candidate prices under benchmarks. Flag unknowns. Model one versus two workers with user-supplied rates and staging times, including duplicated costs and the longest assigned workload. Test a case where adding a worker loses. Produce a documented dry run with JSON and a readable summary. Use the existing wide, insert and return example in [HD ranges](../../unreal/discoveries/hd-ranges.md).
 
-Pass when all 300 story indices map once, the eight selected insert frames use the correct offsets, and handles and unused frames are priced separately. Test invalid cuts, missing dependencies, unsafe history, bounds and snapshot drift. Swapping provider preferences must preserve render identity. Run without editor, credentials, network or billing. Evidence pending.
+Pass when all 300 story indices map once, the eight selected insert frames use the correct offsets, and handles and unused frames are priced separately. Test invalid cuts, missing dependencies, unsafe history, bounds and snapshot drift. Swapping provider preferences must preserve render identity. Run without editor, credentials, network or billing. Evidence in the [dry run](benchmarks/README.md#u1-offline-exercise), [screen](benchmarks/providers.md) and six ShotPlan tests. Suite ran 186 tests, 180 passed, six skipped.
 
 ## U2  Private Linux reference
 
@@ -20,7 +20,7 @@ Pass with a clean restore, repeated cold and warm renders, chart results, exact 
 
 ## U3  Recovery without rentals
 
-TODO P0 after U1. Exercise the SPEC journal through the Unreal controller and simulated adapters. Review tools/blender_state.py, tools/blender_budget.py and tools/blender_queue.py before extracting any shared function. Add tests under tests/python.
+READY P0 after U1. Exercise the SPEC journal through the Unreal controller and simulated adapters. Review tools/blender_state.py, tools/blender_budget.py and tools/blender_queue.py before extracting any shared function. Add tests under tests/python.
 
 Pass with two fake workers, process restart between publication and journal update, expired and duplicate leases, corrupt or missing output, GPU failure, cancellation, retry exhaustion, budget refusal and failed cleanup. Preserve valid setup hashes and reject stale publication. Verify no real start or transfer. Run affected Blender tests. Evidence pending.
 

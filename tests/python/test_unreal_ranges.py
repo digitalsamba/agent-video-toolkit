@@ -1,4 +1,7 @@
 from pathlib import Path
+import json
+import subprocess
+import tempfile
 import struct
 import sys
 import unittest
@@ -7,6 +10,8 @@ import argparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import unreal_controller as controller
+import unreal_benchmark as benchmark
+import shot_plan
 from stage import clip_ticks, dialogue_window, plan_ranges
 
 
@@ -115,3 +120,136 @@ class Ranges(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     controller.command(args)
             call.assert_not_called()
+
+
+class ShotPlan(unittest.TestCase):
+    example = Path(__file__).resolve().parents[2] / "examples/unreal-studio"
+
+    def setUp(self):
+        self.recipe = benchmark.read(self.example / "shot-plan.json")
+        self.files = benchmark.manifest(self.example, {})["files"]
+
+    def layout(self):
+        return shot_plan.layout(self.recipe, self.files)
+
+    def test_story_and_native_indices(self):
+        plan = self.layout()
+        self.assertEqual([f["story"] for f in plan["frames"]], list(range(300)))
+        for frame in plan["frames"]:
+            i = frame["story"]
+            label = "detail" if 92 <= i < 100 else "wide" if i < 150 else "next"
+            self.assertEqual(frame["setup"], label)
+            self.assertEqual(frame["source"], i if i < 150 else i - 150)
+            self.assertEqual(
+                frame["index"], i - 86 if label == "detail" else frame["source"]
+            )
+        self.assertEqual(
+            plan["jobs"]["detail"],
+            dict(first=86, stop=102, rendered=16, selected=8, handles=8, unused=0),
+        )
+        self.assertEqual(plan["jobs"]["wide"]["unused"], 8)
+
+    def test_longest_worker_and_extra_cost(self):
+        plan = shot_plan.compare(self.layout(), "test", 3.6, 600, 1, 0.01)
+        one, two = plan["scenarios"]
+        for key, price in (("selected", 0.3), ("handles", 0.008), ("unused", 0.008)):
+            self.assertAlmostEqual(plan["render_costs"][key]["usd"], price)
+        self.assertEqual(one["elapsed_seconds"], 916)
+        self.assertEqual(two["elapsed_seconds"], 766)
+        self.assertAlmostEqual(one["total_usd"], 0.926)
+        self.assertAlmostEqual(two["total_usd"], 1.536)
+        self.assertAlmostEqual(two["usd_per_delivered_frame"], 1.536 / 300)
+        self.assertCountEqual(
+            [s for worker in two["workers"] for s in worker["setups"]],
+            ["wide", "next", "detail"],
+        )
+
+    def test_invalid_inputs(self):
+        for key, value in [
+            ("cuts", []),
+            ("cuts", [[]]),
+            ("cuts", [[1, "wide"]]),
+            ("cuts", [[0, "wide"], [0, "detail"], [150, "next"]]),
+            ("before", -1),
+            ("stop", 301),
+            ("fps", 24),
+            ("profile", "draft"),
+            ("version", True),
+            ("preset", {}),
+            ("audio", ""),
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                shot_plan.layout({**self.recipe, key: value}, self.files)
+        for key, value in [("history", "simulation"), ("camera", ""), ("start", 93)]:
+            setup = self.recipe["setups"]["detail"]
+            with patch.dict(setup, {key: value}), self.assertRaises(ValueError):
+                self.layout()
+        for value in (float("nan"), float("inf"), -1):
+            with self.assertRaises(ValueError):
+                shot_plan.compare(self.layout(), "test", 1, value, 1, 0)
+
+    def test_snapshot_and_identity(self):
+        initial = self.layout()["render_id"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = root / "Stage.uproject"
+            project.write_bytes((self.example / project.name).read_bytes())
+            source = root / "Content"
+            source.mkdir()
+            asset = source / "A.uasset"
+            asset.write_bytes(b"one")
+            self.files = benchmark.manifest(root, {})["files"]
+            with self.assertRaises(ValueError):
+                self.layout()
+            self.recipe["files"] = self.files
+            self.assertNotEqual(initial, self.layout()["render_id"])
+            asset.write_bytes(b"two")
+            self.files = benchmark.manifest(root, {})["files"]
+            with self.assertRaises(ValueError):
+                self.layout()
+            asset.unlink()
+            self.files = benchmark.manifest(root, {})["files"]
+            with self.assertRaises(ValueError):
+                self.layout()
+        self.recipe["files"] = self.files
+        self.recipe["preset"]["samples"] += 1
+        self.assertNotEqual(initial, self.layout()["render_id"])
+
+    def test_cli_offline(self):
+        cmd = [
+            sys.executable,
+            "-E",
+            str(Path(benchmark.__file__)),
+            "plan",
+            str(self.example / "shot-plan.json"),
+            "--project",
+            str(self.example),
+            "--hourly",
+            "1",
+            "--staging",
+            "600",
+            "--seconds-per-frame",
+            "1",
+            "--ancillary",
+            "0.01",
+        ]
+
+        def run(*extra):
+            return subprocess.check_output(cmd + list(extra), env={}, text=True)
+
+        first = json.loads(run("--provider", "vast"))
+        second = json.loads(run("--provider", "runpod", "--hourly", "2"))
+        self.assertFalse(first["provisioning_enabled"])
+        self.assertEqual(first["render_id"], second["render_id"])
+        self.assertEqual(first["frames"], second["frames"])
+        self.assertNotEqual(first["scenarios"], second["scenarios"])
+        self.assertIn("2 worker(s)", run("--summary"))
+
+    def test_single_setup_clipped_handles(self):
+        self.recipe.update(
+            cuts=[[0, "wide"]], stop=149, setups={"wide": self.recipe["setups"]["wide"]}
+        )
+        plan = shot_plan.compare(self.layout(), "test", 1, 0, 1, 0)
+        self.assertEqual(len(plan["scenarios"]), 1)
+        self.assertEqual(plan["jobs"]["wide"]["handles"], 1)
+        self.assertEqual(plan["scenarios"][0]["elapsed_seconds"], 150)

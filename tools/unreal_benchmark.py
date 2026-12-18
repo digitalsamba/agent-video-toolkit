@@ -359,12 +359,28 @@ def main():
     )
     measure.add_argument("--posted-usd", type=float)
     measure.add_argument("--finished-seconds", type=float, default=0)
+    shots = sub.add_parser("plan", help="Compare offline one and two worker HD plans")
+    shots.add_argument("recipe", type=Path)
+    shots.add_argument("--project", type=Path, required=True)
+    shots.add_argument("--provider", default="unspecified")
+    for option in ("hourly", "staging", "seconds-per-frame", "ancillary"):
+        shots.add_argument("--" + option, type=float, required=True)
+    shots.add_argument("--summary", action="store_true")
     plan = sub.add_parser("estimate")
     for field in ("hourly", "seconds", "budget", "storage", "transfer"):
         plan.add_argument(
             "--" + field, type=int if field == "seconds" else float, required=True
         )
     a = parser.parse_args()
+    if a.op == "plan":
+        import shot_plan
+
+        recipe = read(a.recipe)
+        layout = shot_plan.layout(recipe, manifest(a.project, {})["files"])
+        report = shot_plan.compare(
+            layout, a.provider, a.hourly, a.staging, a.seconds_per_frame, a.ancillary
+        )
+        return shot_plan.summary(report) if a.summary else report
     if a.op == "compare-arc":
         return compare_arc(a.reference, a.replay)
     if a.op == "image-cache":
@@ -385,6 +401,9 @@ def main():
 if __name__ == "__main__":
     try:
         report = main()
+        if isinstance(report, str):
+            print(report)
+            sys.exit(0)
         print(json.dumps(report))
         if report.get("image_verified") is False:
             sys.exit(1)
