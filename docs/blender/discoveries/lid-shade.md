@@ -86,3 +86,13 @@ If the lash doubles back in X, use a different local frame or split it
 into patches. Sorting a folded line changes its shape.
 
 See also [a small painted mark on a changing surface](painted-mark.md).
+
+## If a white edge survives a full blink
+
+Check coverage before changing the colour ramp. Some fitted heads have a white eye painted into the face and a separate animated surface above it. At a three-quarter angle the face can show through the closed lid. Darkening the iris leaves the exposed paint unchanged.
+
+1. Hold the head and camera still. Render an open eye, a half blink and a closed eye. Check the outside corner in a close shot.
+2. On a duplicate, hide the moving eye surface to locate the underlying paint. Restore the surface and try a small positive displacement along its normals. Keep the shader and lighting fixed for the comparison.
+3. If that clears the edge, inspect the side view, both eyes, the opening pose and the moving transition. Reduce the offset to the smallest amount that covers the paint. Check that the lid still meets the face and the iris follows the gaze.
+
+In a local Blender 5.3.0 test the outer corner showed a white crescent at full closure. A Displace modifier on the eye overlay with normal direction, midlevel 0 and strength 0.0025 in local units cleared the crescent in the same view. The value depends on object scale and surface normals. For a permanent fit check the underlying paint mask and surface spacing through all intended head turns. The offset only established coverage in the sampled views.
