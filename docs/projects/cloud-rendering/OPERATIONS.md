@@ -395,3 +395,17 @@ uv run --offline --no-sync python -m unittest discover -s tests/python -p test_b
 For a separately authorised host, use only the synthetic fixture. In a private temporary directory call stage from the test module on the source with a delay in seconds. Allow enough time for transfer and startup. The receiver requires a pending deadline within 120 seconds. Copy only the two synthetic exports to a fresh directory on the test host. Supply the returned digest mapping separately. Use the same toolkit revision at both ends. Never include a provider profile or real journal.
 
 Run receive from the test module with the receiving directory and digest mapping. Capture its return value in a private file. Use a detached process with a timeout longer than the delay, no forwarded agent, no inherited provider environment and no dependency on the SSH connection. Disconnect before expiry. Reconnect afterwards and check both results, the output timestamp and any errors. Remove the test files and verify removal. The socket and credential guards apply only in the receiver Python process. Keep the environment free of keys. The normal single-machine test uses the same helpers with a shorter deadline. See [the recorded rehearsal](RELEASE.md#independent-host-rehearsal-on-18-december) for its limits.
+
+## Remove a disposable primary offline
+
+Use a trusted local Docker context on a POSIX host with the [local studio test image](../../../examples/blender-studio/README.md) already built as `toolkit-blender-studio:5.3.0-test`. The drill never pulls an image. Keep the Docker context stable. Run from the repository root.
+
+```sh
+uv run --offline --no-sync python tests/python/blender_primary_loss.py
+```
+
+The [runner](../../../tests/python/blender_primary_loss.py) starts one unprivileged container with networking disabled, a read-only copy of eight source files and temporary memory-backed journals. It passes no account settings, media, real journals or Docker socket. It takes two synthetic exports while the source holds open connections. It kills only the full ID returned by that launch. Automatic removal is enabled and the source exits on its own after a bounded wait if the runner disappears.
+
+Recovery needs a successful all-container listing with that ID absent and matching engine IDs. A failed kill, listing error, persistent container or engine change stops the exercise. If interrupted, inspect the original local Docker context before repeating. Never remove unrelated resources. This check covers the disposable controller only. It cannot revoke account access or prevent a different controller from starting.
+
+Expect primary_removed and simulation to be true. Both provider results must retain 250000 synthetic micro-USD, refuse an identity change, preserve frame one, recover frame two and reject the stale lease. The receiver uses real watchdog time, then advances the synthetic journal clock for lease expiry. No images are generated. See the [recorded result](RELEASE.md#disposable-primary-loss-on-18-december).

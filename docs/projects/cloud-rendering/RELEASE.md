@@ -144,3 +144,16 @@ The [log query](https://docs.salad.com/reference/saladcloud-api/logs/query-log-e
 No local fallback deletion ran. Receiver exit and removal of the temporary directory were verified. All 36 Salad rows closed. The 161 seconds from submission to remote confirmation would cost about USD 0.0155 at the quoted rate if billed throughout. Keep USD 8.000068 held on Salad pending settlement. Vast exposure is unchanged. The earlier Salad draft predates both recovery trials.
 
 CR-SEC-002 remains in review. Independent authentication and teardown passed for this group. The launcher exited and automatic restart was disabled in the private harness. Host-wide isolation, exclusive recovery control after loss of the primary and a reusable operator workflow remain unverified. Separate membership does not establish a provider-enforced limit on permissions. No further live starts or credential transfers are authorised by this exercise.
+
+## Disposable primary loss on 18 December
+
+CR-SEC-006 after PR 423. The [offline exercise](OPERATIONS.md#remove-a-disposable-primary-offline) removed a local network-disabled Docker controller with two open SQLite journals before starting recovery. The receiver verified the exported hashes. Each provider double had one synthetic completed frame and one live lease. The receiver held the watchdog pipe open so the 35-second deadline triggered cleanup.
+
+| Simulated provider | Seconds left on receiver start | Closure past deadline | Synthetic hold retained |
+| --- | ---: | ---: | ---: |
+| SaladCloud | 33.425 | 0.735 s | USD 0.25 |
+| Vast.ai | 33.424 | 0.746 s | USD 0.25 |
+
+Both recovered copies kept frame one's original digest and generation, reissued frame two once, refused stale completion and reached FINALISING. Separate copies refused replacement receipts. Tests blocked recovery on a still-present container, inventory failure and engine mismatch. The Docker host stayed up. The receiver used simulated APIs and synthetic digests. No cloud requests, credentials or spend were needed.
+
+D53 keeps CR-SEC-002 in review. The previous live drill verified remote cleanup while the primary laptop stayed available. This separate rehearsal verifies removal of the sole synthetic controller. Combined live recovery after verifiable primary loss still requires an approved exercise and a repeatable handoff.
