@@ -339,3 +339,31 @@ Check the job, offer, first hold and limits before substituting the preview's re
 The recover scenario loses a worker after one frame, or before the only frame. It closes the worker, reopens SQLite and reserves a replacement with the first hold still counted. A refused replacement exits with code 2. Check progress for completed and outstanding counts, retries and cleanup. Use cancel to stop during a lease or complete to finish normally. Execution requires COMPLETED or, for cancel, CANCELLED and zero active workers. Other outcomes exit with code 2. Simulated closure verifies journal bookkeeping only. Ambiguous provider deletion requires a separate drill.
 
 This single invocation uses a fresh temporary journal and freezes time at entry. It tests control flow without measuring throughput, reading accounts, validating assets or producing frames. Simulated holds exclude existing commitments in other journals. Never use them as available funds. Live operation still requires the [release checks](RELEASE.md).
+
+## Rehearse controller loss offline
+
+Run the self-contained exercise for both providers without account access.
+
+```sh
+uv run --offline --no-sync python -m unittest discover -s tests/python -p test_blender_audit.py -k RecoveryDrillTests -v
+```
+
+For a custom drill use a trusted standalone [snapshot](#save-a-recovery-copy-before-a-host-outage), a complete simulated [inventory](#audit-marketplace-resources) and a private fence record. The example fields below illustrate the format. Replace the digest with the independently saved snapshot SHA256. Use current UTC times for the drill.
+
+```json
+{"provider":"vast","sha256":"REPLACE_WITH_TRUSTED_DIGEST",
+ "snapshot_at":"2026-12-18T08:00:00Z","fenced_at":"2026-12-18T08:01:00Z",
+ "restart_disabled":true,"account_verified":true}
+```
+
+```sh
+uv run tools/blender_render.py batch recovery-drill --provider vast \
+  --snapshot "$PRIVATE_DIR/wave-01.sqlite" --inventory "$PRIVATE_DIR/inventory.json" \
+  --fence "$PRIVATE_DIR/fence.json" --deletion success
+```
+
+Use salad for a SaladCloud fixture. The record attests that the original controller cannot restart and that the operator checked account scope. The tool cannot enforce or independently prove either assertion. Supply snapshot completion, fencing and inventory capture times in that order, all within the last five minutes. This short window is a drill constraint. Never change historical evidence to make it pass.
+
+Only an exact receipt and name match due for cleanup at inventory capture can enter simulated reconciliation. Any active, missing, ambiguous, untracked or previously acknowledged open resource stops the whole pass. Compare before and after counts and retained_micro_usd. Exit zero requires a clean simulated inventory and unchanged exposure. An already clean inventory gives zero attempts. Use --deletion failed to simulate refusal or --deletion unknown for acknowledgement without confirmed absence. Either stops at the first affected worker with exit 2. Invalid evidence also exits 2. Review the incident privately.
+
+All worker updates occur in a disposable copy. The drill never contacts providers, changes the exported journal, releases funds or starts a replacement. A single inventory cannot detect later arrivals. Use the [host loss procedure](#if-the-controller-host-is-lost) for a real incident.

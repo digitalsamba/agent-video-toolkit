@@ -49,3 +49,4 @@
 ## 2026-12-18
 
 * PR 414 merged at f2f9d17. CR-CORE-008 added offline controls under D46. Seven new tests cover both marketplaces, restart, cancellation, limits, approval scope and CLI output. 226 focused Blender and 17 Modal tests passed. No cloud requests or hold changes.
+* PR 415 merged at ba61621. CR-SEC-003 rehearsed controller loss under D47. Six recovery tests passed within 232 focused Blender tests. All 17 Modal tests passed. No provider calls, journal changes or new commitments.

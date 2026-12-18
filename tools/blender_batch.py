@@ -309,6 +309,12 @@ def add_parser(sub):
     rehearsal.add_argument("--expires", required=True, help="approval expiry in UTC")
     rehearsal.add_argument("--scenario", choices=("complete", "recover", "cancel"), default="complete")
     rehearsal.add_argument("--approve-simulation", help="digest from the offline preview")
+    drill = actions.add_parser("recovery-drill", help="simulate host loss offline", allow_abbrev=False)
+    drill.add_argument("--provider", choices=("salad", "vast"), required=True)
+    drill.add_argument("--snapshot", required=True)
+    drill.add_argument("--inventory", required=True)
+    drill.add_argument("--fence", required=True)
+    drill.add_argument("--deletion", choices=("success", "failed", "unknown"), required=True)
     audit = actions.add_parser("audit", help="compare a controller journal with marketplace inventory")
     audit.add_argument("--provider", choices=("salad", "vast"), required=True)
     audit.add_argument("--journal", required=True)
@@ -409,6 +415,12 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "recovery-drill":
+            from blender_recovery import drill
+
+            result = drill(args.provider, args.snapshot, args.inventory, args.fence, args.deletion)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["ok"] else 2
         if args.action in ("audit", "billing"):
             from blender_audit import audit, billing
 

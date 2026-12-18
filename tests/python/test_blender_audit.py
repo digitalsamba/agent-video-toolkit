@@ -3,11 +3,12 @@
 import argparse
 import io
 import json
+import sqlite3
 import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -281,3 +282,118 @@ class ResourceAuditTests(unittest.TestCase):
         self.db.db.execute("INSERT INTO worker_prices(worker,settled) VALUES(?,30000)", (name,))
         item = {"id": "987654321", "name": name, "amount_usd": "0.04", "final": True}
         self.assertEqual(self.statement([item])["findings"][0]["status"], "CONFLICT")
+
+
+class RecoveryDrillTests(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone
+        from blender_batch import recovery_snapshot
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.copy = self.root / "backup.sqlite"
+        self.now = time.time() - 10
+        self.utc = lambda delta: datetime.fromtimestamp(self.now + delta, timezone.utc).isoformat().replace("+00:00", "Z")
+        source = self.root / "source.db"
+        db = Journal(source, clock=lambda: self.now - 20)
+        try:
+            job = db.submit(RenderJob.resolve(**fixture(), frames=[1]))
+            self.name = "studio-1234567890abcdef"
+            db.db.execute(
+                """INSERT INTO workers(id,job,provider,state,started,deadline,seen,handle,reserved,billed)
+                VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (self.name, job, "vast", "BUSY", self.now - 20, self.now + 1, self.now - 5, "123456", 200000, 1000),
+            )
+            report = recovery_snapshot(source, self.copy)
+        finally:
+            db.close()
+        source.rename(self.root / "unavailable")
+        self.fence = dict(provider="vast", sha256=report["sha256"], snapshot_at=self.utc(0),
+                          fenced_at=self.utc(2), restart_disabled=True, account_verified=True)
+        self.inventory = dict(provider="vast", complete=True, captured=self.utc(3), total=1,
+                              resources=[dict(id="123456", name=self.name)])
+
+    def run_drill(self, outcome="success", *, ok=False):
+        parser = argparse.ArgumentParser()
+        add_parser(parser.add_subparsers())
+        fence = self.root / "fence"
+        inventory = self.root / "inventory"
+        fence.write_text(json.dumps(self.fence))
+        inventory.write_text(json.dumps(self.inventory))
+        args = parser.parse_args(["batch", "recovery-drill", "--provider", self.fence["provider"],
+                                  "--snapshot", str(self.copy), "--inventory", str(inventory),
+                                  "--fence", str(fence), "--deletion", outcome])
+        before = self.copy.read_bytes()
+        out = io.StringIO()
+        with (redirect_stdout(out), patch("socket.socket", side_effect=AssertionError),
+              patch("blender_market.credentials", side_effect=AssertionError)):
+            code = main(args)
+        result = json.loads(out.getvalue())
+        self.assertEqual(code, 0 if ok else 2, result)
+        self.assertIs(result["ok"], ok)
+        self.assertEqual(before, self.copy.read_bytes())
+        for secret in (self.name, "123456", str(self.root), self.fence["sha256"]):
+            self.assertNotIn(secret, out.getvalue())
+        return result
+
+    def test_isolated_both_providers(self):
+        from blender_session import digest
+
+        for provider in ("vast", "salad"):
+            with closing(sqlite3.connect(self.copy)) as db, db:
+                db.execute("UPDATE workers SET provider=?", (provider,))
+            self.inventory["provider"] = self.fence["provider"] = provider
+            self.fence["sha256"] = digest(self.copy)
+            result = self.run_drill(ok=True)
+            self.assertEqual(result["before"]["counts"], {"DUE": 1})
+            self.assertEqual(result["attempted"], 1)
+            self.assertTrue(result["after"]["ok"])
+            self.assertEqual(result["retained_micro_usd"], 200000)
+
+    def test_failed_or_uncertain_deletion(self):
+        for outcome, error in (("failed", "Deletion failed"), ("unknown", "Absence unconfirmed")):
+            result = self.run_drill(outcome)
+            self.assertEqual(result["error"], error)
+            self.assertEqual(result["after"]["counts"], {"DUE": 1})
+            self.assertEqual(result["retained_micro_usd"], 200000)
+
+    def test_fence_and_freshness(self):
+        for change in (dict(restart_disabled=False), dict(account_verified=1), dict(sha256="a"*64),
+                       dict(fenced_at=self.utc(5)), dict(snapshot_at=self.utc(-600))):
+            with patch.dict(self.fence, change):
+                self.assertEqual(self.run_drill()["attempted"], 0)
+        del self.fence["fenced_at"]
+        self.assertEqual(self.run_drill()["attempted"], 0)
+
+    def test_inventory_conflicts(self):
+        for change in (dict(complete=False), dict(captured=self.utc(-1)), dict(total=0, resources=[]),
+                       dict(resources=[dict(id="2", name=self.name)]),
+                       dict(total=2, resources=self.inventory["resources"] + [dict(id="2", name=self.name)]),
+                       dict(total=2, resources=self.inventory["resources"] + [dict(id="3", name="other")])):
+            with patch.dict(self.inventory, change):
+                self.assertEqual(self.run_drill()["attempted"], 0)
+
+    def test_active_worker_and_missing_receipt(self):
+        from blender_session import digest
+
+        for sql, status in (("UPDATE workers SET deadline=deadline+600", "ACTIVE"),
+                            ("UPDATE workers SET handle=NULL", "UNCONFIRMED")):
+            with closing(sqlite3.connect(self.copy)) as db, db:
+                db.execute(sql)
+            self.fence["sha256"] = digest(self.copy)
+            result = self.run_drill()
+            self.assertEqual(result["before"]["counts"], {status: 1})
+            self.assertEqual(result["attempted"], 0)
+
+    def test_previous_deletion_and_sidecar(self):
+        from blender_session import digest
+
+        with closing(sqlite3.connect(self.copy)) as db, db:
+            db.execute("INSERT INTO market_deletions VALUES(?,?)", (self.name, "123456"))
+        self.fence["sha256"] = digest(self.copy)
+        result = self.run_drill()
+        self.assertEqual(result["attempted"], 0)
+        self.assertIn("previous deletion", result["error"])
+        Path(str(self.copy) + "-wal").touch()
+        self.assertNotIn("before", self.run_drill())
