@@ -1,9 +1,7 @@
 # Unreal offline rendering, 18 December 2026
 
-Target lower total cost and faster delivery through concurrent rendering against a single RunPod baseline. U0, U1, U3 and U2 DONE. U4 READY for offline assessment. U5 and U6 TODO.
+U0 through U4 DONE. U5 READY for offline work. U6 TODO. [Matched second host](../../unreal/discoveries/second-host.md) passed all four drills, 90 chart checks and five complete edits. Worst cross-host RGB mean 0.000140, peak 120. RunPod Secure only. No parallel saving or portability claim. See [eligibility](benchmarks/providers.md).
 
-[RunPod reference](../../unreal/discoveries/runpod-reference.md) passed two cold editor restores, two warm runs and a full comparison. Five movies, 300 selected frames each, all cuts and cues verified. No distributed or second-provider claim. [Vast](benchmarks/providers.md) remains the first candidate to assess. No live U4 approval.
+Both Pods deleted. U2 posted USD 0.305750. U4 estimated USD 0.519341 pending billing. Current ledger retains two full lease reservations plus USD 0.50 ancillary allowance, leaving about USD 2.67 of USD 5 unreserved. Fresh permission required for live U5.
 
-The Pod was deleted and direct lookup returned 404. USD 5 total budget. Estimated compute plus temporary disk USD 0.307. Posted billing pending. Retain USD 0.914 lease reserve and USD 0.50 for ancillary costs. No active U2 workers.
-
-205 Unreal tests passed with optional OpenEXR and OpenColorIO. The live local editor test and GNU tar test skipped on this Mac. Linux restoration and rendering were exercised separately. Private archive verified. See [handoff](HANDOFF.md).
+209 offline Unreal tests passed, local editor and GNU tar checks skipped on Mac. Linux restoration and rendering exercised live. Private archive verified. See [handoff](HANDOFF.md).

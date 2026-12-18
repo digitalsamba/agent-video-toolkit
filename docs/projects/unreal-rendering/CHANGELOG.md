@@ -11,3 +11,5 @@
 18 December 2026. U3 added controller simulation, persistent setup recovery, cancellation and simulated spending limits. Ten recovery tests and 47 related Blender tests passed. Recorded USD 5 total project ceiling. No spend.
 
 18 December 2026. U2 verified the private RunPod baseline. All 90 chart checks and five 300-frame edits passed. Added a supervised reference client, local verifier and [trial record](benchmarks/results/runpod-u2.json). Recorded HTTP 429 recovery, verified deletion and retained pending billing exposure. 205 offline checks passed and two skipped.
+
+18 December 2026. U4 qualified a second RunPod Secure site under decisions 9 and 10. Added recovery drills and native comparison. All 300 frames passed. Verified deletion, private archive and 209 offline passes with two skips. [Results](../../unreal/discoveries/second-host.md).

@@ -1,6 +1,6 @@
 # One goal per phase
 
-U1, U3 and U2 are complete. Continue with U4. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
+U1, U3, U2 and U4 are complete. Continue with U5. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
 
 ```text
 /goal Complete U1 in docs/projects/unreal-rendering/BACKLOG.md following HANDOFF.md in that directory. Screen lower-cost providers and test offline shot plans for one and two workers. Stop after U1.

@@ -208,3 +208,50 @@ class Reference(unittest.TestCase):
                 verify.errors_at_cuts([bad] + values[1:])
         with self.assertRaises(ValueError):
             verify.errors_at_cuts(values[1:])
+
+    def test_second_host_requires_distinct_region_and_frozen_take(self):
+        import qualification_client as q
+
+        evidence = cloud.read(q.BASELINE)
+        for region in ("", evidence["region"]):
+            with self.assertRaisesRegex(ValueError, "data centre"):
+                q.package(None, None, region)
+        with patch.object(q.verifier, "verify", return_value={"render_id": "other"}):
+            with self.assertRaisesRegex(ValueError, "frozen"):
+                q.package(None, None, "new")
+
+    def test_unmatched_host_never_reaches_pixel_comparison(self):
+        import qualification_client as q
+
+        with (
+            patch.object(q.verifier, "verify", return_value={"render_id": "other"}),
+            patch.object(ref, "match", side_effect=AssertionError),
+            self.assertRaisesRegex(ValueError, "identities"),
+        ):
+            q.compare(None, None)
+
+    def test_second_host_compares_native_frames_and_cut_windows(self):
+        import qualification_client as q
+
+        values = [[0, 0] for _ in range(300)]
+        values[151] = [0.0004, 123]
+        with (
+            patch.object(q.verifier, "verify", return_value=cloud.read(q.BASELINE)),
+            patch.object(ref, "match", return_value=values),
+        ):
+            result = q.compare(Path("a"), Path("b"))
+            self.assertEqual(result["seams"], [0, 0, 0.0004])
+            self.assertEqual(result["peak"], 123)
+            values[299] = [0.0001, 150]
+            with self.assertRaises(ValueError):
+                q.compare(Path("a"), Path("b"))
+
+    def test_rehearsal_requires_incomplete_save_error(self):
+        import qualify
+
+        from unittest.mock import Mock
+        qualify.refused(Mock(side_effect=ValueError("Incomplete level save")))
+        with self.assertRaisesRegex(RuntimeError, "Accepted"):
+            qualify.refused(lambda: None)
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            qualify.refused(lambda: int("unrelated"))

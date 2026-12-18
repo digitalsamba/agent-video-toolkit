@@ -63,3 +63,23 @@ On success, failure or cancellation, check the exact active studio lease before 
 .venv/bin/python tools/unreal_cloud.py pods
 .venv/bin/python tools/unreal_cloud.py reconcile
 ```
+
+## Qualify another host
+
+First follow the private preflight above and the [provider screen](providers.md). Use a data centre distinct from U2, verify the approved location before starting and inspect the receipt before upload. Repeat the pilot on a blank reference worker with the same bundle. Keep its preview separate from the final retrieval directory. Review the chart and pilot before continuing. BASE must point at the complete, verified private U2 folder. The following commands operate on an existing lease. Run status periodically throughout to renew the supervised hold. Never leave a worker unattended.
+
+```sh
+qualifier=examples/unreal-studio/qualification_client.py
+.venv/bin/python "$qualifier" "${BASE:?}" drills "${LEASE:?}" --allow-upload
+.venv/bin/python "$client" "$LEASE" status
+```
+
+The client checks the baseline identity and sends the verified snapshot objects, Arc bindings, snapshot ID and drill script over private exec. The worker verifies the bundle digest. It keeps the pilot separate and runs destructive tests only on fresh restores. A partial upload or failed drill is a stop condition. Inspect the private drills.log and close the lease. Never replay a write after losing a response. The drills simulate a dropped requester, failed metadata write after map save, idle expiry and cancellation. The editor idle limit is distinct from the worker hold and platform deadline.
+
+Wait for drills exit 0. Run repeat, monitor progress, then retrieve as above into a new private OUT. Compare the two original edits before claiming qualification.
+
+```sh
+.venv/bin/python "$qualifier" "$BASE" compare "${OUT:?}"
+```
+
+This rechecks the full evidence and measures native RGB on all 300 cold 1 frames across hosts. Other runs report worker comparisons against their own cold 1. Chart patch readings also come from the worker. The original EXRs and other native repeats stay on disposable disk. Review lighting, motion, all three seams and audio locally. Follow **Always close** even after a failure.

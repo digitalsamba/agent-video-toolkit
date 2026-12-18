@@ -11,3 +11,4 @@
 !/projects/unreal-rendering/**/
 !/projects/unreal-rendering/**/*.md
 !/projects/unreal-rendering/benchmarks/results/runpod-u2.json
+!/projects/unreal-rendering/benchmarks/results/runpod-u4.json

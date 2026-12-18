@@ -49,6 +49,7 @@ def launch(entry, phase):
     if phase not in ("prepare", "repeat"):
         raise ValueError("Choose prepare or repeat")
     if phase == "repeat":
+        shell(entry, 'if test -e pilot; then test "$(cat drills.exit)" = 0; fi')
         shell(entry, 'test "$(cat prepare.exit)" = 0')
     return shell(
         entry,
@@ -64,7 +65,7 @@ def status(entry):
     return shell(
         entry,
         """if test -f reference-active; then touch reference-active; fi
-for f in prepare repeat; do
+for f in prepare drills repeat; do
     if test -f "$f.exit"; then echo "$f exit $(cat "$f.exit")"
     elif test -f "$f.log"; then echo "$f in progress"; fi
 done
