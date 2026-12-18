@@ -36,3 +36,17 @@ At 19:47 UTC the four successful Vast charges had increased to USD 0.226 combine
 ## Restart request replay
 
 CR-STOR-007 replayed the 709 revoked film keys in a fresh in-memory journal against simulated storage on 2026-12-17. Each DELETE succeeded and every HEAD returned missing. The first dispatch sweep made 1,418 requests, repeat dispatch made zero and an explicit full audit made 1,418. This measures request counts only. There was no live timing, billing or remote deletion.
+
+## Worker time from the controller journals
+
+A read-only replay on 18 December measured each reservation separately. Parallel workers accumulate time simultaneously. The [report definitions](../OPERATIONS.md#interpret-worker-time-and-projections) explain overlap and expiry. All durations below are worker seconds.
+
+| Trial | Valid frames | Total reserved time | Outside frame leases | Outside leases (%) | Failed leases alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Salad four | 30 | 1340.62 | 996.46 | 74.33 | 0 |
+| Salad ten | 30 | 4480.76 | 4147.93 | 92.57 | 0 |
+| Salad film across two waves | 348 | 6288.79 | 2000.34 | 31.81 | 95.41 |
+| Vast four successful allocations | 30 | 1209.71 | 849.11 | 70.19 | 0 |
+| Vast two partial launches | 0 | 78.78 | 78.78 | 100 | 0 |
+
+For the same 30 frames the ten Salad groups accumulated 3151.47 more seconds outside leases than the four groups. Their shorter delivery interval did not offset that overhead. Prefer the smaller group for this measured short workload. The film spread startup over more frames. Its ten failed attempts accounted for 95.41 seconds spent only on failed leases. These figures cannot separate provider allocation from loading or idle time. Retain the two Vast partial starts in any cost comparison. No billing data changed.

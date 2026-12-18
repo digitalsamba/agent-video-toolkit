@@ -162,6 +162,106 @@ class BudgetTests(unittest.TestCase):
         self.b.record(worker, "CLOSED", billed=0.03)
         self.assertIsNone(report(self.db, self.key)["settled_usd"])
 
+    def test_overlap_and_compute_projection(self):
+        from blender_dispatch import report
+
+        job = RenderJob.resolve(**fixture(), frames=[1, 2, 3])
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "runpod", "EU", 0.30, self.approval.expires, True)
+        worker = self.b.reserve(key, self.offer, approval)
+        self.b.record(worker, "PROVISIONING", handle="hidden")
+        self.now += 5
+        self.b.record(worker, "READY")
+        self.b.record(worker, "BUSY")
+        leases = self.db.claim(key, worker)
+        self.assertIsNone(report(self.db, key)["projected_compute_usd"])
+        self.now += 4
+        self.db.finish(leases[0], digest="1" * 64)
+        active = report(self.db, key)
+        self.assertEqual(active["unleased_s"], 5)
+        self.assertAlmostEqual(active["projected_compute_usd"], 27 * 0.91 / 3600)
+        self.now += 3
+        self.db.finish(leases[1], error="TRANSFER")
+        live = report(self.db, key)
+        self.assertEqual(live["failed_only_s"], 0)
+        self.assertIsNone(live["projected_compute_usd"])
+        self.now += 2
+        self.db.finish(leases[2], error="TRANSFER")
+        self.now += 6
+        self.b.record(worker, "CLOSED")
+        view = report(self.db, key)
+        self.assertAlmostEqual(view["estimated_gpu_hours"], 20 / 3600)
+        self.assertEqual(view["unleased_s"], 11)
+        self.assertEqual(view["failed_only_s"], 5)
+        self.assertEqual(view["workers"][0]["failed_only_s"], 5)
+        self.assertAlmostEqual(view["estimated_failed_lease_usd"], 9 * 0.91 / 3600)
+        self.assertAlmostEqual(view["estimated_compute_per_frame_usd"], 20 * 0.91 / 3600)
+        self.assertIsNone(view["settled_per_frame_usd"])
+
+    def test_expired_lease_clips_time_before_and_after_reaping(self):
+        from blender_dispatch import report
+
+        job = RenderJob.resolve(**fixture(), frames=[1, 2])
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "runpod", "EU", 0.30, self.approval.expires, True)
+        worker = self.b.reserve(key, self.offer, approval)
+        self.b.record(worker, "PROVISIONING", handle="hidden")
+        self.b.record(worker, "READY")
+        self.b.record(worker, "BUSY")
+        leases = self.db.claim(key, worker)
+        self.now += 5
+        self.db.finish(leases[0], digest="1" * 64)
+        self.now += 65
+        view = report(self.db, key)
+        self.assertEqual(view["unleased_s"], 10)
+        self.assertIsNone(view["projected_compute_usd"])
+        self.db.refresh(key)
+        self.now += 5
+        self.b.record(worker, "CLOSED")
+        view = report(self.db, key)
+        self.assertEqual(view["unleased_s"], 15)
+        self.assertEqual(view["failed_only_s"], 55)
+        self.assertEqual(view["failed_attempts"], 1)
+
+    def test_receipt_gap_and_unused_intent(self):
+        from blender_dispatch import report
+
+        worker = self.b.reserve(self.key, self.offer, self.approval)
+        self.now += 8
+        self.assertIsNone(report(self.db, self.key)["estimated_gpu_hours"])
+        self.b._release_unallocated(worker, "NOT_SUBMITTED")
+        view = report(self.db, self.key)
+        self.assertEqual(view["estimated_gpu_hours"], 0)
+        self.assertEqual(view["unleased_s"], 0)
+        self.assertIsNone(view["estimated_compute_per_frame_usd"])
+
+    def test_forecast_requires_enough_time_and_includes_teardown_on_completion(self):
+        from blender_dispatch import report
+
+        job = RenderJob.resolve(**fixture(), frames=[1, 2])
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "runpod", "EU", 0.30, self.approval.expires, True)
+        worker = self.b.reserve(key, self.offer, approval)
+        self.b.record(worker, "PROVISIONING", handle="hidden")
+        self.b.record(worker, "READY")
+        self.b.record(worker, "BUSY")
+        leases = self.db.claim(key, worker)
+        self.now += 4
+        self.db.finish(leases[0], digest="1" * 64)
+        self.db.db.execute("UPDATE workers SET deadline=? WHERE id=?", (self.now + 3, worker))
+        self.assertIsNone(report(self.db, key)["projected_compute_usd"])
+        self.now += 1
+        self.db.finish(leases[1], digest="2" * 64)
+        self.db.refresh(key)
+        self.db.complete(key)
+        self.assertIsNone(report(self.db, key)["projected_compute_usd"])
+        self.now += 2
+        self.b.record(worker, "CLOSED")
+        result = report(self.db, key)
+        self.assertAlmostEqual(result["projected_compute_usd"], 7 * 0.91 / 3600)
+        self.assertEqual(result["projected_compute_usd"], result["estimated_compute_usd"])
+        self.assertEqual(result["unleased_s"], 2)
+
     def test_paid_report_cli(self):
         import io
         import json
@@ -191,6 +291,8 @@ class BudgetTests(unittest.TestCase):
                 self.assertEqual(json.loads(output.getvalue())[-1]["kind"], "SETTLED")
             else:
                 self.assertIn("1/1 frames", output.getvalue())
+                self.assertIn("Estimated GPU hours 0.000833", output.getvalue())
+                self.assertIn("projected compute unknown", output.getvalue())
 
     def test_ten_worker_shared_ceiling(self):
         import threading
@@ -225,6 +327,7 @@ class BudgetTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(10) as pool:
             batches = list(pool.map(claim, inventory))
         self.assertEqual(len({x.frame for batch in batches for x in batch}), 30)
+        self.now += 8
         for batch in batches:
             self.db.finish(batch[0], digest="b" * 64)
         self.db.cancel(key)
@@ -238,6 +341,9 @@ class BudgetTests(unittest.TestCase):
         result = report(self.db, key)
         self.assertEqual(result["active_workers"], 0)
         self.assertEqual(result["valid"], 10)
+        self.assertAlmostEqual(result["estimated_gpu_hours"], 80 / 3600)
+        self.assertEqual(result["failed_only_s"], 0)
+        self.assertEqual(result["unleased_s"], 0)
         self.assertEqual(result["committed_usd"], 1.78334)
 
     def test_headroom_matches_real_hold_and_retains_larger_receipt(self):

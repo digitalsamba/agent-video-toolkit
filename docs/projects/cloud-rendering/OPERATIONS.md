@@ -179,6 +179,15 @@ uv run tools/blender_render.py batch logs "$JOB_ID" --journal "$JOURNAL"
 uv run tools/blender_render.py batch report "$JOB_ID" --journal "$JOURNAL" --text
 ```
 
+### Interpret worker time and projections
+
+The JSON report and status views include estimated_gpu_hours, unleased_s and failed_only_s per worker and for the job. The text view shows the totals. Each worker reserves one GPU. Hours sum the intervals from reservation to confirmed closure or the observation time. An unused, released intent contributes zero. Missing allocation evidence leaves the time unknown. These measurements cannot establish GPU utilisation, provider billing duration or the exact time spent idle.
+
+* unleased_s covers time outside assigned frames, including provisioning, gaps and teardown. Lease time stops at expiry even when the controller notices a lost worker later.
+* failed_only_s counts time with failed leases and no concurrent successful or still open lease on that worker. The existing estimated_failed_lease_usd prices the union of failed leases, including overlap with successful work. Both are subsets of the reservation. Never add either to the total.
+* estimated_compute_per_frame_usd divides the job's compute estimate including failed workers by the validated frame count. Combine separate failed jobs once for campaign comparisons. A job report cannot infer related attempts in other jobs.
+* projected_compute_usd adds the current ready and busy worker rates over the throughput ETA to the compute estimate to date. Assume unchanged capacity and speed. Future teardown, new workers, retries beyond the observed rate and ancillary charges are outside this projection. Missing throughput, unpriced workers, expired open leases, terminal failures, pending cleanup or insufficient remaining time prevent a live projection. Completed jobs with closed workers show the final compute estimate. Use only settled_per_frame_usd for verified final costs.
+
 ### Cancel a supervised marketplace job
 
 Use the active controller's original writable journal and job UUID. Never use an exported copy. This command applies to public Salad and Vast jobs after the first reservation. Verify the target with status first. Cancellation is terminal.
