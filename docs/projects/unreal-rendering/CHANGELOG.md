@@ -20,4 +20,4 @@
 
 18 December 2026. U7 added a read-only contract screen and incremental private editor cache copy. [U7 evidence](../../unreal/discoveries/vast-cache.md). No rental. U5 billing refreshed. 229 Unreal passes, two environment skips and 73 Blender passes.
 
-18 December 2026. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) tested native discovery and Mesa Dozen, verified CPU readback and observed scheduled zero after repeated starts. Added a public diagnostic. 232 Unreal passes, two environment skips and 73 Blender passes.
+18 December 2026. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) tested native discovery and Mesa Dozen, verified CPU readback and observed scheduled zero after repeated starts. Added a public diagnostic. 233 Unreal passes, two environment skips and 73 Blender passes.

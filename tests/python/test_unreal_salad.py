@@ -57,3 +57,34 @@ class SaladProbe(unittest.TestCase):
             exec(probe.SETUP, {"json": json})
         self.assertEqual([cmd[0] for cmd in calls], ["pacman", "vulkaninfo"])
         self.assertIn('U8 {"failure":"vulkaninfo"}', [c.args[0] for c in output.call_args_list])
+
+    def test_new_package_directory_is_discovered_after_install(self):
+        import json
+        import os
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "packages"
+
+            def run(cmd, **kwargs):
+                if "pip" in cmd:
+                    folder.mkdir()
+                    (folder / "wgpu.py").write_text(
+                        "class gpu:\n    @staticmethod\n    def enumerate_adapters_sync(): return []\n"
+                    )
+                return SimpleNamespace(returncode=0, stdout="")
+
+            env = dict(VK_DRIVER_FILES="/usr/share/vulkan/icd.d/dzn_icd.json",
+                       PIP_TARGET=str(folder))
+            with (patch.dict(os.environ, env), patch("shutil.which", return_value=None),
+                  patch("tempfile.mkdtemp", return_value=work),
+                  patch("ctypes.CDLL", side_effect=OSError),
+                  patch("subprocess.run", side_effect=run),
+                  patch.object(sys, "path", sys.path.copy()),
+                  patch.dict(sys.path_importer_cache, {str(folder): None}),
+                  patch.dict(sys.modules), patch("builtins.print")):
+                sys.modules.pop("wgpu", None)
+                exec(probe.SETUP, {"json": json})
+                self.assertEqual(Path(sys.modules["wgpu"].__file__), folder / "wgpu.py")

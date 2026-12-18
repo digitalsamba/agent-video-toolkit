@@ -16,7 +16,7 @@ DZN_INSTALL = (
     ">/tmp/pacman.log 2>&1 || { grep -E '^error:' /tmp/pacman.log | tail -4; exit 1; }; "
     "export LD_LIBRARY_PATH=/usr/lib/wsl/lib:${LD_LIBRARY_PATH:-/usr/lib}; "
     "export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/dzn_icd.json; "
-    "export PIP_TARGET=/tmp/wgpu PYTHONPATH=/tmp/wgpu; "
+    "export PIP_TARGET=/tmp/wgpu; "
     'exec python -c "$@"'
 )
 
@@ -67,7 +67,9 @@ def diagnose():
         emit(failure="wgpu")
         return
     if translated:
-        sys.path.insert(0, "/tmp/wgpu")
+        import importlib
+        sys.path.insert(0, os.environ["PIP_TARGET"])
+        importlib.invalidate_caches()
     import wgpu
     for a in wgpu.gpu.enumerate_adapters_sync():
         info = a.info
