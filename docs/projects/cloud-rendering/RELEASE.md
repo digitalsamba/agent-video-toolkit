@@ -15,7 +15,7 @@
 | Cost and policy | Partial | Four ranking policies, placement, memory, capacity, time and commitment checks have offline tests. [Live discovery](../../../tools/blender_discovery.py) targets 4090s and requires an offline snapshot for Modal. Scale records are excluded from prediction. Automatic selection, estimate accuracy and savings against a matched existing backend remain unproven. |
 | Failure isolation | Partial | Controller loss, cancellation, delayed uploads and limited alternate offers have evidence. [Recovery](OPERATIONS.md#recover-transfers-without-renting-a-worker) retries verified cleanup on restart. The watchdog shares the controller host. Snapshot recovery was simulated. Losing that host or its network can leave paid resources active. |
 | Security and retention | Restricted | The controller checks placement, hashes, signed grants, ownership and image output. Marketplace hardware sees plaintext and can fabricate a plausible frame. An absence check cannot prove erased copies. No approval for confidential inputs, regulated data or unrestricted geography on sensitive jobs. |
-| Operator experience | Partial | [Operations](OPERATIONS.md) covers setup, dry runs, reports and recovery. Batch status, logs and report accept a journal and job ID. Batch resume and cancel operate on the local reference. Internal marketplace functions require supervision. Complete the fresh-checkout guide and provider reconciliation workflow before release. |
+| Operator experience | Partial | [Operations](OPERATIONS.md) covers setup, dry runs, reports and recovery. Batch status, logs and report accept a journal and job ID. Batch resume and cancel operate on the local reference. Internal marketplace functions require supervision. See the fresh checkout follow-up below. Independent live reconciliation remains open. |
 
 ## Film and fault checks
 
@@ -60,6 +60,21 @@ PR 415 added offline operator controls. The [host loss drill](OPERATIONS.md#rehe
 ## Conditions to change the decision
 
 1. **Independent cleanup.** Reconcile each controller journal with complete provider inventory under separate authorised credentials. Exercise controller host loss, delayed creation, stale backups, denied termination and deadline enforcement while the original host is unreachable. Prove exact ownership and verified absence or surface unresolved spend. Keep unattended dispatch disabled.
-2. **Billing.** Match final provider statements to individual rentals, ancillary charges, failed starts and transfers. Record unresolved items separately, including the missing Vast receipt and Modal component split. Reconcile attributable totals before releasing holds or promoting timing profiles.
+2. **Billing.** Match final provider statements to individual rentals, ancillary charges, failed starts and transfers. Record unresolved items separately, including the missing Vast receipt and any unallocated transfer charges. Reconcile attributable totals before releasing holds or promoting timing profiles.
 3. **Operational safety.** Keep marketplace jobs public and explicitly approved. Account secrets stay on the controller. Check provider, endpoint, bucket, transfer rights and residency before every upload. Audit legacy staging separately and retain shared assets until all owners agree. Follow [risks](RISKS.md) and [snapshot limits](OPERATIONS.md#save-a-recovery-copy-before-a-host-outage).
 4. **Routine use.** Provide a tested end-to-end operator path for approval, submission, monitoring, cancellation, recovery and resource audit. Confirm the guide on a clean checkout. Rehearse with simulated providers before any further paid trial. Require separate authorisation for external recovery infrastructure, paid work or private transfers.
+
+## Operator qualification on 18 December
+
+At 8358184 a fresh local clone installed the frozen dependencies in its own environment. The [quickstart](QUICKSTART.md) ran without vendor extras. The local plan excluded cloud offers. The CPU reference returned six valid frames and zero commitments. FFprobe counted six video frames and 45 audio frames. A new process resumed and assembled the film again.
+
+The [operator test](../../../tests/python/test_blender_release.py) runs each CLI step in a separate process. It checks matching picture identity, two synthetic offers, approval, simulated Salad recovery and Vast cancellation. Only the CPU reference writes real frames. The test reopens an exported journal, removes a blob, verifies assembly refusal, resumes and verifies both streams. Expiring the window before another repair exposed an exit code of zero for FAILED on the earlier branch. D49 corrects this and tests terminal cancellation separately. A clean checkout proves the local operator path only.
+
+At 09:14 UTC, read-only marketplace audits found zero visible workers on both providers. Salad matched 34 closed rows. Vast still reported one UNCONFIRMED row among nine. Four matching scale charges totaled USD 0.226. The unmatched label had no charge match. Preserve the full hold. [Modal components](research/modal.md#18-december-billing-check) now reconcile for both pilot apps, including the failed attempt.
+
+### Next independent exercise
+
+1. Obtain permission for the recovery machine, transfer destination and exact scope. Keep the primary and recovery hosts independent. Start with a synthetic journal and no cloud credentials. Repeat [the offline drill](OPERATIONS.md#rehearse-controller-loss-offline) there and verify the snapshot digest against a separately retained record.
+2. Before a live exercise, agree on provider, permitted public fixture, duration, maximum committed cost and abort authority. Reconcile all existing holds. Check the recovery account independently. Use a project with no unrelated workers. Do not copy controller secrets to a GPU.
+3. Prove the recovery operator can disable primary restart and access independent inventory before simulating loss. Record the last confirmed receipt, deadline, primary isolation time and two complete inventory times. Stop on any uncertainty. No automated replacement.
+4. Require verified absence, output integrity, signed transfer expiry and a billing review. Record unresolved costs separately. Keep primary dispatch disabled until both sides agree on the authoritative journal. No unattended release follows from an offline pass.

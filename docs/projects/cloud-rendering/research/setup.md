@@ -27,6 +27,8 @@ uv run --extra modal modal setup
 uv run --extra modal modal profile list
 ```
 
+Keep the local profile file private. On macOS or Linux, if the SDK warns about permissions on your own default profile, restrict access with `chmod 600 ~/.modal.toml`. Never include the file in a scene or backup journal.
+
 The [Modal guide](../../../modal-setup.md) also covers deployed web endpoints. Skip deployment and proxy tokens for this profile check. The Blender function is experimental.
 
 ## Vast.ai and SaladCloud
