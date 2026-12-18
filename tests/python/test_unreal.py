@@ -766,8 +766,11 @@ class Studio(unittest.TestCase):
 
         dest = self.root / "gpu.png"
         good = payload()
+        self.assertEqual(benchmark.triangle_pixels(dict(good, hardware=False)),
+                         base64.b64decode(good["png"]))
         for bad in [
             dict(good, hardware=False),
+            dict(good, translated=True),
             dict(good, device="llvmpipe"),
             dict(good, backend="Metal"),
             dict(good, sha256="wrong"),

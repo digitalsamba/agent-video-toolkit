@@ -21,3 +21,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [U7 evidence](../../unreal/discoveries/vast-cache.md) records live catalogue checks, cache reuse, cost sensitivity and reconciled U5 billing.
 - [ ] Qualify a specific Vast deployment with independent expiry, private staging, Vulkan, matched cold and warm deliveries, recovery, accounting and teardown. Blocked before rental.
+
+## U8 SaladCloud
+
+- [x] [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) completed on public inputs. Provider scale-down and deletion verified.
+- [ ] Hardware Vulkan, private deployment and matched delivery. Both tested images failed the graphics prerequisite.

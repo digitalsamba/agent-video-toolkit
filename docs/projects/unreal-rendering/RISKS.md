@@ -17,3 +17,4 @@
 | Incomplete posted usage | Medium | High | Compare billed seconds with measured life and retain full holds. U5 U6 |
 | Cold engine transfer consumes the available budget | High | High | Requote both traffic directions and disk before any new host. See [U6](../../unreal/discoveries/provider-eligibility.md) |
 | A duration filter returns expired offers | Observed | High | Compare absolute end time with UTC and verify provider shutdown. [U7 evidence](../../unreal/discoveries/vast-cache.md) |
+| A successful worker exits and starts again | Observed | High | Verify provider scale-down, supervise and delete the group. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) |

@@ -38,3 +38,7 @@ Rank only matched methods. With U5 cached return, one warm Secure worker ranks f
 ## U7 follow-up
 
 [Cache and contract checks](../../../unreal/discoveries/vast-cache.md) supersede the U6 budget exclusion. The new allowance covers nominal ingress. Independent expiry remains unresolved.
+
+## U8 SaladCloud follow-up
+
+[Live public diagnostics](../../../unreal/discoveries/salad-vulkan.md) reached three 4090 machines and no usable Vulkan GPU. Scheduled scale-down reached zero once. Reject these images for Unreal. No private transfer or matched delivery.

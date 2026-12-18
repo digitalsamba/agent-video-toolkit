@@ -20,3 +20,5 @@
 14. **U6 private placement before price.** Decision 15 supersedes the earlier transfer budget exclusion. Retain Secure only. The [U6 screen](benchmarks/providers.md#u6-decision-18-december-2026-utc) excludes general hosts without an approved private route and datacenter offers above the transfer budget. Require explicit Secure confirmation before project upload.
 
 15. **Prefer same-lease reuse.** A persistent Vast cache depends on a specific machine becoming available again. Require bounded compute and storage costs before a trial. [U7 evidence](../../unreal/discoveries/vast-cache.md).
+
+16. **Keep the GPU test separate from the pixel check.** [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) returned correct frames from a CPU while the 4090 was visible to compute tools. Require native hardware evidence before private staging. Treat translation as a separate experiment.

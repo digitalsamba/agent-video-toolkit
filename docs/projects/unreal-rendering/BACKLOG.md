@@ -45,3 +45,7 @@ Pass the assessment with documented exclusions or a matched second provider tria
 ## U7  Private cache and qualification
 
 BLOCKED after U6. [U7 evidence](../../unreal/discoveries/vast-cache.md) on 944a644. Cache and catalogue tests passed. No suitable expiry, so live acceptance remains open. Reconcile receipts. Requote Vast Secure Cloud, RunPod Community and SaladCloud. Check deployment rights, placement, private cache staging, expiry and cleanup before renting. For a qualified route verify NVIDIA Vulkan before transfer and run the U2 fixture cold and warm with U4 recovery and accounting. Compare like transfers with Secure. Document any specific remaining blockers, budget, verification and conditions to reopen.
+
+## U8  SaladCloud graphics
+
+DONE after U7. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) on 3676b50 plus the diagnostic and verifier changes. Four CPU controls passed. No hardware Vulkan device. [Record](benchmarks/results/salad-u8.json). Check exact GPU and disk capacity, provider shutdown, private staging and rendering support. If bounded, run a public offscreen Vulkan draw before considering private inputs. Require verified pixels, teardown, accounting and unchanged U2 visual identity for qualification. Record blockers and reproducible checks.

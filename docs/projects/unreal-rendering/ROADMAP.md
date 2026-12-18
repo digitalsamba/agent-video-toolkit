@@ -1,6 +1,6 @@
 # One goal per phase
 
-U0 through U6 are complete. U7 blocked before rental. [U7 evidence](../../unreal/discoveries/vast-cache.md). [Provider decision](benchmarks/providers.md#u6-decision-18-december-2026-utc). These prompts preserve the original sequence. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
+U0 through U6 are complete. U7 blocked before rental. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) completed with a negative result. [U7 evidence](../../unreal/discoveries/vast-cache.md). [Provider decision](benchmarks/providers.md#u6-decision-18-december-2026-utc). These prompts preserve the original sequence. Paste one line at a time from the repository root. Each goal ends at its own evidence review. Follow [handoff](HANDOFF.md) for all goals. [Backlog](BACKLOG.md) defines dependencies and acceptance tests. Keep the original task IDs. Run U1, U3, U2, U4, U5 and U6 in that order.
 
 ```text
 /goal Complete U1 in docs/projects/unreal-rendering/BACKLOG.md following HANDOFF.md in that directory. Screen lower-cost providers and test offline shot plans for one and two workers. Stop after U1.

@@ -111,19 +111,10 @@ def estimate(rate, seconds, budget, storage, transfer):
     )
 
 
-def verify_vulkan(record, destination):
-    """Check returned evidence independently. Never infer an Unreal render."""
+def triangle_pixels(record):
+    """Validate the readback without making any hardware claim."""
     from PIL import Image
 
-    if (
-        not isinstance(record, dict)
-        or record.get("backend") != "Vulkan"
-        or record.get("hardware") is not True
-    ):
-        raise ValueError("Require a hardware Vulkan result")
-    device = record.get("device")
-    if not isinstance(device, str) or not device.startswith("NVIDIA "):
-        raise ValueError("Require the NVIDIA device name")
     payload = record.get("png")
     if not isinstance(payload, str) or len(payload) > 131072:
         raise ValueError("Expected a small base64 PNG")
@@ -140,6 +131,22 @@ def verify_vulkan(record, destination):
                 expected = (255, 128, 0, 255) if inside else (0, 0, 64, 255)
                 if any(abs(a - b) > 1 for a, b in zip(im.getpixel((x, y)), expected)):
                     raise ValueError("Unexpected triangle pixels")
+    return raw
+
+
+def verify_vulkan(record, destination):
+    """Check returned evidence independently. Never infer an Unreal render."""
+    if (
+        not isinstance(record, dict)
+        or record.get("backend") != "Vulkan"
+        or record.get("hardware") is not True
+        or record.get("translated", False) is not False
+    ):
+        raise ValueError("Require a hardware Vulkan result")
+    device = record.get("device")
+    if not isinstance(device, str) or not device.startswith("NVIDIA "):
+        raise ValueError("Require the NVIDIA device name")
+    raw = triangle_pixels(record)
     with destination.open("xb") as f:
         f.write(raw)
     return dict(
