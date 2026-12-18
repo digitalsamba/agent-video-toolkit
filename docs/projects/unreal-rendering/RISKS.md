@@ -9,3 +9,4 @@
 | Host lacks graphics or authorised engine access | Medium | High | Reject before transfer U2 U4 U6 |
 | Tiny edit misprices a film | High | High | Require a representative shot mix U5 |
 | Recipe misses external references | Medium | High | Verify actual editor dependencies and clean restore U2 |
+| Simulation passes while live cleanup fails | Medium | High | Verify independent expiry and provider receipts before scaling U2 U4 |

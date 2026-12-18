@@ -14,15 +14,15 @@ Pass when all 300 story indices map once, the eight selected insert frames use t
 
 ## U2  Private Linux reference
 
-TODO P0 after U3. Use tools/unreal_cloud.py, tools/unreal_remote.py, tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Use RunPod for the matched serial baseline. Reuse any existing evidence that meets every fixture and accounting check. Skip generic engine smoke trials. Prepare the scripts, fixture recipe and validators offline. Before staging anything, confirm private engine access, graphics support, transfer permissions, quote, caps, independent expiry and explicit approval. Build the fixture on the worker from reviewed inputs. Preserve the verified snapshot and reference outputs in approved private storage before teardown. Verify deletion and reconcile costs. Check optional test dependencies and explain skips.
+READY P0 after U3. Use tools/unreal_cloud.py, tools/unreal_remote.py, tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Use RunPod for the matched serial baseline. Reuse any existing evidence that meets every fixture and accounting check. Skip generic engine smoke trials. Prepare the scripts, fixture recipe and validators offline. Before staging anything, confirm private engine access, graphics support, transfer permissions, quote, caps, independent expiry and explicit approval. Build the fixture on the worker from reviewed inputs. Preserve the verified snapshot and reference outputs in approved private storage before teardown. Verify deletion and reconcile costs. Check optional test dependencies and explain skips.
 
 Pass with a clean restore, repeated cold and warm renders, chart results, exact edit mapping and decoded movie with sync checks. Compare full sequences with trimmed renders across all three cuts. Establish tolerances before testing a different host. Document any preset or setup that must stay on one machine. Evidence pending.
 
 ## U3  Recovery without rentals
 
-READY P0 after U1. Exercise the SPEC journal through the Unreal controller and simulated adapters. Review tools/blender_state.py, tools/blender_budget.py and tools/blender_queue.py before extracting any shared function. Add tests under tests/python.
+DONE P0 after U1. Exercise the SPEC journal through the Unreal controller and simulated adapters. Review tools/blender_state.py, tools/blender_budget.py and tools/blender_queue.py before extracting any shared function. Add tests under tests/python.
 
-Pass with two fake workers, process restart between publication and journal update, expired and duplicate leases, corrupt or missing output, GPU failure, cancellation, retry exhaustion, budget refusal and failed cleanup. Preserve valid setup hashes and reject stale publication. Verify no real start or transfer. Run affected Blender tests. Evidence pending.
+Pass with two fake workers, process restart between publication and journal update, expired and duplicate leases, corrupt or missing output, GPU failure, cancellation, retry exhaustion, budget refusal and failed cleanup. Preserve valid setup hashes and reject stale publication. Verify no real start or transfer. Run affected Blender tests. [Reproduction and limits](RECOVERY.md). Ten recovery tests passed in tests/python/test_unreal_recovery.py, including subprocess death, stale delivery and blocked cleanup. Unreal suite 190 passed and six skipped. Blender state, budget and queue 47 passed.
 
 ## U4  Private Linux qualification
 

@@ -24,3 +24,7 @@ Reproduce from the root with the repository Python environment.
 ## Planning without the editor
 
 18 December 2026, U1 on c2cffd9. [Reproduce the dry run](../../projects/unreal-rendering/benchmarks/README.md#u1-offline-exercise). The 92 to 100 insert maps to native frames 92 through 99 and returned indices 6 through 13. Reusing the wide setup also renders eight unused frames. A second worker saves 150 modelled seconds but adds another staging bill in this example. This is arithmetic on a synthetic recipe. See the [provider screen](../../projects/unreal-rendering/benchmarks/providers.md) for deployment uncertainties. Verify real output and staging separately.
+
+## Restart at the publication boundary
+
+18 December 2026, U3 based on 7f6dbe7, macOS Python 3.12. [Rehearsal and regression commands](../../projects/unreal-rendering/RECOVERY.md). A forced child exit after rename left a valid sequence file and an unacknowledged SQLite lease. Reconcile the controller's unique output before expiring that lease. The next process retained the file and finished three setups in three attempts. A separate test damaged one result and removed another. Only those two were retried. These observations cover synthetic sequences and local process death only. The Blender queue tests initially failed because the sandbox denied local socket binding. All 47 related checks passed with loopback access.

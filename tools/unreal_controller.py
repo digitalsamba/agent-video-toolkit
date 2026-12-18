@@ -270,6 +270,10 @@ def request(root, op, timeout=90, **kwargs):
 
 
 def execute(args):
+    if args.op == "simulate":
+        from recovery import simulate
+
+        return simulate(args)
     # A CLI edit and an entire comparison each own the session until restoration.
     if args.op in ("doctor", "status", "stop", "start"):
         return command(args)
@@ -497,6 +501,17 @@ def main():
         "--project", type=Path, default=DEFAULT, help="Private stage directory"
     )
     sub = parser.add_subparsers(dest="op", required=True)
+    sim = sub.add_parser("simulate", help="Offline setup recovery with fake workers")
+    actions = sim.add_subparsers(dest="action", required=True)
+    for action in ("run", "resume", "status", "cancel"):
+        operation = actions.add_parser(action)
+        operation.add_argument("directory", type=Path)
+        if action in ("run", "resume"):
+            operation.add_argument("--once", action="store_true", help="One batch only")
+        if action == "run":
+            operation.add_argument("--recipe", type=Path, default=EXAMPLE / "shot-plan.json")
+            operation.add_argument("--budget-micro-usd", type=int, required=True)
+            operation.add_argument("--hold-micro-usd", type=int, required=True)
     sub.add_parser("sample", help="Sample the imported Beacon contact action").add_argument(
         "--focus", action="store_true", help="Sample the focus rig at 240 Hz"
     )
