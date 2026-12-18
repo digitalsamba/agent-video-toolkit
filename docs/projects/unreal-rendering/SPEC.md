@@ -2,7 +2,7 @@
 
 Give a toolkit operator a reproducible way to turn an approved saved Unreal take into a validated edit, recover interrupted work and compare the delivered cost and elapsed time on eligible GPU hosts. Start with the [existing studio](../../unreal-cloud-studio.md) and its pinned UE 5.9.0 example. Keep the authoring editor on one machine.
 
-Read the [evidence review](../../unreal/discoveries/offline-rendering.md), [goals](ROADMAP.md) and [release checks](RELEASE.md). The first target is a repeatable local render. The next is supervised distribution across two independent machines. Claim provider portability only after a matched second provider passes.
+Read the [evidence review](../../unreal/discoveries/offline-rendering.md), [goals](ROADMAP.md) and [release checks](RELEASE.md). The laptop handles planning, recovery, validation and assembly without an Unreal installation. Run the reference edit on one approved private Linux GPU host. The next is supervised distribution across two independent machines. Claim provider portability only after a matched second provider passes.
 
 ## Execution contract
 

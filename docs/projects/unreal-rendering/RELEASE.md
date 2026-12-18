@@ -5,7 +5,7 @@ Planning only. Link a revision, reproducible command, environment and sanitised 
 ## Supervised core through U5
 
 - [ ] U1 deterministic plan, settings identity and rejection tests pass with all cloud vendors absent.
-- [ ] U2 clean private restore, reference renders, chart and edit checks pass.
+- [ ] U2 private Linux restore, reference renders, chart, edit and teardown checks pass.
 - [ ] U3 crash, duplicate, retry, cancellation, commitment and cleanup tests pass.
 - [ ] U4 second host passes the same reference and failure drills within approved limits.
 - [ ] U5 two hosts overlap, a lost assignment recovers, all accepted intact setups survive and every selected frame appears once in the correct order. Review all three seams, sound and final movie.

@@ -16,3 +16,7 @@ Reproduce from the root with the repository Python environment.
 ```
 
 180 tests, 174 passed and six skipped. No new runtime evidence for exposure, temporal continuity, provider eligibility or concurrent use. The [studio specification](../../unreal-cloud-studio.md) retains the second host checks. See [Epic's private container guide](https://dev.epicgames.com/documentation/unreal-engine/quick-start-guide-for-using-container-images-in-unreal-engine) for the staging route.
+
+## Controller without an editor
+
+18 December 2026, 94800de. Repeating the command above with -v after local Unreal removal gave the same 174 passes. One test requires a running disposable editor, one requires GNU tar, two require OpenEXR and two require OpenColorIO. These skips leave live rendering and optional format checks unverified here. Run planning and simulated recovery locally before staging a private Linux reference.

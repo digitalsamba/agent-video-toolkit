@@ -12,11 +12,11 @@ READY P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. P
 
 Pass when all 300 story indices map once, the eight selected insert frames use the correct offsets, and handles and unused frames are priced separately. Test invalid cuts, missing dependencies, unsafe history, bounds and snapshot drift. Swapping provider preferences must preserve render identity. Run without editor, credentials, network or billing. Evidence pending.
 
-## U2  Local reference
+## U2  Private Linux reference
 
-TODO P0 after U1. Use tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Use an existing authorised editor. Check optional test dependencies and explain skips.
+TODO P0 after U3. Use tools/unreal_cloud.py, tools/unreal_remote.py, tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Prepare the scripts, fixture recipe and validators offline. Before staging anything, confirm private engine access, graphics support, transfer permissions, quote, caps, independent expiry and explicit approval. Build the fixture on the worker from reviewed inputs. Preserve the verified snapshot and reference outputs in approved private storage before teardown. Verify deletion and reconcile costs. Check optional test dependencies and explain skips.
 
-Pass with a clean restore, repeated cold and warm renders, chart results, exact edit mapping and decoded movie with sync checks. Compare full sequences with trimmed renders across all three cuts. Establish tolerances before any cloud comparison. Document any preset or setup that must stay on one machine. Evidence pending.
+Pass with a clean restore, repeated cold and warm renders, chart results, exact edit mapping and decoded movie with sync checks. Compare full sequences with trimmed renders across all three cuts. Establish tolerances before testing a different host. Document any preset or setup that must stay on one machine. Evidence pending.
 
 ## U3  Recovery without rentals
 
@@ -26,7 +26,7 @@ Pass with two fake workers, process restart between publication and journal upda
 
 ## U4  Private Linux qualification
 
-TODO P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Use a second host relative to the prior studio observation.
+TODO P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Verify the host differs from U2 and restore its frozen fixture. The historical studio run cannot substitute for U2.
 
 Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, interrupted save and request loss on a disposable copy. Demonstrate cancellation, recovery from the last verified snapshot, resource audit and cost reconciliation. Hold distribution if visual or recovery checks fail. Evidence pending.
 
