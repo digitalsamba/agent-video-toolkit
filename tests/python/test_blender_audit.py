@@ -314,16 +314,21 @@ class RecoveryDrillTests(unittest.TestCase):
         self.inventory = dict(provider="vast", complete=True, captured=self.utc(3), total=1,
                               resources=[dict(id="123456", name=self.name)])
 
-    def run_drill(self, outcome="success", *, ok=False):
+    def run_drill(self, outcome="success", *, ok=False, later=None):
         parser = argparse.ArgumentParser()
         add_parser(parser.add_subparsers())
         fence = self.root / "fence"
         inventory = self.root / "inventory"
         fence.write_text(json.dumps(self.fence))
         inventory.write_text(json.dumps(self.inventory))
+        extra = []
+        if later is not None:
+            follow_up = self.root / "follow-up"
+            follow_up.write_text(json.dumps(later))
+            extra = ["--follow-up", str(follow_up)]
         args = parser.parse_args(["batch", "recovery-drill", "--provider", self.fence["provider"],
                                   "--snapshot", str(self.copy), "--inventory", str(inventory),
-                                  "--fence", str(fence), "--deletion", outcome])
+                                  "--fence", str(fence), "--deletion", outcome, *extra])
         before = self.copy.read_bytes()
         out = io.StringIO()
         with (redirect_stdout(out), patch("socket.socket", side_effect=AssertionError),
@@ -363,6 +368,10 @@ class RecoveryDrillTests(unittest.TestCase):
                        dict(fenced_at=self.utc(5)), dict(snapshot_at=self.utc(-600))):
             with patch.dict(self.fence, change):
                 self.assertEqual(self.run_drill()["attempted"], 0)
+        with patch("blender_recovery.time.time", return_value=self.now + 301):
+            result = self.run_drill()
+            self.assertNotIn("before", result)
+            self.assertEqual(result["attempted"], 0)
         del self.fence["fenced_at"]
         self.assertEqual(self.run_drill()["attempted"], 0)
 
@@ -372,7 +381,12 @@ class RecoveryDrillTests(unittest.TestCase):
                        dict(total=2, resources=self.inventory["resources"] + [dict(id="2", name=self.name)]),
                        dict(total=2, resources=self.inventory["resources"] + [dict(id="3", name="other")])):
             with patch.dict(self.inventory, change):
-                self.assertEqual(self.run_drill()["attempted"], 0)
+                result = self.run_drill()
+                self.assertEqual(result["attempted"], 0)
+                if "resources" in change:
+                    self.assertIn("ownership", result["error"])
+                else:
+                    self.assertNotIn("before", result)
 
     def test_active_worker_and_missing_receipt(self):
         from blender_session import digest
@@ -397,3 +411,76 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertIn("previous deletion", result["error"])
         Path(str(self.copy) + "-wal").touch()
         self.assertNotIn("before", self.run_drill())
+
+    def later(self, *resources):
+        return dict(self.inventory, resources=list(resources), total=len(resources), captured=self.utc(5))
+
+    def edit_copy(self, sql):
+        from blender_session import digest
+
+        with closing(sqlite3.connect(self.copy)) as db, db:
+            db.execute(sql)
+        self.fence["sha256"] = digest(self.copy)
+
+    def test_return_after_cleanup_and_changed_identities(self):
+        for provider in ("vast", "salad"):
+            self.inventory["provider"] = self.fence["provider"] = provider
+            if provider == "salad":
+                self.edit_copy("UPDATE workers SET provider='salad'")
+            for item, status, changed in (
+                (self.inventory["resources"][0], "CLOSED_VISIBLE", 0),
+                (dict(id="2", name=self.name), "MISMATCH", 1),
+                (dict(id="123456", name="renamed"), "MISMATCH", 1),
+            ):
+                result = self.run_drill(later=self.later(item))
+                self.assertEqual(result["attempted"], 1)
+                self.assertTrue(result["after"]["ok"])
+                self.assertEqual(result["follow_up"]["counts"], {status: 1})
+                self.assertEqual(result["changes"]["changed_identity"], changed)
+                self.assertEqual(result["retained_micro_usd"], 200000)
+
+    def test_missing_then_late_without_adoption(self):
+        later = self.later(self.inventory["resources"][0], dict(id="2", name="studio-0000000000000002"))
+        self.inventory.update(total=0, resources=[])
+        result = self.run_drill(later=later)
+        self.assertEqual(result["attempted"], 0)
+        self.assertEqual(result["before"]["counts"], {"MISSING": 1})
+        self.assertEqual(result["changes"]["late"], 2)
+        self.assertEqual(result["follow_up"]["counts"], {"DUE": 1})
+        self.assertEqual(result["follow_up"]["untracked_studio"], 1)
+
+    def test_follow_up_must_be_complete_and_later(self):
+        for change in (dict(complete=False), dict(total=1), dict(provider="salad"),
+                       dict(captured=self.utc(3)), dict(captured=self.utc(2)),
+                       dict(resources=[dict(id="bad", name=self.name)], total=1)):
+            result = self.run_drill(later=dict(self.later(), **change))
+            self.assertEqual(result["before"]["counts"], {"DUE": 1})
+            self.assertEqual(result["attempted"], 0)
+            self.assertNotIn("after", result)
+
+    def test_multi_worker_partial_failure_and_mixed_providers(self):
+        self.edit_copy("""INSERT INTO workers(id,job,provider,state,started,deadline,seen,handle,reserved)
+                          SELECT 'studio-0000000000000002',job,provider,state,started,deadline,seen,'2',300000
+                          FROM workers""")
+        self.inventory["resources"].append(dict(id="2", name="studio-0000000000000002"))
+        self.inventory["total"] = 2
+        for outcome in ("failed", "unknown"):
+            result = self.run_drill(outcome, later=self.later())
+            self.assertEqual(result["attempted"], 1)
+            self.assertEqual(result["after"]["counts"], {"DUE": 2})
+            self.assertEqual(result["retained_micro_usd"], 500000)
+        self.assertEqual(self.run_drill(later=self.later(), ok=True)["attempted"], 2)
+        self.edit_copy("UPDATE workers SET provider='salad' WHERE handle='2'")
+        self.assertEqual(self.run_drill(later=self.later())["attempted"], 0)
+
+    def test_clean_and_mixed_closed_rows(self):
+        self.edit_copy("UPDATE workers SET state='CLOSED'")
+        self.inventory.update(total=0, resources=[])
+        self.assertEqual(self.run_drill(later=self.later(), ok=True)["attempted"], 0)
+        result = self.run_drill(later=self.later(dict(id="3", name=None)))
+        self.assertEqual(result["follow_up"]["untracked"], 1)
+        self.edit_copy("""INSERT INTO workers(id,job,provider,state,started,deadline,seen,handle,reserved)
+                          SELECT 'studio-0000000000000002',job,provider,'BUSY',started,deadline,seen,'2',300000
+                          FROM workers""")
+        self.inventory.update(total=1, resources=[dict(id="2", name="studio-0000000000000002")])
+        self.assertEqual(self.run_drill(later=self.later(), ok=True)["attempted"], 1)

@@ -313,6 +313,7 @@ def add_parser(sub):
     drill.add_argument("--provider", choices=("salad", "vast"), required=True)
     drill.add_argument("--snapshot", required=True)
     drill.add_argument("--inventory", required=True)
+    drill.add_argument("--follow-up", help="later complete inventory for read-only comparison")
     drill.add_argument("--fence", required=True)
     drill.add_argument("--deletion", choices=("success", "failed", "unknown"), required=True)
     audit = actions.add_parser("audit", help="compare a controller journal with marketplace inventory")
@@ -418,7 +419,7 @@ def main(args):
         if args.action == "recovery-drill":
             from blender_recovery import drill
 
-            result = drill(args.provider, args.snapshot, args.inventory, args.fence, args.deletion)
+            result = drill(args.provider, args.snapshot, args.inventory, args.fence, args.deletion, args.follow_up)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
         if args.action in ("audit", "billing"):

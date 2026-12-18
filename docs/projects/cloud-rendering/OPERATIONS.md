@@ -367,3 +367,17 @@ Use salad for a SaladCloud fixture. The record attests that the original control
 Only an exact receipt and name match due for cleanup at inventory capture can enter simulated reconciliation. Any active, missing, ambiguous, untracked or previously acknowledged open resource stops the whole pass. Compare before and after counts and retained_micro_usd. Exit zero requires a clean simulated inventory and unchanged exposure. An already clean inventory gives zero attempts. Use --deletion failed to simulate refusal or --deletion unknown for acknowledgement without confirmed absence. Either stops at the first affected worker with exit 2. Invalid evidence also exits 2. Review the incident privately.
 
 All worker updates occur in a disposable copy. The drill never contacts providers, changes the exported journal, releases funds or starts a replacement. A single inventory cannot detect later arrivals. Use the [host loss procedure](#if-the-controller-host-is-lost) for a real incident.
+
+### Check for late workers
+
+Add a second simulated inventory to the recovery drill. Use the same provider and account scope. Capture both complete inventories in the five minute drill window, with the second strictly later. Either file failing validation stops the drill before cleanup.
+
+```sh
+uv run tools/blender_render.py batch recovery-drill --provider vast \
+  --snapshot "$PRIVATE_DIR/wave-01.sqlite" --inventory "$PRIVATE_DIR/inventory.json" \
+  --fence "$PRIVATE_DIR/fence.json" --deletion success --follow-up "$PRIVATE_DIR/later.json"
+```
+
+Compare before and after for the simulated cleanup. The separate follow_up report reads the resulting journal without making changes. The changes.late count covers new pairs with no previous ID or nonempty name match. The changes.changed_identity count covers new pairs that reuse either. An identical pair returning after simulated deletion appears as CLOSED_VISIBLE in follow_up. A delayed worker missing at the first check can appear as DUE later. Check untracked for resources outside the journal.
+
+Any unresolved observation exits 2. A later empty listing cannot clear an earlier failure. No second deletion runs, even when a worker reappears. Preserve the holds and investigate independently. Two clean observations cannot establish permanent absence.

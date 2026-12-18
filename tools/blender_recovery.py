@@ -58,7 +58,17 @@ def _verify(path, provider, fence, observed, now):
     return captured
 
 
-def drill(provider, snapshot, inventory, fence, deletion):
+def _changes(initial, later):
+    """Count new pairs without publishing marketplace identifiers."""
+    previous = {(item["id"], item["name"]) for item in initial}
+    handles = {handle for handle, _ in previous}
+    names = {name for _, name in previous if name}
+    additions = {(item["id"], item["name"]) for item in later} - previous
+    changed = sum(handle in handles or name in names for handle, name in additions)
+    return dict(late=len(additions) - changed, changed_identity=changed)
+
+
+def drill(provider, snapshot, inventory, fence, deletion, follow_up=None):
     result = dict(simulation=True, provider=provider, ok=False, attempted=0)
     try:
         if deletion not in ("success", "failed", "unknown"):
@@ -88,31 +98,53 @@ def drill(provider, snapshot, inventory, fence, deletion):
                 before = _compare(db, provider, resources, observed)
                 held = sum(map(exposure, rows))
                 result.update(before=before, retained_micro_usd=held)
-                if before["untracked"] or set(before["counts"]) - {"DUE"}:
-                    result["error"] = "Review inventory and ownership before simulated cleanup"
-                    return result
+                if follow_up is not None:
+                    later, stamp = _snapshot(follow_up, provider)
+                    later_time = _utc(stamp).timestamp()
+                    if later_time <= observed:
+                        raise ValueError("Expected a later inventory")
+                    # Validate every row before attempting even a simulated deletion.
+                    _compare(db, provider, later, later_time)
+                    result["changes"] = _changes(resources, later)
 
-                if db.db.execute(
-                    "SELECT 1 FROM workers w JOIN market_deletions d ON d.worker=w.id WHERE w.state!='CLOSED'"
-                ).fetchone():
-                    result["error"] = "Review previous deletion acknowledgement"
-                    return result
-
-                api = _Marketplace(provider, resources, deletion)
-                budget = Budget(db)
-                for row in rows:
-                    if row["state"] == "CLOSED":
-                        continue
-                    result["attempted"] += 1
-                    try:
-                        reconcile(api, budget, row["id"], require_receipt=True)
-                    except CatalogError:
-                        result["error"] = "Deletion failed" if deletion == "failed" else "Absence unconfirmed"
-                        break
+                _cleanup(db, rows, provider, resources, deletion, result)
                 after = _compare(db, provider, resources, observed)
                 remaining = sum(map(exposure, db.db.execute("SELECT * FROM workers")))
                 result.update(after=after, scenario=deletion, retained_micro_usd=remaining)
-                result["ok"] = after["ok"] and held == remaining and "error" not in result
+                if held != remaining:
+                    result["error"] = "Exposure changed during the drill"
+                if follow_up is not None:
+                    # No reconciliation on this observation, even for an exact match.
+                    with closing(Journal(copy, readonly=True, clock=lambda: later_time)) as reader:
+                        check = _compare(reader, provider, later, later_time)
+                    result["follow_up"] = check
+                    if not check["ok"]:
+                        result.setdefault("error", "Review later inventory before proceeding")
+                result["ok"] = after["ok"] and "error" not in result
     except (OSError, sqlite3.Error, TypeError, ValueError, KeyError, OverflowError, RecursionError):
         result["error"] = "Check standalone snapshot, digest, fencing evidence and recent complete inventory"
     return result
+
+
+def _cleanup(db, rows, provider, resources, deletion, result):
+    before = result["before"]
+    if before["untracked"] or set(before["counts"]) - {"DUE"}:
+        result["error"] = "Review inventory and ownership before simulated cleanup"
+        return
+    if db.db.execute(
+        "SELECT 1 FROM workers w JOIN market_deletions d ON d.worker=w.id WHERE w.state!='CLOSED'"
+    ).fetchone():
+        result["error"] = "Review previous deletion acknowledgement"
+        return
+
+    api = _Marketplace(provider, resources, deletion)
+    budget = Budget(db)
+    for row in rows:
+        if row["state"] == "CLOSED":
+            continue
+        result["attempted"] += 1
+        try:
+            reconcile(api, budget, row["id"], require_receipt=True)
+        except CatalogError:
+            result["error"] = "Deletion failed" if deletion == "failed" else "Absence unconfirmed"
+            break

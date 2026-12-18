@@ -55,7 +55,7 @@ For the [matched 30-frame trials](benchmarks/FINALISTS.md), Salad had lower mode
 
 PR 414 adds [resource audit](OPERATIONS.md#audit-marketplace-resources) and [offline billing comparison](OPERATIONS.md#compare-a-private-billing-statement-offline). Two live read-only checks found empty Vast and Salad inventories. The unmatched Vast receipt remained flagged. These checks cover one selected account or project at a time. The operator must confirm identity and statement completeness. The general release decision stands.
 
-PR 415 added offline operator controls. The [host loss drill](OPERATIONS.md#rehearse-controller-loss-offline) exercised receipt checks and deletion outcomes on a temporary copy. Independent fencing, late arrivals and actual provider absence still require evidence.
+PR 415 added offline operator controls. The [host loss drill](OPERATIONS.md#rehearse-controller-loss-offline) exercised receipt checks and deletion outcomes on a temporary copy. The [second inventory check](OPERATIONS.md#check-for-late-workers) detects simulated late arrivals and reappearing workers. Independent fencing, actual provider absence and live listing delays still require evidence.
 
 ## Conditions to change the decision
 
