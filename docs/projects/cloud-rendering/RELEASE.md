@@ -1,5 +1,7 @@
 # Blender cloud rendering release review
 
+**Supervised release accepted on 18 December 2026.** [Final report and scope](FINAL.md) under D75 supersede the earlier core hold. The following dated reviews preserve historical evidence. General unattended operation remains on hold. The conditions below govern wider release.
+
 17 December 2026. Runtime reviewed at aca8b51, after PR 412. CR-TEST-007 covers this assessment. CR-TEST-002 remains open for release qualification.
 
 **Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. The [supervised CLI](OPERATIONS.md#submit-one-supervised-public-worker) now covers one approved trial worker. One [live Salad trial](benchmarks/SUPERVISED.md) passed. Keep Vast on hold. No new spend or transfer of private assets follows from this review.

@@ -1,5 +1,9 @@
 # Distributed Blender rendering
 
+## Accepted scope on 18 December 2026
+
+D75 accepts the [supervised public controller](FINAL.md) against the criteria below. An operator approves each start, monitors cleanup and initiates recovery. The optional native queue, final financial settlement and unattended qualification are separate milestones. Preserve unresolved commitments and report historical uncertainty. The broader design below remains the target for future work.
+
 This is the project contract. [Assessment](ASSESSMENT.md) describes the checkout. The design below is proposed. [Roadmap](ROADMAP.md) defines delivery gates and [backlog](BACKLOG.md) holds evidence.
 
 Optimise total attributable USD per unique validated frame and elapsed time through local delivery, subject to quality, trust and spending limits. Preserve local rendering, studio sessions, existing cloud endpoints, audio and clip consumers. Start with one provider per run and allow sequential fallback with explicit authorisation. Exclude concurrent mixed fleets, deadline scaling, local or hybrid pools, Unreal, interactive workstations, generative tasks, dashboards and new marketplaces from this release.

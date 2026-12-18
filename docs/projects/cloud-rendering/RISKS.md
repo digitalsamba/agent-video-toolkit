@@ -33,7 +33,7 @@ Managed services still handle plaintext. A consumer or marketplace host may obse
 
 R21. The standard controller and watchdog share a machine and credentials. D52 verified independent cleanup in a private harness while the emergency supervisor stayed online. Medium likelihood, high impact. A network or host outage can disable both. Keep CR-TEST-004 supervised, retain the receipt and budget hold, and check inventory from another machine if necessary. Test independent expiry before any unattended fleet. D54 verified one supervised Salad teardown after removal of the disposable primary. Loss before receipt handoff and routine fleet recovery remain open under CR-TEST-002.
 
-R17. An uncertain request can exhaust cleanup retries without a provider ID. Observed on Vast, high impact. Keep the hold and block new rentals. CR-VAST-002 requires an account check and follow-up billing audit. No evidence of a current rental. Open.
+R17. An uncertain request can exhaust cleanup retries without a provider ID. Observed on Vast, high impact. Keep the hold and block new rentals. CR-VAST-002 closed under D75 after repeated checks found no current rental. Historical acceptance remains unknown. Preserve the hold and reopen for new evidence under CR-COST-007.
 
 R18. Stale recovery copies may omit a worker or show an obsolete receipt. Medium likelihood and high impact. CR-TEST-005 demonstrated receipt-based refusal offline. Require independent inventory review and prevent concurrent dispatch from the original host. CR-STOR-005 checks a single local copy and its digest. Restrict access to all copies and check the digest before opening. A real off-host recovery path remains open under CR-TEST-002.
 
