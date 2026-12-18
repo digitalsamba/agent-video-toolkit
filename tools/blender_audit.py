@@ -42,7 +42,7 @@ def _validate_workers(rows, provider):
             raise ValueError("Unknown worker state")
 
 
-def _compare(journal, provider, resources, captured):
+def _index(provider, resources):
     if not isinstance(resources, list):
         raise TypeError("Invalid inventory")
     by_id, by_name = {}, {}
@@ -59,6 +59,71 @@ def _compare(journal, provider, resources, captured):
         by_id[handle] = name
         by_name.setdefault(name, []).append(handle)
 
+    return by_id, by_name
+
+
+def _records(folder, provider, scope):
+    from blender_checkpoint import _request
+    from blender_intent_reader import _read, encode
+
+    if folder.is_symlink() or not folder.is_dir() or folder.stat().st_mode & 0o077:
+        raise ValueError("Expected private checkpoint directory")
+
+    def get(phase):
+        raw = _read(folder / (phase + ".record"))
+        payload = raw.partition(b"\n")[2]
+        if raw != _request(provider, scope, phase, payload):
+            raise ValueError("Checkpoint scope mismatch")
+        return json.loads(payload)
+
+    intent = get("intent")
+    try:
+        (folder / "receipt.record").lstat()
+    except FileNotFoundError:
+        return intent, None
+    receipt = get("receipt")
+    handle = receipt.pop("receipt")
+    if encode(receipt) != encode(intent):
+        raise ValueError("Inconsistent checkpoint")
+    return intent, handle
+
+
+def checkpoint_audit(provider, folder, scope, inventory):
+    """Report one observation. A checkpoint cannot establish closure or clear a hold."""
+    result = dict(provider=provider, source="live" if inventory is None else "snapshot",
+                  ok=False, review_required=True)
+    try:
+        row, handle = _records(Path(folder), provider, scope)
+        result.update(held_micro_usd=row["held_micro_usd"], deadline_us=row["deadline_us"])
+        if inventory is None:
+            captured = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            with connect(provider) as api:
+                resources = api.audit_inventory()
+        else:
+            resources, captured = _snapshot(inventory, provider)
+        by_id, by_name = _index(provider, resources)
+        if _records(Path(folder), provider, scope) != (row, handle):
+            raise ValueError("Checkpoint changed during observation")
+        matches = by_name.get(row["worker"], [])
+        if not handle:
+            status = "UNCONFIRMED"
+        elif len(matches) > 1:
+            status = "AMBIGUOUS"
+        elif matches == [handle]:
+            status = "MATCH"
+        elif not matches and handle not in by_id:
+            status = "NOT_VISIBLE"
+        else:
+            status = "MISMATCH"
+        result.update(captured=captured, status=status, visible=len(resources), name_matches=len(matches),
+                      deadline_reached_at_capture=int(_utc(captured).timestamp() * 1_000_000) >= row["deadline_us"])
+    except (CatalogError, OSError, TypeError, ValueError, KeyError, OverflowError, RecursionError):
+        result["error"] = "Check checkpoint scope, record integrity and complete inventory access"
+    return result
+
+
+def _compare(journal, provider, resources, captured):
+    by_id, by_name = _index(provider, resources)
     rows = journal.db.execute("SELECT rowid AS ordinal,* FROM workers ORDER BY rowid").fetchall()
     _validate_workers(rows, provider)
     if any(max(w["started"], w["seen"], w["ended"] or 0) > captured for w in rows):

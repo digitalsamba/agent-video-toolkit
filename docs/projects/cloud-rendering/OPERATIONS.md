@@ -469,3 +469,14 @@ restrict,command="/usr/bin/python3 -ISB /opt/receiver/blender_checkpoint_receive
 Use a dedicated config file with one identity per alias, IdentitiesOnly yes, IdentityAgent none, BatchMode yes and StrictHostKeyChecking yes. Point UserKnownHostsFile at the independently verified host file. Pass that config path as the profile keyword to delivery. Test the exact command, reject extra arguments and crossed destinations and independently read back both synthetic records. Do not copy any account credentials to the receiver.
 
 Remove the scope to disable new writes after fencing the controller and waiting for in-flight calls to exit. Preserve evidence separately before rotating a slot. To revoke access remove only the dedicated public key entry, confirm it no longer works and retire its local identity. The receiver neither lists nor terminates rentals. A separate authorised operator must verify the provider account and immutable receipt before cleanup.
+
+## Audit without the controller journal
+
+After fencing the controller, retrieve a trusted, stable copy of intent.record and any receipt.record through an authorised administrative channel. Keep the directory private (0700). Obtain the expected non-secret scope from independent operator records. Confirm the provider account separately. Do not derive the expected scope from the records under review.
+
+```sh
+uv run tools/blender_render.py batch audit --provider vast --checkpoint "$COPY" --scope "$EXPECTED_SCOPE" --inventory "$PRIVATE_SNAPSHOT"
+uv run tools/blender_render.py batch audit --provider salad --checkpoint "$COPY" --scope "$EXPECTED_SCOPE" --live
+```
+
+These examples use different providers. Select one matching the reservation. Live mode reads the configured controller account. It does not silently select a recovery key. Every checkpoint result requires human review and exits 2. MATCH means the observed name and receipt agree. NOT_VISIBLE is only an observation at the reported capture time. Recheck after listing delays. UNCONFIRMED means no receipt survived. AMBIGUOUS and MISMATCH require investigation. Do not adopt or delete by name. Check error before interpreting status. Deadline information refers to capture time, even for an old snapshot. Compact records do not establish when the provider accepted a request. Preserve the hold and verify billing independently.

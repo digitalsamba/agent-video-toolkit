@@ -67,3 +67,4 @@
 * After PR 430 merged at fd9da58, CR-CORE-013 verified private checkpoint delivery after source removal with two HTTP doubles. 166 focused tests passed. D60.
 * After PR 431 merged at 0e506d8, CR-SEC-007 verified installed command restrictions and source loss with synthetic data. 168 focused tests passed. D61. Live account reads left settlement open.
 * After PR 432 merged at 5b4696f, CR-SEC-008 added optional same-account Vast recovery checks and configuration guidance. 171 focused tests passed. D62. Live dual access pending.
+* After PR 433 merged at deac941, CR-CORE-014 checked independent receipts against inventory. 175 focused tests passed. CR-SEC-008 live dual access and independent Vast reads passed. D63.

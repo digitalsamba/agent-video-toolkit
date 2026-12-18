@@ -233,3 +233,9 @@ At 12:22 UTC both Salad members independently listed the same empty configured p
 ## Vast recovery preflight on 18 December
 
 CR-SEC-008 extended the existing optional [access check](research/setup.md#optional-vast-recovery-access). The primary key returned a valid numeric ID at the canonical trailing slash URL. The slashless request returned HTTP 301 and the controller refused the redirect. Two-key success and mismatch were simulated. The independent key was unavailable during validation. No live dual access or deletion claim follows. 171 focused tests passed and the storage audit reported no warnings.
+
+## Journal loss audit and independent Vast read on 18 December
+
+CR-CORE-014 checked records copied back from both installed slots after local fixture removal. Against synthetic inventories both returned MATCH and NOT_VISIBLE in separate observations, retaining 176667 micro USD of simulated exposure in each case. Both slots were emptied and disabled. All 175 focused tests passed. No storage warnings.
+
+At 12:32 UTC CR-SEC-008 passed live comparison for two distinct keys and complete empty inventories. With explicit operator approval only the separate Vast recovery key was copied over verified SSH to a private 0600 file outside the receiver directory. An independent HTTPS user and inventory read from Linux agreed with the controller account and returned zero instances. Both run under the approved host account. Directory separation is not OS user isolation. The receiver receives no credential in checkpoint payloads. No deletion rights were tested. Historical settlement and the missing receipt remain unresolved.

@@ -317,9 +317,12 @@ def add_parser(sub):
     drill.add_argument("--follow-up", help="later complete inventory for read-only comparison")
     drill.add_argument("--fence", required=True)
     drill.add_argument("--deletion", choices=("success", "failed", "unknown"), required=True)
-    audit = actions.add_parser("audit", help="compare a controller journal with marketplace inventory")
+    audit = actions.add_parser("audit", help="compare a journal or checkpoint with marketplace inventory")
     audit.add_argument("--provider", choices=("salad", "vast"), required=True)
-    audit.add_argument("--journal", required=True)
+    evidence = audit.add_mutually_exclusive_group(required=True)
+    evidence.add_argument("--journal")
+    evidence.add_argument("--checkpoint", help="private copy of independent receiver records")
+    audit.add_argument("--scope", help="independently recorded checkpoint scope")
     inventory_source = audit.add_mutually_exclusive_group(required=True)
     inventory_source.add_argument("--live", action="store_true", help="read the configured account")
     inventory_source.add_argument("--inventory", help="private offline inventory snapshot")
@@ -424,10 +427,15 @@ def main(args):
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
         if args.action in ("audit", "billing"):
-            from blender_audit import audit, billing
+            from blender_audit import audit, billing, checkpoint_audit
 
             if args.action == "audit":
-                result = audit(args.provider, args.journal, args.inventory)
+                if args.checkpoint is not None:
+                    result = checkpoint_audit(args.provider, args.checkpoint, args.scope, args.inventory)
+                elif args.scope is not None:
+                    raise ValueError("Scope requires a checkpoint")
+                else:
+                    result = audit(args.provider, args.journal, args.inventory)
             else:
                 result = billing(args.provider, args.journal, args.statement)
             print(json.dumps(result, indent=2, allow_nan=False))

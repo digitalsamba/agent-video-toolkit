@@ -599,3 +599,90 @@ class RecoveryDrillTests(unittest.TestCase):
         refused = run(receiver, *args, code=2)
         self.assertEqual(refused["attempted"], 0)
         self.assertFalse(refused["ok"])
+
+
+class CheckpointAuditTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.scope = "a" * 32
+        self.name = "studio-" + "0" * 16
+        self.parser = argparse.ArgumentParser()
+        add_parser(self.parser.add_subparsers())
+        self.receipt = self.root / "receipt.record"
+        self.intent = self.root / "intent.record"
+        self.write()
+
+    def write(self, provider="vast", amount=100):
+        from blender_checkpoint import _request, encode
+        record = dict(format="marketplace-v1", worker=self.name, binding="b" * 64, provider=provider,
+                      deadline_us=42, held_micro_usd=100)
+        self.intent.write_bytes(_request(provider, self.scope, "intent", encode(record)))
+        record.update(receipt="987654321", held_micro_usd=amount)
+        self.receipt.write_bytes(_request(provider, self.scope, "receipt", encode(record)))
+
+    def check(self, resources=None, provider="vast", scope=None):
+        opts = ["--live"]
+        if resources is not None:
+            snapshot = self.root / "inventory"
+            snapshot.write_text(json.dumps(dict(provider=provider, captured="2026-01-01T00:00:00Z",
+                                                total=len(resources), complete=True, resources=resources)))
+            opts = ["--inventory", str(snapshot)]
+        args = self.parser.parse_args(["batch", "audit", "--checkpoint", str(self.root),
+                                      "--provider", provider, "--scope", scope or self.scope, *opts])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(args), 2)
+        result = json.loads(out.getvalue())
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["review_required"])
+        for sensitive in [self.name, "987654321", self.scope, str(self.root), "private"]:
+            self.assertNotIn(sensitive, out.getvalue())
+        return result
+
+    @patch("blender_audit.connect")
+    def test_offline_findings(self, connect):
+        exact = dict(id="987654321", name=self.name)
+        other = dict(id="1234", name=self.name)
+        for resources, finding in (([], "NOT_VISIBLE"), ([exact], "MATCH"), ([other], "MISMATCH"),
+                                   ([dict(exact, name=None)], "MISMATCH"), ([exact, other], "AMBIGUOUS")):
+            result = self.check(resources)
+            self.assertEqual(result["status"], finding)
+            self.assertTrue(result["deadline_reached_at_capture"])
+            self.assertEqual(result["held_micro_usd"], 100)
+        self.assertIn("error", self.check([exact, exact]))
+        self.receipt.unlink()
+        self.assertEqual(self.check([exact])["status"], "UNCONFIRMED")
+        self.assertEqual(self.check([])["status"], "UNCONFIRMED")
+        connect.assert_not_called()
+
+    @patch("blender_audit.connect")
+    def test_invalid_before_http(self, connect):
+        self.assertIn("error", self.check(scope="c" * 32))
+        self.assertIn("error", self.check(provider="salad"))
+        self.write(amount=101)
+        self.assertIn("error", self.check())
+        self.receipt.write_bytes(b"private")
+        self.assertIn("error", self.check())
+        self.receipt.unlink()
+        self.receipt.symlink_to(self.root / "missing")
+        self.assertIn("error", self.check())
+        connect.assert_not_called()
+
+    @patch("blender_audit.connect")
+    def test_change_during_read(self, connect):
+        def observe():
+            self.receipt.unlink()
+            return []
+        connect.return_value.__enter__.return_value.audit_inventory.side_effect = observe
+        self.assertIn("error", self.check())
+
+    @patch("blender_market.credentials", return_value=(["private", "org", "project"], []))
+    @patch("requests.Session.request")
+    def test_salad_read_only(self, http, _credentials):
+        self.write(provider="salad")
+        http.return_value = response(dict(items=[dict(id="987654321", name=self.name)]))
+        self.assertEqual(self.check(provider="salad")["status"], "MATCH")
+        self.assertEqual(http.call_count, 1)
+        self.assertEqual(http.call_args.args[0], "GET")
