@@ -191,3 +191,9 @@ The owner supplied a Salad RTX 4090 medium chart showing 0.025 for 18 December U
 Vast had zero journal submissions on 18 December. At 11:30 UTC a read-only check found no visible instances or instance charge rows for the day. The 17 December query still matched seven exact journal receipts totalling USD 0.272. No charge carried the missing submission label. A later empty day cannot establish what happened to that request. CR-VAST-002 and CR-TEST-004 remain in review. No holds were released.
 
 CR-TEST-008 exercises the [receipt gap report](OPERATIONS.md#loss-before-a-provider-receipt) offline. Each provider fixture snapshots an open SQLite transaction with a receipt awaiting commit. The test removes the original database, checks snapshots with and without a committed submission marker and simulates a late name match. Both paths retain the full hold and perform zero deletions. A second test covers a due peer alongside an unresolved worker. These checks cover investigation after loss. The production path still needs an independent handoff before a request can leave the controller.
+
+## Operator handoff rehearsal on 18 December
+
+CR-CORE-009 after PR 426. The [operator rehearsal](OPERATIONS.md#rehearse-marketplace-controls) now requires confirmation that another local process can read the pending reservation before every simulated submission. The replacement uses a new reservation and snapshot. Timeout, replay of the first acknowledgement and a reservation change during handoff all blocked the affected launch. Preview skips the reader. Both provider simulations completed the recovery scenario.
+
+This checkpoint covers the period before submission. An affirmative reply cannot establish that the provider received a later request. Continue to treat [missing receipts](OPERATIONS.md#loss-before-a-provider-receipt) as unresolved. No independent storage, live credentials or provider requests are involved.

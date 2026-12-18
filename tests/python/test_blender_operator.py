@@ -39,9 +39,56 @@ class OperatorTests(unittest.TestCase):
             steps = result["progress"]
             self.assertEqual([s["action"] for s in steps],
                              ["submit", "lost", "cleanup", "resume", "first_batch", "cleanup"])
+            self.assertTrue(all(steps[i]["intent_acknowledged"] for i in (0, 3)))
             self.assertEqual(steps[3]["counts"], {"COMPLETED": 1, "RETRY_PENDING": 1, "PENDING": 2})
             self.assertEqual(steps[-1]["retries"], 1)
             self.assertEqual(steps[-1]["outstanding"], 0)
+
+    def test_preview_skips_reader_and_timeout_blocks_launch(self):
+        import subprocess
+
+        with (patch("blender_operator.subprocess.run", side_effect=subprocess.TimeoutExpired("reader", 10)) as run,
+              patch("blender_operator.Budget.record", side_effect=AssertionError)):
+            preview = rehearse(**self.params, approval_digest=None)
+            run.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "reader unavailable"):
+                rehearse(**self.params, approval_digest=preview["request_sha256"])
+            self.assertEqual(run.call_count, 1)
+            self.assertFalse(Path(run.call_args.kwargs["cwd"]).exists())
+
+    def test_replacement_refuses_replayed_acknowledgement(self):
+        import subprocess
+
+        actual = subprocess.run
+        replies = []
+
+        def replay(*args, **kwargs):
+            replies.append(actual(*args, **kwargs))
+            return replies[0]
+
+        with patch("blender_operator.subprocess.run", side_effect=replay):
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                self.simulate()
+        self.assertEqual(len(replies), 2)
+        self.assertNotEqual(replies[0].stdout, replies[1].stdout)
+
+    def test_changed_intent_blocks_submission(self):
+        from contextlib import closing
+        import sqlite3
+        import subprocess
+
+        actual = subprocess.run
+
+        def changed(*args, **kwargs):
+            reply = actual(*args, **kwargs)
+            with closing(sqlite3.connect(Path(kwargs["cwd"]).parent / "simulation.sqlite")) as db, db:
+                db.execute("UPDATE workers SET reserved=reserved+1")
+            return reply
+
+        with (patch("blender_operator.subprocess.run", side_effect=changed),
+              patch("blender_operator.Budget.record", side_effect=AssertionError)):
+            with self.assertRaisesRegex(ValueError, "Reservation changed"):
+                self.simulate()
 
     def test_cancel_with_live_lease(self):
         result = self.simulate(scenario="cancel")

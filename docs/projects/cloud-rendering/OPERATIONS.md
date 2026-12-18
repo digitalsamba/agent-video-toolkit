@@ -338,6 +338,10 @@ rehearse_batch --approve-simulation REVIEWED_REQUEST_SHA256
 
 Check the job, offer, first hold and limits before substituting the preview's request_sha256. The digest confirms the exact inputs for this exercise. It grants no rental authority. Changing the scenario, job, offer, expiry or ceiling requires another preview. On Linux use date -u -d '+15 minutes' +%Y-%m-%dT%H:%M:%SZ.
 
+After approval, each simulated submit or resume requires a separate local reader to acknowledge the worker and snapshot digest. Look for intent_acknowledged in the corresponding progress event. The reader gets ten seconds. An unavailable reader, stale acknowledgement or changed reservation blocks the simulated launch and exits 2. A replacement needs its own acknowledgement. Preview skips the reader.
+
+The temporary snapshots share the host with the simulation and disappear when the rehearsal ends. Acknowledgement establishes that the local copy was readable. It gives no authority to create or remove a worker. For a real loss, follow the [controller loss procedure](#if-the-controller-host-is-lost).
+
 The recover scenario loses a worker after one frame, or before the only frame. It closes the worker, reopens SQLite and reserves a replacement with the first hold still counted. A refused replacement exits with code 2. Check progress for completed and outstanding counts, retries and cleanup. Use cancel to stop during a lease or complete to finish normally. Execution requires COMPLETED or, for cancel, CANCELLED and zero active workers. Other outcomes exit with code 2. Simulated closure verifies journal bookkeeping only. Ambiguous provider deletion requires a separate drill.
 
 This single invocation uses a fresh temporary journal and freezes time at entry. It tests control flow without measuring throughput, reading accounts, validating assets or producing frames. Simulated holds exclude existing commitments in other journals. Never use them as available funds. Live operation still requires the [release checks](RELEASE.md).

@@ -3,13 +3,44 @@
 from contextlib import closing
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import time
 
 from blender_budget import Approval, Budget, exposure, units
 from blender_job import _utc
 from blender_state import Journal
+
+
+def _handoff(db, path, worker):
+    """Gate one simulated launch on an independent read of the reserved intent."""
+    from blender_batch import recovery_snapshot
+
+    sql = "SELECT * FROM workers WHERE id=?"
+    intent = db.db.execute(sql, (worker,)).fetchone()
+    folder = path.parent / worker
+    folder.mkdir(mode=0o700)
+    report = recovery_snapshot(path, folder / "intent.sqlite")
+    try:
+        reply = subprocess.run(
+            [sys.executable, "-I", "-S", "-B", Path(__file__).with_name("blender_intent_reader.py").resolve()],
+            cwd=folder, env={k: os.environ[k] for k in ("PATH", "SYSTEMROOT") if k in os.environ},
+            stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Simulation blocked before submission. Recovery reader unavailable") from None
+    expected = sha256((worker + report["sha256"]).encode("ascii")).hexdigest()
+    if reply.stdout.strip() != expected.encode("ascii"):
+        raise ValueError("Simulation blocked before submission. Recovery digest mismatch")
+    with db.transaction() as con:
+        current = con.execute(sql, (worker,)).fetchone()
+        if (current != intent or current["state"] != "INTENT" or Budget(db).due(current, db.clock())
+                or con.execute("SELECT 1 FROM market_submissions WHERE worker=?", (worker,)).fetchone()):
+            raise ValueError("Simulation blocked before submission. Reservation changed")
+        con.execute("INSERT INTO market_submissions(worker) VALUES(?)", (worker,))
 
 
 def rehearse(job, offer, ceiling, expires, scenario, approval_digest, *, clock=time.time):
@@ -54,7 +85,9 @@ def rehearse(job, offer, ceiling, expires, scenario, approval_digest, *, clock=t
                 if approval_digest is None:
                     hold = db.db.execute("SELECT reserved FROM workers").fetchone()[0]
                     return dict(result, preview=True, first_hold_usd=hold / 1e6)
-                progress.append(dict(action="resume" if attempt else "submit", **db.status(key)))
+                _handoff(db, path, worker)
+                progress.append(dict(action="resume" if attempt else "submit", intent_acknowledged=True,
+                                     **db.status(key)))
                 budget.record(worker, "PROVISIONING", handle="simulation-" + worker)
                 try:
                     budget.record(worker, "READY")
