@@ -53,6 +53,7 @@ The empty allowlists and zero spending limits disable cloud placement. The local
 In a new shell, set job to the absolute job.json path. Keep the whole job directory together. Run these commands from the toolkit root.
 
 ```sh
+export BLENDER_USER_CONFIG="$(dirname "$(dirname "$job")")/blender"
 uv run tools/blender_render.py batch status "$job"
 uv run tools/blender_render.py batch logs "$job"
 uv run tools/blender_render.py batch resume "$job"
