@@ -9,6 +9,7 @@ Planning only. Link a revision, reproducible command, environment and sanitised 
 - [ ] U3 crash, duplicate, retry, cancellation, commitment and cleanup tests pass.
 - [ ] U4 second host passes the same reference and failure drills within approved limits.
 - [ ] U5 two hosts overlap, a lost assignment recovers, all accepted intact setups survive and every selected frame appears once in the correct order. Review all three seams, sound and final movie.
+- [ ] Compare the three configurations in the [benchmark protocol](benchmarks/README.md). Record the economic outcome separately from functional acceptance. Claim the goal achieved only if both delivered cost and elapsed time fall at equal quality beyond measurement uncertainty.
 - [ ] Show cold and warm serial and distributed cost per delivered frame, elapsed time, estimate error and limitations. Separate estimates from bills. Verify no remaining rentals, temporary grants or remote trial data. Keep unresolved charges reserved.
 - [ ] Publish tested setup, dry run, recovery, cancellation and audit instructions. Confirm existing studio and affected Blender suites, document skips and resolve critical defects.
 

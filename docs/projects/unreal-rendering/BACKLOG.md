@@ -8,13 +8,13 @@ DONE P0. No dependencies. [Review](../../unreal/discoveries/offline-rendering.md
 
 ## U1  Offline shot plan
 
-READY P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. Produce a documented dry run with JSON and a readable summary. Use the existing wide, insert and return example in [HD ranges](../../unreal/discoveries/hd-ranges.md).
+READY P0 after U0. Extend tools/unreal_benchmark.py and test_unreal_ranges.py. Screen Vast, Salad and Modal against RunPod using dated official sources before any rentals. Record deployment rights, trust, graphics, disk, private staging, shutdown and candidate prices under benchmarks. Flag unknowns. Model one versus two workers with user-supplied rates and staging times, including duplicated costs and the longest assigned workload. Test a case where adding a worker loses. Produce a documented dry run with JSON and a readable summary. Use the existing wide, insert and return example in [HD ranges](../../unreal/discoveries/hd-ranges.md).
 
 Pass when all 300 story indices map once, the eight selected insert frames use the correct offsets, and handles and unused frames are priced separately. Test invalid cuts, missing dependencies, unsafe history, bounds and snapshot drift. Swapping provider preferences must preserve render identity. Run without editor, credentials, network or billing. Evidence pending.
 
 ## U2  Private Linux reference
 
-TODO P0 after U3. Use tools/unreal_cloud.py, tools/unreal_remote.py, tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Prepare the scripts, fixture recipe and validators offline. Before staging anything, confirm private engine access, graphics support, transfer permissions, quote, caps, independent expiry and explicit approval. Build the fixture on the worker from reviewed inputs. Preserve the verified snapshot and reference outputs in approved private storage before teardown. Verify deletion and reconcile costs. Check optional test dependencies and explain skips.
+TODO P0 after U3. Use tools/unreal_cloud.py, tools/unreal_remote.py, tools/unreal_controller.py, tools/unreal_snapshot.py and lib/unreal_studio/edit.py. Freeze a restorable synthetic take and the [benchmark protocol](benchmarks/README.md). Use RunPod for the matched serial baseline. Reuse any existing evidence that meets every fixture and accounting check. Skip generic engine smoke trials. Prepare the scripts, fixture recipe and validators offline. Before staging anything, confirm private engine access, graphics support, transfer permissions, quote, caps, independent expiry and explicit approval. Build the fixture on the worker from reviewed inputs. Preserve the verified snapshot and reference outputs in approved private storage before teardown. Verify deletion and reconcile costs. Check optional test dependencies and explain skips.
 
 Pass with a clean restore, repeated cold and warm renders, chart results, exact edit mapping and decoded movie with sync checks. Compare full sequences with trimmed renders across all three cuts. Establish tolerances before testing a different host. Document any preset or setup that must stay on one machine. Evidence pending.
 
@@ -26,18 +26,18 @@ Pass with two fake workers, process restart between publication and journal upda
 
 ## U4  Private Linux qualification
 
-TODO P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Verify the host differs from U2 and restore its frozen fixture. The historical studio run cannot substitute for U2.
+TODO P0 after U2 and U3. Use tools/unreal_cloud.py, tools/unreal_remote.py and the [Linux stage](../../unreal/discoveries/linux-stage.md). Record the private deployment decision, rights, quote, caps and shutdown protection before launch. Prefer the best eligible lower-cost candidate from U1. Measure its serial cost and time. If none qualifies, assess the economics of two RunPod hosts before seeking any fallback trial. Verify the host differs from U2 and restore its frozen fixture. The historical studio run cannot substitute for U2.
 
 Pass the same edit, linear chart, exposure and seam checks. Repeat idle expiry, interrupted save and request loss on a disposable copy. Demonstrate cancellation, recovery from the last verified snapshot, resource audit and cost reconciliation. Hold distribution if visual or recovery checks fail. Evidence pending.
 
 ## U5  Supervised distribution
 
-TODO P1 after U4. Extend tools/unreal_cloud.py and operator docs. Run the same edit serially and across two independently restored hosts. Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
+TODO P0 after U4. Extend tools/unreal_cloud.py and operator docs. Compare U2 serial RunPod, U4 serial candidate and two independently restored concurrent hosts on the same candidate provider. Reuse matched serial measurements. Follow the [comparison protocol](benchmarks/README.md). Record actual concurrent work. Interrupt one assignment, resume and review the delivered movie. Check cancellation separately.
 
 Pass every [core release check](RELEASE.md), publish a sanitised report and document when to use a single host. Rehearse the operator guide from a clean journal. Evidence pending.
 
 ## U6  Provider decision
 
-TODO P1 after U5. Add a dated evidence matrix under benchmarks. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
+TODO P1 after U5. Update the U1 evidence matrix using U4 and U5 results. Reuse qualifying trials. Check current official documentation, eligible deployment terms, privacy, graphics support, disk, image access, lifecycle, price sources and teardown for each candidate. Rank eligible options using comparable measurements. Test unconfigured providers and refusals offline.
 
 Pass the assessment with documented exclusions or a matched second provider trial through the same job path. Require approval and the release checks for any live qualification. If none qualifies, keep portability unproven and record the precise revisit conditions. Evidence pending.

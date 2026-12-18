@@ -7,3 +7,9 @@ Use the [HD example](../../../unreal/discoveries/hd-ranges.md) at 30 fps. Build 
 3. Save sanitised JSON per attempt and a comparison table. Include job hash, revision, engine, plugins, GPU, driver, region, cache state, worker count, stage and shader time, peak memory, warmup, queue, transfer, validation, encode, retry and idle time. Include quote source, UTC timestamp, currency, billing assumptions, charges, reserves and teardown evidence. Keep secrets, footage and raw logs private.
 
 Divide all attributable costs including failures, startup, storage and transfer by unique accepted edit frames. Report zero-output attempts as costs with undefined unit price. Compare forecast error against settled totals when available. Model a two-hour cut at 24 fps as 172,800 frames. Weight measured shot classes by their actual share, include per-session setup and per-shot handles once, and show uncertainty. Require representative final-quality samples at the target cadence before quoting a film.
+
+## Does concurrency pay?
+
+Compare A (one RunPod worker), B (one eligible candidate worker) and C (two workers on that candidate). If only RunPod qualifies, B equals A and the comparison measures scaling alone. Match visual identity, GPU class where available, cache conditions and delivered frames. Record hardware differences. Require timestamps showing overlapping renders of distinct setups. Measure elapsed time from submission through validated delivery, including staging and assembly. Include teardown costs.
+
+Report savings as 100 × (1 − cost C / cost A) percent and speedup as time A / time C. Repeat against B to isolate scaling. Compare cold against cold and warm against warm. Model how many repeated setups amortise startup within the lease. Validate the predicted crossover on a longer representative sequence if approved. If only speed improves, report the premium. If uncertainty obscures either improvement, leave the combined goal unproven.
