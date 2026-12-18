@@ -65,12 +65,17 @@ def acknowledge():
 
 def durable(phase, expected, stream=None):
     """One trusted synthetic reservation per private directory on a POSIX host."""
+    return persist(phase, expected, stream, _verify)
+
+
+def persist(phase, expected, stream, verify, suffix=".json"):
+    """Commit a single trusted writer's immutable pair, then verify the committed bytes."""
     if phase not in ("intent", "receipt") or Path.cwd().stat().st_mode & 0o077:
         raise ValueError("Expected a private rehearsal directory and known phase")
-    destination = Path(phase + ".json")
+    destination = Path(phase + suffix)
 
     if stream is not None:
-        if phase == "intent" and Path("receipt.json").exists():
+        if phase == "intent" and Path("receipt" + suffix).exists():
             raise ValueError("Already received a receipt")
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
@@ -79,12 +84,12 @@ def durable(phase, expected, stream=None):
             staged.write(data)
             staged.flush()
             os.fsync(staged.fileno())
-            _verify(Path(staged.name), phase, expected)
+            verify(Path(staged.name), phase, expected)
             try:
                 os.link(staged.name, destination)
             except FileExistsError:
                 pass  # Only an exact replay can pass the committed copy check.
-    reply = _verify(destination, phase, expected)
+    reply = verify(destination, phase, expected)
     directory = os.open(".", os.O_RDONLY)
     try:
         os.fsync(directory)

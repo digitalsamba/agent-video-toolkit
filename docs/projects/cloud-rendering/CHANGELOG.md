@@ -64,3 +64,4 @@
 * After PR 427 merged at 7de6891, CR-CORE-010 verified independent disk-backed intent and receipt copies for both synthetic providers. D57 records the trust boundary. Both source-loss checks and 151 focused tests passed. Storage audit clean. No paid starts.
 * After PR 428 merged at d276e97, CR-CORE-011 replaced synthetic handoff databases with bounded JSON and added a receipt check before simulated rendering. Both Linux trials and 153 focused tests passed. D58 records the scope. Storage audit clean. No paid starts.
 * After PR 429 merged at 4e240db, CR-CORE-012 added optional single worker checkpoints and protected committed holds. Both HTTP doubles and 160 focused tests passed. Storage audit clean. D59.
+* After PR 430 merged at fd9da58, CR-CORE-013 verified private checkpoint delivery after source removal with two HTTP doubles. 166 focused tests passed. D60.

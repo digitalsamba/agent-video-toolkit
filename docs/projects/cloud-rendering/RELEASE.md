@@ -217,3 +217,9 @@ D58 supersedes the earlier snapshot format for this private rehearsal only. No l
 ## Allocation checks on 18 December
 
 CR-CORE-012 exercised the single worker controller with both HTTP doubles. Acknowledgements ran outside SQLite transactions. Submission followed intent confirmation and dispatch followed local receipt persistence and confirmation. A lost intent reply prevented creation. Cancellation invalidated a valid reply. A committed marker prevented release. A stale receipt triggered cleanup with the hold retained. Denied deletion blocked a second rental. All 160 focused tests passed. No remote delivery, billing or provider access was involved. Independent authenticated delivery remains open.
+
+## Private delivery on 18 December
+
+CR-CORE-013 used the single worker controller and HTTP doubles against an independent Linux receiver over SSH. A temporary verified command substituted for the permanent toolkit-checkpoint command. The receiver had a separate private directory per fixture. After local journal removal, fresh SSH reads matched the two transmitted records exactly. Salad used 259 and 280 bytes, Vast 257 and 273. Temporary files were removed. All 166 focused tests passed including replay, wrong destination, changed scope and lost reply. Storage audit showed no warnings.
+
+No actual account mapping, permanent installation, paid request, credential transfer or independent deletion was tested. Before using a real receipt, confirm the recovery identity, access restriction and provider account mapping. Keep normal backups and explicit cost approval.
