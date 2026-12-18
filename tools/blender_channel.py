@@ -80,16 +80,6 @@ class Channel:
             conn.execute("DELETE FROM channel_cleanup WHERE worker=? AND bucket_hash=?",
                          (name, self.store.bucket_hash))
 
-    def _outstanding_buckets(self):
-        return {row[0] for row in self.db.db.execute(
-            """SELECT bucket_hash FROM channel_cleanup JOIN workers ON worker=id WHERE job=?
-               UNION SELECT bucket_hash FROM queue_outputs JOIN attempts USING(token)
-               WHERE job=? AND cleaned=0
-               UNION SELECT bucket_hash FROM revoked_outputs LEFT JOIN sweep_checks
-               USING(job,bucket_hash,token) WHERE job=? AND verified_at IS NULL""",
-            (self.key, self.key, self.key),
-        )}
-
     def recover(self, *, dispatch=False, bucket_only=False):
         """Under the dispatch lock, retry cleanup before any new reservation."""
         if self.db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
@@ -99,7 +89,7 @@ class Channel:
         ).fetchone()[0] != 2:
             raise ValueError("Recovery requires a current writable journal")
         bucket = self.store.bucket_hash
-        outstanding = self._outstanding_buckets()
+        outstanding = self.db.outstanding_buckets(self.key)
         if bucket_only:
             if dispatch or (bucket not in outstanding and not self.db.db.execute(
                 "SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash=?", (self.key, bucket)
@@ -269,5 +259,5 @@ def recover_transfers(channel, *, wait_seconds=0, sleep=time.sleep, bucket_only=
             sleep(min(wait_seconds, max(0, latest - store.clock())))
             result["sweep"] = store.sweep_revoked()
         if bucket_only:
-            result["other_buckets_pending"] = len(channel._outstanding_buckets() - {channel.store.bucket_hash})
+            result["other_buckets_pending"] = len(channel.db.outstanding_buckets(channel.key) - {channel.store.bucket_hash})
         return result

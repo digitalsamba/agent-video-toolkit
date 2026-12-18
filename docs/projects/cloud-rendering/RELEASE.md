@@ -239,3 +239,9 @@ CR-SEC-008 extended the existing optional [access check](research/setup.md#optio
 CR-CORE-014 checked records copied back from both installed slots after local fixture removal. Against synthetic inventories both returned MATCH and NOT_VISIBLE in separate observations, retaining 176667 micro USD of simulated exposure in each case. Both slots were emptied and disabled. All 175 focused tests passed. No storage warnings.
 
 At 12:32 UTC CR-SEC-008 passed live comparison for two distinct keys and complete empty inventories. With explicit operator approval only the separate Vast recovery key was copied over verified SSH to a private 0600 file outside the receiver directory. An independent HTTPS user and inventory read from Linux agreed with the controller account and returned zero instances. Both run under the approved host account. Directory separation is not OS user isolation. The receiver receives no credential in checkpoint payloads. No deletion rights were tested. Historical settlement and the missing receipt remain unresolved.
+
+## Marketplace cancellation on 18 December
+
+CR-CORE-015 exercised batch cancel from a separate Python process against the controller's writable journal. The Vast double rejected lease renewal after cancellation. The Salad double retained the first accepted frame and stopped before the next. Failed deletion left an active cleanup record and positive hold. Repeated cancellation preserved the first terminal event, reported pending storage and left completed jobs unchanged. Missing paths stayed absent. An initial regression when callers omitted the journal argument was fixed. All 208 focused tests passed and the storage audit reported no warnings.
+
+These checks used HTTP doubles and simulated storage. A cancelled job can have outstanding cleanup. The CLI relies on a running controller or watchdog to terminate rentals. Independent recovery and provider settlement remain separate release gates.

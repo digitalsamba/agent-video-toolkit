@@ -271,11 +271,14 @@ def add_parser(sub):
     batch = sub.add_parser("batch", help="prepare, plan and check Cycles jobs")
     actions = batch.add_subparsers(dest="action", required=True)
     for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
-        parser = actions.add_parser(op, help="Local CPU reference job: " + op)
+        help_text = "cancel a reference or supervised marketplace job" if op == "cancel" else "Local CPU reference job: " + op
+        parser = actions.add_parser(op, help=help_text)
         parser.add_argument("job")
         if op in ("report", "status", "logs"):
             parser.add_argument("--journal", help="read a controller SQLite journal using job UUID")
             parser.add_argument("--text", action="store_true", help="print a human-readable summary")
+        if op == "cancel":
+            parser.add_argument("--journal", help="cancel a supervised marketplace job by UUID")
         if op == "assemble":
             parser.add_argument("--clips", action="store_true")
             parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
@@ -458,7 +461,19 @@ def main(args):
             result = retention_report(args.journal, args.retain_days)
         elif args.action == "snapshot":
             result = recovery_snapshot(args.journal, Path(args.out))
-        elif getattr(args, "journal", None):
+        elif args.action == "cancel" and getattr(args, "journal", None) is not None:
+            from contextlib import closing
+            import sqlite3
+            from blender_state import Journal
+
+            try:
+                with closing(Journal(args.journal, existing=True)) as db:
+                    result = db.cancel_marketplace(args.job)
+            except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
+                raise ValueError("Check marketplace job ID and existing controller journal") from None
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["ok"] else 2
+        elif getattr(args, "journal", None) is not None:
             from contextlib import closing
             import sqlite3
             from blender_state import Journal

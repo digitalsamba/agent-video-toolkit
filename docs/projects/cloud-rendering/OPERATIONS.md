@@ -143,6 +143,20 @@ uv run tools/blender_render.py batch logs "$JOB_ID" --journal "$JOURNAL"
 uv run tools/blender_render.py batch report "$JOB_ID" --journal "$JOURNAL" --text
 ```
 
+### Cancel a supervised marketplace job
+
+Use the active controller's original writable journal and job UUID. Never use an exported copy. This command applies to public Salad and Vast jobs after the first reservation. Verify the target with status first. Cancellation is terminal.
+
+```sh
+uv run tools/blender_render.py batch cancel "$JOB_ID" --journal "$JOURNAL"
+```
+
+Cancellation ends outstanding leases and blocks further reservations. Valid completed frames and cost holds remain intact. The controller and local watchdog handle provider teardown. The command itself performs no network calls. Keep the controller running through cleanup. If it is lost, use [host loss recovery](#if-the-controller-host-is-lost).
+
+Exit 2 with CANCELLED means the journal still has active workers, unconfirmed rentals or pending storage cleanup. Inspect worker status, check the [provider inventory](#audit-marketplace-resources) and complete outstanding transfer recovery and expiry sweeps. Repeat the command to check the journal after cleanup. Exit zero confirms only journal cancellation with no recorded outstanding cleanup. It cannot certify provider absence or billing. A terminal COMPLETED or FAILED job stays unchanged and returns 2.
+
+### Read job costs
+
 Open workers include cleanup holds. Check the last journal update and deadline before reconciling. This view cannot confirm provider inventory. ETA extrapolates from completed frames and elapsed job time. It excludes later cleanup. Failed and cancelled jobs have no ETA.
 
 Committed USD sums the larger of each hold and posted amount for this job. Compute estimates apply the quoted hourly rate including hourly extras to the full reservation interval through closure or now. This can include nonbillable preparation, waiting and cleanup. It excludes fixed charges, object storage and network traffic. Failed lease estimates are a subset, excluding startup. Unknown rates, including earlier journals, remain unknown. Posted totals require a receipt from every worker. Record verified final attributable amounts with Budget.settle after closure. A later higher bill invalidates settlement. Settlement never frees a hold. Cost per valid frame includes failed allocations. A zero denominator has no price.

@@ -65,7 +65,7 @@ uv run tools/blender_render.py batch assemble "$job"
 | A local run stopped | Stop the old process and wait for its leases to expire. Resume with the original job. The original duration limit still applies. |
 | A blob is missing | Assembly checks the sequence. Resume to repair missing or damaged frames within the job limits, then assemble again. Preserve the journal and good blobs. |
 | Execution exits 2 | Read the JSON state or error. A FAILED or CANCELLED job is terminal. Prepare a new job in a new directory. A successful status query can describe a failed job. |
-| You want to stop permanently | Run `uv run tools/blender_render.py batch cancel "$job"` for this CPU reference only. For marketplace incidents follow [host loss recovery](OPERATIONS.md#if-the-controller-host-is-lost). |
+| You want to stop permanently | Run `uv run tools/blender_render.py batch cancel "$job"` for this CPU reference only. For a supervised marketplace job use [journal cancellation](OPERATIONS.md#cancel-a-supervised-marketplace-job). For marketplace incidents follow [host loss recovery](OPERATIONS.md#if-the-controller-host-is-lost). |
 | Job or asset mismatch | Restore the exact prepared files or prepare a new job. Changing a provider, scene, settings or frame list requires fresh preparation. |
 | Assembly rejects the timeline | Use all frames of an opaque film. For whole selected shots use assemble with --clips. Sparse samples cannot make a full movie. |
 

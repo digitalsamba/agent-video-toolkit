@@ -64,7 +64,7 @@ class StaleLease(ValueError):
 
 
 class Journal:
-    def __init__(self, path, clock=time.time, *, readonly=False):
+    def __init__(self, path, clock=time.time, *, readonly=False, existing=False):
         self.clock = clock
         self.readonly = readonly
         if readonly:
@@ -74,11 +74,16 @@ class Journal:
             self.db.row_factory = sqlite3.Row
             self.db.execute("BEGIN")
             return
-        self.db = sqlite3.connect(path, isolation_level=None, timeout=10)
+        if existing:
+            from pathlib import Path
+
+            path = Path(path).resolve().as_uri() + "?mode=rw"
+        self.db = sqlite3.connect(path, uri=existing, isolation_level=None, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA synchronous=FULL")
-        self.db.executescript(_SCHEMA)
+        if not existing:
+            self.db.executescript(_SCHEMA)
 
     def close(self):
         self.db.close()
@@ -254,6 +259,36 @@ class Journal:
             state = self.row(key)["state"]
             if state not in ("COMPLETED", "FAILED", "CANCELLED"):
                 self._stop(key, "CANCELLED")
+
+    def outstanding_buckets(self, key):
+        return {row[0] for row in self.db.execute(
+            """SELECT bucket_hash FROM channel_cleanup JOIN workers ON worker=id WHERE job=?
+               UNION SELECT bucket_hash FROM queue_outputs JOIN attempts USING(token)
+               WHERE job=? AND cleaned=0
+               UNION SELECT bucket_hash FROM revoked_outputs LEFT JOIN sweep_checks
+               USING(job,bucket_hash,token) WHERE job=? AND verified_at IS NULL""",
+            (key, key, key),
+        )}
+
+    def cancel_marketplace(self, key):
+        """Fence a running public job. Its controller and watchdog own provider cleanup."""
+        with self.transaction() as db:
+            doc = self.load(key).to_dict()
+            workers = db.execute("SELECT * FROM workers WHERE job=?", (key,)).fetchall()
+            if (doc["id"] != key or doc["execution"]["sensitivity"] != "public" or not workers
+                    or any(w["provider"] not in ("salad", "vast")
+                           or w["provider"] not in doc["execution"]["providers"] for w in workers)):
+                raise ValueError("Expected a public marketplace job with recorded reservations")
+            if self.row(key)["state"] in ("QUEUED", "RENDERING", "FINALISING"):
+                self._stop(key, "CANCELLED")
+            status = self.status(key)
+            active = sum(w["state"] != "CLOSED" for w in workers)
+            unconfirmed = sum(w["state"] == "CLOSED" and not w["handle"] and w["reserved"] > 0
+                              for w in workers)
+            pending = len(self.outstanding_buckets(key))
+            return dict(status, active_workers=active, unconfirmed=unconfirmed,
+                        pending_storage_buckets=pending, held_micro_usd=sum(w["reserved"] for w in workers),
+                        ok=status["state"] == "CANCELLED" and not (active or pending or unconfirmed))
 
     def complete(self, key):
         with self.transaction():

@@ -811,6 +811,72 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         find.assert_not_called()
         self.assertIsNotNone(self.active)
 
+    def cancel_cli(self, *, code=2, path=None, key=None):
+        import subprocess
+
+        command = Path(__file__).resolve().parents[2] / "tools/blender_render.py"
+        run = subprocess.run([sys.executable, str(command), "batch", "cancel", key or self.key,
+                              "--journal", str(path or self.root / "state")],
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, code, run.stdout + run.stderr)
+        self.assertNotIn("studio-", run.stdout)
+        self.assertNotIn(str(self.root), run.stdout)
+        return json.loads(run.stdout)
+
+    def test_cancel_cli_requires_marketplace_journal(self):
+        missing = self.root / "missing.sqlite"
+        self.assertIn("error", self.cancel_cli(path=missing))
+        self.assertFalse(missing.exists())
+        self.assertIn("error", self.cancel_cli())
+        self.assertIn("error", self.cancel_cli(key="unknown"))
+        self.assertEqual(self.db.row(self.key)["state"], "QUEUED")
+
+    def test_cancel_cli_during_transfer(self):
+        def cancel(lease, *args, **kwargs):
+            result = self.cancel_cli()
+            self.assertEqual(result["state"], "CANCELLED")
+            self.assertEqual(result["active_workers"], 1)
+            self.assertGreater(result["held_micro_usd"], 0)
+            self.db.renew([lease])
+
+        with patch.object(self.channel, "render", side_effect=cancel):
+            self.assertEqual(self.execute(self.vast)["state"], "CANCELLED")
+        self.assertIsNone(self.active)
+        self.assertFalse(self.storage.frames)
+        self.assertTrue(self.cancel_cli(code=0)["ok"])
+
+    def test_cancel_cli_preserves_valid_frames_and_reports_sweep(self):
+        render = self.channel.render
+
+        def cancel(*args, **kwargs):
+            result = render(*args, **kwargs)
+            self.assertEqual(self.cancel_cli()["active_workers"], 1)
+            return result
+
+        with patch.object(self.channel, "render", side_effect=cancel):
+            self.assertEqual(self.execute(self.salad)["state"], "CANCELLED")
+        self.assertIsNone(self.active)
+        result = self.cancel_cli()
+        self.assertEqual(result["active_workers"], 0)
+        self.assertEqual(result["counts"], {"COMPLETED": 1, "CANCELLED": 1})
+        self.assertEqual(result["pending_storage_buckets"], 1)
+        self.assertEqual(self.db.db.execute(
+            "SELECT count(*) FROM events WHERE kind='CANCELLED'").fetchone()[0], 1)
+
+    def test_cancel_cli_failed_teardown(self):
+        self.fail_delete = True
+        with patch.object(self.channel, "render", side_effect=lambda *a, **k: self.cancel_cli()):
+            with self.assertRaises(CatalogError):
+                self.execute(self.vast)
+        result = self.cancel_cli()
+        self.assertEqual(result["active_workers"], 1)
+        self.assertGreater(result["held_micro_usd"], 0)
+        self.assertEqual(self.db.db.execute("SELECT state FROM workers").fetchone()[0], "CLEANUP_REQUIRED")
+
+    def test_cancel_cli_preserves_completion(self):
+        self.execute(self.salad)
+        self.assertEqual(self.cancel_cli()["state"], "COMPLETED")
+
     def test_cancel_after_publish(self):
         render = self.channel.render
 
