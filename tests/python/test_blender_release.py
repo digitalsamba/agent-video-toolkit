@@ -34,6 +34,37 @@ def write_scene(spec):
 
 
 class ScaleEvidenceTests(unittest.TestCase):
+    def test_supervised_salad_evidence(self):
+        data = json.loads((RESULTS / "supervised-salad.json").read_text())
+        prior = json.loads((RESULTS / "scale-ten.json").read_text())
+        self.assertEqual(data["picture_hash"], prior["picture_hash"])
+        inputs = prior["inputs"]
+        self.assertEqual(data["scene_sha256"], inputs["source_sha256"])
+        self.assertEqual(data["blend_sha256"], inputs["files"]["scene.blend"])
+        self.assertEqual(data["image_sha256"], inputs["image_sha256"])
+        self.assertEqual(data["blender_build"], inputs["blender_build"])
+        self.assertEqual([frame["frame"] for frame in data["frames"]], [49, 181, 334])
+        self.assertEqual(data["workers_closed"], 1)
+        self.assertEqual(data["retries"], 0)
+        self.assertFalse(data["prediction_eligible"])
+        self.assertIsNone(data["settled_usd"])
+        self.assertIsNone(data["effective_cost_per_valid_frame_usd"])
+        for frame in data["frames"]:
+            self.assertRegex(frame["sha256"], "^[a-f0-9]{64}$")
+            for source in ("metal", "prior_salad"):
+                self.assertTrue(frame[source]["passes_numeric_gate"])
+                self.assertGreaterEqual(frame[source]["ssim"], 0.999)
+                self.assertLessEqual(max(frame[source]["mae"]), 1)
+        minimum = data["startup_to_lease_s"] + sum(f["delivery_s"] for f in data["frames"]) + data["teardown_s"]
+        self.assertLessEqual(minimum, data["cli_to_job_complete_s"])
+        self.assertLessEqual(data["hourly_usd"], data["rate_cap_usd_h"])
+        estimate = data["reserved_to_close_s"] * data["hourly_usd"] / 3600
+        self.assertAlmostEqual(data["estimated_compute_usd"], estimate, places=7)
+        self.assertAlmostEqual(data["estimated_compute_per_valid_frame_usd"], estimate / 3, places=7)
+        hold = data["worker_limit_s"] * data["rate_cap_usd_h"] / 3600 + data["ancillary_hold_usd"]
+        self.assertAlmostEqual(data["reserved_usd"], hold)
+        self.assertLessEqual(hold, data["approval_usd"])
+
     def test_modal_cost_includes_failed_attempt(self):
         from decimal import Decimal
 

@@ -2,7 +2,7 @@
 
 17 December 2026. Runtime reviewed at aca8b51, after PR 412. CR-TEST-007 covers this assessment. CR-TEST-002 remains open for release qualification.
 
-**Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. The [supervised CLI](OPERATIONS.md#submit-one-supervised-public-worker) now covers one approved trial worker. Live qualification remains open. No new spend or transfer of private assets follows from this review.
+**Keep the marketplace controller in supervised public trials. Hold the general production release.** Use existing local, RunPod studio and Modal workflows as before. The batch tools support offline preparation, reference rendering, advisory planning, inspection, recovery checks and assembly. The [supervised CLI](OPERATIONS.md#submit-one-supervised-public-worker) now covers one approved trial worker. One [live Salad trial](benchmarks/SUPERVISED.md) passed. Keep Vast on hold. No new spend or transfer of private assets follows from this review.
 
 ## Evidence by release criterion
 
@@ -15,7 +15,7 @@
 | Cost and policy | Partial | Four ranking policies, placement, memory, capacity, time and commitment checks have offline tests. [Live discovery](../../../tools/blender_discovery.py) targets 4090s and requires an offline snapshot for Modal. Scale records are excluded from prediction. Automatic selection, estimate accuracy and savings against a matched existing backend remain unproven. |
 | Failure isolation | Partial | Controller loss, cancellation, delayed uploads and limited alternate offers have evidence. [Recovery](OPERATIONS.md#recover-transfers-without-renting-a-worker) retries verified cleanup on restart. The watchdog shares the controller host. Snapshot recovery was simulated. Losing that host or its network can leave paid resources active. |
 | Security and retention | Restricted | The controller checks placement, hashes, signed grants, ownership and image output. Marketplace hardware sees plaintext and can fabricate a plausible frame. An absence check cannot prove erased copies. No approval for confidential inputs, regulated data or unrestricted geography on sensitive jobs. |
-| Operator experience | Partial | [Operations](OPERATIONS.md) covers setup, dry runs, reports and recovery. Batch status, logs and report accept a journal and job ID. Batch resume and cancel operate on the local reference. Internal marketplace functions require supervision. See the fresh checkout follow-up below. Independent live reconciliation remains open. |
+| Operator experience | Partial | [Operations](OPERATIONS.md) covers setup, dry runs, reports and recovery. Batch status, logs and report accept a journal and job ID. Batch cancel also supports supervised marketplace jobs. Resubmission requires a fresh scope and approval. See the fresh checkout follow-up below. Independent live reconciliation remains open. |
 
 ## Film and fault checks
 
@@ -258,6 +258,12 @@ CR-STOR-010 tested endpoint persistence before the first upload, failed staging,
 
 CR-CORE-016 exercised the new [single worker interface](OPERATIONS.md#submit-one-supervised-public-worker) with provider and storage doubles. One simulated interruption preserved frame 1. A fresh approved scope rendered only frame 2001. Replay, changed terms, wrong account, unavailable recovery access, excessive rate and previous ambiguous exposure blocked further starts. A separate exercise used real SSH delivery to the installed receiver with HTTP, Blender, watchdog and R2 doubles. Both providers returned two accepted synthetic images each. The private intent and receipt survived fixture disposal. Both slots were emptied and disabled. All 228 focused tests passed. No storage warnings.
 
-The controller can now initiate an explicitly approved supervised rental. This path has no live qualification yet. It requires the authoritative journal, a trusted operator controlling the SSH configuration, correct ancillary limits, explicit coverage of uploads and an independent emergency cleanup plan. No paid launch or provider mutation was part of this verification. Keep the general release hold.
+The controller can now initiate an explicitly approved supervised rental. At this stage verification used doubles. See the later live trial below. It requires the authoritative journal, a trusted operator controlling the SSH configuration, correct ancillary limits, explicit coverage of uploads and an independent emergency cleanup plan. No paid launch or provider mutation was part of this verification. Keep the general release hold.
 
 Review follow-up corrected earlier guidance about the paid CLI. All 14 submission tests passed, including three added cases covering terminal cancellation, prior commitments, private file handling and a competing journal change. Fixed operator errors now identify refusal reasons without returning account data.
+
+## Supervised Salad submission on 18 December
+
+CR-TEST-009 verified [three Fireside frames](benchmarks/SUPERVISED.md) through the merged CLI at 9702797. The independent receiver matched the creation receipt during execution. After controller teardown both account members found no groups. The receiver slot was archived and disabled. All six expired targets were absent and the isolated prefix was empty on two reads after scene cleanup. Five release tests and 17 Modal tests passed. Storage audit showed no warnings.
+
+Keep the USD 0.12 reservation against the existing Salad ceiling. Estimated compute was USD 0.0108234 for three validated frames. Final cost remains unknown. This consumed the single trial approval. No Vast rental or credential transfer. General release still requires independent cleanup qualification, resolution of the unmatched Vast submission and settlement.

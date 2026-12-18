@@ -72,3 +72,4 @@
 * After PR 435 merged at 4ed04d3, CR-STOR-009 added transfer recovery with independent placement checks and a local preview. 212 focused tests and a separate interrupted delivery test passed. D65.
 * After PR 436 merged at e7f3690, CR-STOR-010 bound new transfers to their original storage endpoint. 217 focused tests passed. D66.
 * After PR 437 merged at 84ed60d, CR-CORE-016 added supervised single-worker submission and partial recovery. 228 focused tests and independent SSH delivery with simulated providers passed. D67.
+* After PR 438 merged at 9702797, CR-TEST-009 verified supervised Salad submission, three output comparisons and cleanup. Five release tests and 17 Modal tests passed. D68 keeps billing provisional.

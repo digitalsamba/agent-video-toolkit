@@ -62,3 +62,7 @@ Use the same client region and transport where possible. Record differences. Ran
 Require exact format, dimensions, channels, alpha semantics, numbering, full decode and SHA256 transfer integrity. Compare against a reviewed final reference. Start with a provisional per-frame RGB SSIM floor of 0.999 and mean absolute error at most one 8-bit level per channel. Inspect difference crops, alpha and cut-adjacent playback for flicker even when scores pass. Quarantine deviations and calibrate against repeated reference renders before automatic acceptance. A checksum alone cannot prove correct rendering.
 
 Keep raw events private. Export sanitised JSON per run and a Markdown comparison. Include run and attempt IDs, provider, region, GPU model/count/power, driver, backend, Blender build, image and scene hashes, settings, frame list, peak VRAM and RAM, provisioning, container start, download, load, render and upload seconds per relevant stage, output hashes, validation scores, errors, retries, billed seconds, price source and UTC retrieval, currency, charge breakdown, estimate and settlement state. Unknowns are null. Group history by workload hash, settings, backend, hardware, provider and batch mode. Exclude historical proxies from automatic forecasts.
+
+## Supervised controller qualification
+
+The [18 December Salad run](SUPERVISED.md) checks the merged single-worker CLI, independent handoff and reference quality. It is a three-frame operational test. Use the matched cohorts for scheduling comparisons.
