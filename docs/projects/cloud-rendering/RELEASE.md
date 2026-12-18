@@ -101,4 +101,22 @@ Both deadlines were set 45 seconds ahead on the source. A bounded detached recei
 
 Each identity refusal ran separately on a fresh copy using receipt-required reconciliation. Both left CLEANUP_REQUIRED. The exports stayed unchanged. Removal of the temporary host directory was verified. No system service was installed.
 
-This verifies a disconnected SSH session and independent execution. The source machine stayed powered on. Provider authentication, fencing the primary, real termination and verified absence still require the [independent exercise](#next-independent-exercise). Keep live access disabled.
+This verifies a disconnected SSH session and independent execution. The source machine stayed powered on. The [live follow-up](#salad-recovery-on-18-december) covers a single authenticated termination. Keep general live access disabled pending the [independent exercise](#next-independent-exercise).
+
+## Salad recovery on 18 December
+
+CR-SEC-002, D50. The owner authorised one public SaladCloud group for up to ten minutes with a USD 0.50 limit inside the USD 10 ceiling. Both hosts checked an empty project. A simulated inventory mismatch stopped the receiver before mutation. The launcher verified the temporary receiver files against local hashes. Only the recovery process received the approved Salad credential through SSH standard input. The public Blender image received a version check and bounded sleep command. No project assets, transfer grants, provider credentials or frame assignments went to the GPU.
+
+The controller reserved USD 0.120000 in the existing journal. The medium RTX 4090 quote was USD 0.347 per hour. This lifecycle check contributes no frames or performance samples. A single submission marker and a one-shot launch guard prevented automatic replacement. The launcher saved the provider receipt at 10:17:36 UTC, cancelled dispatch and handed off the exact name, ID and deadline. SSH closed and the launcher exited at 10:17:36 UTC. The separate local supervisor waited without issuing provider commands.
+
+| UTC | Receiver or controller observation |
+| --- | --- |
+| 10:20:09.000 | Detached receiver reached the deadline |
+| 10:20:10.498 | Complete inventory and direct lookup agreed on the single name and ID |
+| 10:20:16.773 | Receiver recorded the delete acknowledgement |
+| 10:20:32.874 | Five absence checks passed and the full project inventory was empty |
+| 10:20:38 and 10:20:43 | Local supervisor independently confirmed absence and empty inventory twice |
+
+The supervisor closed the row without fallback deletion. Receiver exit and removal of the temporary directory were verified. The receiver reported no running replica before its polling cutoff. Readiness, Blender execution and active frame interruption remain unproven here. At the quoted rate, 189 seconds from submission to remote confirmation would cost about USD 0.0182 if billed throughout. Keep the entire hold pending final billing. Salad exposure rose from USD 7.730068 to USD 7.850068. Vast holds were unchanged.
+
+This private one-shot harness exercised the marketplace adapter on a different host. The primary computer stayed online and the receiver used the same provider identity. A cancelled job and an exited launcher establish process isolation only. Keep CR-SEC-002 in review pending restricted recovery authority, host-level fencing and a repeatable operator path. No approval carries forward to another live drill.
