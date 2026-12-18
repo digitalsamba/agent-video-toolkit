@@ -286,8 +286,9 @@ def add_parser(sub):
     check = actions.add_parser("preflight", help="check optional marketplace setup without renting")
     check.add_argument("provider", choices=("salad", "vast"))
     check.add_argument(
-        "--live", action="store_true", help="query the selected account for RTX 4090 availability"
+        "--live", action="store_true", help="query availability or check recovery access"
     )
+    check.add_argument("--recovery", action="store_true", help="check separate Salad recovery access")
     gpus = actions.add_parser("gpus", help="inspect a local offer snapshot")
     gpus.add_argument("offers", nargs="?")
     gpus.add_argument("--live", action="store_true", help="read configured RTX 4090 catalogues")
@@ -498,9 +499,10 @@ def main(args):
         elif args.action == "providers":
             result = providers()
         elif args.action == "preflight":
-            from blender_preflight import check
+            from blender_preflight import check, check_recovery
 
-            result = check(args.provider, live=args.live)
+            probe = check_recovery if args.recovery else check
+            result = probe(args.provider, live=args.live)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["ok"] else 2
         elif args.action == "gpus":

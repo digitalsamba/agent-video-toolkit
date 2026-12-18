@@ -73,6 +73,21 @@ uv run tools/blender_render.py batch preflight salad --live
 
 Live mode reads organisation quotas, checks project container-list access and queries the desktop 24 GB RTX 4090 class with 2 vCPU, 16384 MiB RAM and default storage across locations. [GPU availability](https://docs.salad.com/reference/saladcloud-api/organizations/get-gpu-availability) uses a read-only POST. Counts can overlap across tiers. Zero stock is a valid result.
 
+### Optional Salad recovery access
+
+Only use this check on a trusted controller before an approved exercise. Ordinary Salad preflight and rendering need no recovery key. [Salad key scope](https://docs.salad.com/general/tutorials/build-with-ai-agents) follows the user across organisations. The provider documents one key per user. Rotating the primary key would disrupt existing clients.
+
+1. Invite a dedicated member to the test organisation only. Check the member's access in the portal. Use an isolated organisation if other projects there are sensitive.
+2. As that member, open **API Access**. Set SALAD_RECOVERY_API_KEY temporarily in the trusted controller's private environment or mode 600 .env.cloud.local. Keep the existing primary key and project slugs. Keep keys out of command arguments, chat and GPU containers. Never copy the controller settings file to a recovery host.
+3. Run the first command offline. It rejects missing fields, invalid slugs and identical key values. The second command makes separate read-only requests to the configured project. It stops on the first failure, incomplete inventory or any existing group. Check an occupied project with the [inventory audit](../OPERATIONS.md#audit-marketplace-resources) before taking action.
+
+```sh
+uv run tools/blender_render.py batch preflight salad --recovery
+uv run tools/blender_render.py batch preflight salad --recovery --live
+```
+
+A successful live check confirms that both keys could list the empty project. Verify account ownership, organisation scope and teardown permissions independently. The check cannot establish those facts, fence a controller or authorise a rental. Remove the temporary recovery setting after the exercise. Keep the recovery credential under separate operator control.
+
 ## Troubleshooting
 
 Both preflight commands print JSON and exit with 2 on failure. Offline success only confirms the expected fields and slug format. Live success confirms read access at that time. Neither checks the balance, grants deployment permission or reserves capacity. No image or project assets are sent.

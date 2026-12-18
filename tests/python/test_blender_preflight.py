@@ -1,4 +1,4 @@
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 import json
 import os
 from pathlib import Path
@@ -28,6 +28,70 @@ class PreflightTests(unittest.TestCase):
         stack.enter_context(patch.object(preflight, "CONFIG", self.file))
         stack.enter_context(patch.dict(os.environ, {}, clear=True))
         self.session = stack.enter_context(patch("requests.Session")).return_value.__enter__.return_value
+
+    def recovery_settings(self):
+        os.environ.update(SALAD_API_KEY="private-one", SALAD_ORGANIZATION="private-org",
+                          SALAD_PROJECT="private-project", SALAD_RECOVERY_API_KEY="private-TWO=")
+
+    def test_recovery_is_optional_and_offline(self):
+        self.recovery_settings()
+        self.assertTrue(preflight.check_recovery("salad")["ok"])
+        self.assertFalse(preflight.check_recovery("vast", live=True)["ok"])
+        del os.environ["SALAD_RECOVERY_API_KEY"]
+        self.assertTrue(preflight.check("salad")["ok"])
+        result = preflight.check_recovery("salad", live=True)
+        self.assertEqual(result["missing"], ["SALAD_RECOVERY_API_KEY"])
+        self.file.write_text("SALAD_RECOVERY_API_KEY=private-one\n")
+        self.file.chmod(0o600)
+        self.assertFalse(preflight.check_recovery("salad", live=True)["ok"])
+        self.file.write_text("SALAD_RECOVERY_API_KEY=private-3\n")
+        self.assertTrue(preflight.check_recovery("salad")["ok"])
+        os.environ["SALAD_PROJECT"] = "../private"
+        self.assertFalse(preflight.check_recovery("salad", live=True)["ok"])
+        self.session.request.assert_not_called()
+
+    def test_recovery_uses_two_isolated_reads(self):
+        self.recovery_settings()
+        with patch("requests.Session") as factory:
+            clients = [Mock(), Mock()]
+            factory.side_effect = [nullcontext(c) for c in clients]
+            for client in clients:
+                client.request.return_value = reply({"items": []})
+                client.request.return_value.links = {}
+            result = preflight.check_recovery("salad", live=True)
+            self.assertTrue(result["ok"] and result["empty"])
+            self.assertNotIn("private", json.dumps(result))
+            for client, key in zip(clients, ["private-one", "private-TWO="]):
+                self.assertFalse(client.trust_env)
+                self.assertEqual(client.request.call_count, 1)
+                args, kwargs = client.request.call_args
+                self.assertEqual(args[0], "GET")
+                self.assertTrue(args[1].endswith("/private-org/projects/private-project/containers"))
+                self.assertEqual(kwargs["headers"], {"Salad-Api-Key": key})
+                self.assertFalse(kwargs["allow_redirects"])
+
+    def test_recovery_blocks_uncertain_inventory(self):
+        self.recovery_settings()
+        empty = reply({"items": []})
+        empty.links = {}
+        for payload, code, links in [
+            ({"items": [{"id": "private", "name": "private"}]}, 200, {}),
+            ({"items": []}, 200, {"next": "private"}),
+            ({"items": []}, 403, {}),
+            ({"items": [], "other": "private"}, 200, {}),
+            ({"items": [None]}, 200, {}),
+        ]:
+            bad = reply(payload, code)
+            bad.links = links
+            self.session.request.side_effect = [empty, bad]
+            result = preflight.check_recovery("salad", live=True)
+            self.assertFalse(result["ok"])
+            self.assertNotIn("private-one", json.dumps(result))
+            self.assertNotIn("private-TWO", json.dumps(result))
+        self.session.request.side_effect = requests.Timeout("private-one")
+        result = preflight.check_recovery("salad", live=True)
+        self.assertFalse(result["ok"])
+        self.assertNotIn("private-one", json.dumps(result))
 
     def test_isolated_settings(self):
         self.assertEqual(preflight.check("vast")["missing"], ["VAST_API_KEY"])

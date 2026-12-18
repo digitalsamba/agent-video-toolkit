@@ -124,7 +124,10 @@ def _vast(session, key, *, details=False):
 
 
 def credentials(provider):
-    fields = FIELDS[provider]
+    return _credentials(FIELDS[provider])
+
+
+def _credentials(fields):
     values = {}
     if any(k not in os.environ for k in fields) and CONFIG.exists():
         if (
@@ -138,9 +141,36 @@ def credentials(provider):
     missing = [k for k, v in zip(fields, args) if not v]
     if missing:
         return args, missing
-    if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", v) for v in args[1:]):
+    slugs = (v for k, v in zip(fields, args) if k in ("SALAD_ORGANIZATION", "SALAD_PROJECT"))
+    if any(not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", v) for v in slugs):
         raise CatalogError("Check Salad organisation and project URL slugs")
     return args, []
+
+
+def check_recovery(provider, *, live=False):
+    """Check two distinct Salad keys on the trusted controller. No remote handoff."""
+    from blender_market import Salad
+
+    result = dict(provider=provider, live=live, recovery=True, ok=False)
+    if provider != "salad":
+        return dict(result, error="Recovery preflight supports Salad only")
+    try:
+        args, missing = _credentials((*FIELDS["salad"], "SALAD_RECOVERY_API_KEY"))
+        if missing:
+            return dict(result, missing=missing)
+        primary, org, project, recovery = args
+        if primary == recovery:
+            return dict(result, error="Use a separate Salad member for recovery")
+        if live:
+            for key in (primary, recovery):
+                with requests.Session() as session:
+                    session.trust_env = False
+                    if Salad(session, (key, org, project)).audit_inventory():
+                        return dict(result, error="Expected an empty Salad project")
+            result.update(empty=True, retrieved=datetime.now(timezone.utc).isoformat())
+        return dict(result, ok=True)
+    except (CatalogError, OSError, ValueError, TypeError, KeyError, RuntimeError, OverflowError):
+        return dict(result, error="Check private settings and both members' project access")
 
 
 def check(provider, *, live=False):
