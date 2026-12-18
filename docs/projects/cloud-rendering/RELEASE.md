@@ -294,3 +294,7 @@ CR-STOR-011 adds [a single scheduled expiry pass](OPERATIONS.md#schedule-one-exp
 ## Worker accounting on 18 December
 
 CR-COST-006 passed 227 focused tests, including the text and JSON views, concurrent batches, delayed expiry, replacement waves, aborted reservations, insufficient remaining time and teardown. [Journal replay](benchmarks/SCALE.md#worker-time-from-the-controller-journals) reproduced USD 0.606169 of estimated film compute and USD 0.0108234 for the three supervised frames. Verified costs remain unavailable. At 13:58 UTC the read-only Vast inventory was empty and the unresolved label still had no charge on either trial day. Keep holds unchanged.
+
+## Local queue delivery on 18 December
+
+CR-SAL-005 passed 233 focused tests. The [local worker](research/saladcloud.md#loopback-delivery-on-18-december-2026) rejected invalid requests and stale triggers. A dropped HTTP response followed by redelivery made one mocked render call. Separate tests packaged the worker and exercised one upload with Blender and storage doubles. The normal worker continued polling. No SDK installation, hosted queue, group, new credentials or storage activity. CR-SAL-003 remains blocked for live verification.

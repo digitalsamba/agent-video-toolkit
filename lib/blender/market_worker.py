@@ -19,10 +19,13 @@ import certifi
 from frame_upload import upload
 
 
-def run():
+def run(*, single_deadline=None):
     context = ssl.create_default_context(cafile=certifi.where())
     connect = functools.partial(http.client.HTTPSConnection, context=context)
     deadline = time.monotonic() + int(os.environ["CR_SECONDS"])
+
+    if single_deadline is not None:
+        deadline = min(deadline, single_deadline)
 
     def read(url):
         for attempt in range(3):
@@ -143,5 +146,7 @@ def run():
                     )
                     grant = wait_for(lambda m, sent=previous: m.get("output") and m["token"] == sent)
                     upload(grant["output"], data, deadline, connect=connect)
+                    if single_deadline is not None:
+                        return
             finally:
                 process.kill()

@@ -52,4 +52,17 @@ Use a dedicated, preverified queue, a private persistent journal, a trusted sess
 
 Check the returned status again after cancellation. A running job can outlive the request. A succeeded job cannot establish frame validity. [Queue limitations](https://docs.salad.com/container-engine/explanation/job-processing/job-queues) include immediate retries, delayed loss detection and workers continuing during shutdown. Deleting the queue can disconnect running groups and discard pending jobs. The probe never does that. Always account for the group independently.
 
-CR-SAL-003 still needs a controlled HTTP worker with authenticated assignment, a bounded group lifecycle, independent teardown and separate spending approval. Keep the existing outbound controller for supervised rendering. A hosted queue trial must test late delivery and cancellation against a public fixture before considering adoption.
+CR-SAL-003 still needs SDK verification of the local HTTP worker, a bounded group lifecycle, independent teardown and separate spending approval. Keep the existing outbound controller for supervised rendering. A hosted queue trial must test late delivery and cancellation against a public fixture before considering adoption.
+
+## Loopback delivery on 18 December 2026
+
+CR-SAL-005 tested the [Salad Job Queue Worker](https://docs.salad.com/container-engine/how-to-guides/job-processing/queue-worker) HTTP contract locally with a simulated SDK. The SDK itself has not run. It needs a compatible container and startup supervision. The production submission path continues to use outbound storage.
+
+The internal probe generates a unique random marker before submission. Pass its delivery_digest() to Channel.prepare as delivery_sha for one public Salad frame. This packages the loopback entry point and passes only the SHA256 digest in CR_DELIVERY_SHA. Submit once using the same probe instance. A new instance has a different marker. Loss before submission requires operator review. Never start a second worker to test an uncertain receipt.
+
+* The proposed SDK connects locally on port 8080. Check GET /ready before delivery. Send the JSON input with Content-Length to POST /render. Verify actual SDK addressing, framing, readiness and retries before a trial. Keep ingress disabled and logs at error level. Higher SDK log levels can include job inputs.
+* Only the matching marker can trigger the dedicated private task channel. The request cannot choose a frame, script, URL or output destination. Keep the marker private. This authenticates possession of the trigger within one process. It cannot establish the host's integrity or prove the caller is Salad.
+* A serial server attempts one Blender invocation. The existing worker verifies inputs and device, renders one request and uses conditional uploads. A 200 reply confirms only that the upload routine returned. Controller verification remains mandatory even when a prior object already existed.
+* Redelivery in the same process returns its cached result until expiry. An ambiguous failure stays failed. Never grant another lease based on a queue failure alone. A restart loses this cache. The controller must fence stale assignments, inspect prior uploads and retain the independent group deadline. The process timeout cannot stop provider billing.
+
+No hosted deployment is enabled. Require separate approval for a live group, queue, public inputs, storage operations and spending. Confirm independent shutdown, late upload recovery, actual charge and resource absence before changing D20.

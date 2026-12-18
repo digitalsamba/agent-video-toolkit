@@ -31,10 +31,15 @@ class SaladQueueProbe(Marketplace):
         self.base = f"https://api.salad.com/api/public/organizations/{org}/projects/{project}/queues/{name}"
         self.scope = hashlib.sha256(self.base.encode()).hexdigest()
         self.journal = journal
+        self._marker = str(uuid4())
         with journal.transaction() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS salad_probes(
                 queue_id TEXT PRIMARY KEY, scope TEXT NOT NULL UNIQUE,
                 marker TEXT NOT NULL UNIQUE, receipt TEXT UNIQUE)""")
+
+    def delivery_digest(self):
+        """Pin the dedicated worker before submitting with this same probe instance."""
+        return hashlib.sha256(self._marker.encode("ascii")).hexdigest()
 
     def _check_queue(self):
         queue = self._call("GET", "")
@@ -56,7 +61,7 @@ class SaladQueueProbe(Marketplace):
     def submit_once(self):
         """Commit intent before POST. Any lost or malformed reply requires manual review."""
         self._check_queue()
-        marker = str(uuid4())
+        marker = self._marker
         with self.journal.transaction() as db:
             if not db.execute(
                 "INSERT OR IGNORE INTO salad_probes(queue_id,scope,marker) VALUES(?,?,?)",

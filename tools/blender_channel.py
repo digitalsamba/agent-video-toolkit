@@ -4,6 +4,7 @@ import base64
 import hashlib
 import io
 import json
+import re
 import time
 import zipfile
 from contextlib import contextmanager
@@ -24,8 +25,8 @@ try:
     with tempfile.TemporaryDirectory() as tmp:
         zipfile.ZipFile(io.BytesIO(data)).extractall(tmp)
         sys.path.insert(0,tmp)
-        import market_worker
-        market_worker.run()
+        import {entrypoint}
+        {entrypoint}.run()
 except Exception:
     sys.exit('Marketplace worker stopped')
 """
@@ -120,9 +121,18 @@ class Channel:
         return {"channels": len(pending), "transfers": transfers, "sweep": sweep}
 
     @contextmanager
-    def prepare(self, job, row):
+    def prepare(self, job, row, *, delivery_sha=None):
         if job != self.job or row["job"] != self.key:
             raise ValueError("Wrong render job")
+        scripts = ["session_worker.py", "frame_upload.py", "market_worker.py"]
+        entrypoint = "market_worker"
+        if delivery_sha is not None:
+            doc = job.to_dict()
+            if (not re.fullmatch("[a-f0-9]{64}", delivery_sha) or row["provider"] != "salad"
+                    or doc["execution"]["sensitivity"] != "public" or len(doc["frames"]) != 1):
+                raise ValueError("Expected one public Salad frame")
+            scripts.append("salad_delivery.py")
+            entrypoint = "salad_delivery"
         self.name = row["id"]
         self.end = min(row["deadline"] - 15, self.db.clock() + MAX_GRANT_SECONDS)
         prefix = f"{self.store.prefix}/workers/{self.name}/"
@@ -131,7 +141,7 @@ class Channel:
         inputs = job.to_dict()["inputs"]
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as archive:
-            for script in ("session_worker.py", "frame_upload.py", "market_worker.py"):
+            for script in scripts:
                 archive.write(WORKER / script, script)
         code = buf.getvalue()
         # No worker object may be written until restart recovery knows its bucket.
@@ -167,12 +177,15 @@ class Channel:
                 "CR_SHA": hashlib.sha256(code).hexdigest(),
                 "CR_SECONDS": str(seconds),
             }
+            if delivery_sha is not None:
+                self.env["CR_DELIVERY_SHA"] = delivery_sha
+            boot = BOOT.format(entrypoint=entrypoint)
             self.command = [
                 "/usr/bin/timeout",
                 str(seconds),
                 "/opt/blender/5.3/python/bin/python3.13",
                 "-c",
-                "import base64;exec(base64.b64decode('" + base64.b64encode(BOOT.encode()).decode() + "'))",
+                "import base64;exec(base64.b64decode('" + base64.b64encode(boot.encode()).decode() + "'))",
             ]
             if (
                 any(len(x) > 1000 or any(c.isspace() for c in x) for x in self.env.values())

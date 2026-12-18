@@ -682,7 +682,37 @@ class MarketplaceTests(unittest.TestCase):
                 else:
                     self.assertIsNone(self.channel._read("missing"))
 
+    def test_queue_worker_package(self):
+        import base64
+        import zipfile
+        from test_blender_plan import quote
+
+        job = RenderJob.resolve(**self.args, frames=[1])
+        key = self.db.submit(job)
+        approval = Approval(key, job.picture_hash, "salad", "ANY", 2, "2026-12-17T01:00:00Z")
+        worker = self.budget.reserve(key, quote(provider="salad", region="ANY", backend="CUDA", bounded_extras=True), approval)
+        row = self.db.db.execute("SELECT * FROM workers WHERE id=?", (worker,)).fetchone()
+        channel = Channel(job, self.root, self.root, PrivateStore(
+            self.storage, "private", job, journal=self.db, clock=self.db.clock))
+        with self.assertRaises(ValueError), channel.prepare(job, row, delivery_sha="wrong"):
+            self.fail()
+        with channel.prepare(job, row, delivery_sha="a" * 64):
+            self.assertEqual(channel.env["CR_DELIVERY_SHA"], "a" * 64)
+            code = next(data for name, data in self.storage.items.items() if name.endswith("/code"))
+            self.assertEqual(hashlib.sha256(code).hexdigest(), channel.env["CR_SHA"])
+            with zipfile.ZipFile(io.BytesIO(code)) as archive:
+                self.assertIn("salad_delivery.py", archive.namelist())
+            script = base64.b64decode(channel.command[-1].split("'")[1])
+            self.assertIn(b"salad_delivery.run()", script)
+
+    def test_queue_worker_returns_after_one_upload(self):
+        self._exercise_bootstrap(single=True)
+
     def test_worker_bootstrap(self):
+        self._exercise_bootstrap(single=False)
+
+    def _exercise_bootstrap(self, single):
+        import time
         import base64
         import os
         from contextlib import nullcontext
@@ -739,10 +769,10 @@ class MarketplaceTests(unittest.TestCase):
             patch.object(market_worker.http.client, "HTTPSConnection") as https,
             patch.object(market_worker.time, "sleep"),
             patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
-            self.assertRaises(TimeoutError),
+            nullcontext() if single else self.assertRaises(TimeoutError),
         ):
             https.return_value.getresponse.return_value.status = 200
-            market_worker.run()
+            market_worker.run(single_deadline=time.monotonic() + 30 if single else None)
         put = https.return_value.request
         self.assertNotIn("VAST_API_KEY", start.call_args.kwargs["env"])
         self.assertEqual(put.call_count, 2)
