@@ -58,6 +58,28 @@ class ScaleEvidenceTests(unittest.TestCase):
         self.assertAlmostEqual(data["estimated_compute_usd"], estimate, places=7)
         self.assertAlmostEqual(data["reserved_usd"], first["reserved_usd"] + second["reserved_usd"])
 
+    def test_sdk_readiness_alone_is_not_delivery(self):
+        data = json.loads((RESULTS / "hosted-diagnostics.json").read_text())
+        previous = json.loads((RESULTS / "hosted-salad.json").read_text())
+        for key in ("blend_sha256", "image_sha256", "sdk_binary_sha256", "frame"):
+            self.assertEqual(data[key], previous[key])
+        self.assertIn("salad_sdk ready", data["stages"])
+        run, = data["runs"]
+        self.assertTrue(run["group_connection_matched"])
+        self.assertEqual(run["queue_detail_group_counts"], [0, 0, 0])
+        self.assertEqual(run["queue_list_group_count"], 0)
+        self.assertEqual(run["job_events"], ["created", "cancelled"])
+        self.assertTrue(run["group_delete_ack"])
+        self.assertEqual(run["state"], "FAILED")
+        self.assertFalse(run["replay_confirmed"])
+        self.assertEqual(data["valid_frames"], 0)
+        self.assertFalse(data["prediction_eligible"])
+        self.assertIsNone(data["effective_cost_per_valid_frame_usd"])
+        self.assertIsNone(data["settled_usd"])
+        cost = run["reserved_to_close_s"] * run["hourly_usd"] / 3600
+        self.assertAlmostEqual(data["estimated_compute_usd"], cost, places=7)
+        self.assertAlmostEqual(data["reserved_usd"] + previous["reserved_usd"], 0.36)
+
     def test_supervised_salad_evidence(self):
         data = json.loads((RESULTS / "supervised-salad.json").read_text())
         prior = json.loads((RESULTS / "scale-ten.json").read_text())

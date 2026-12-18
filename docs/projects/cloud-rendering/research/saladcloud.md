@@ -46,13 +46,13 @@ CR-ARCH-003 uses a desktop 4090 at medium priority, 2 vCPU and 16384 MiB. Live c
 
 ## Hosted queue probe on 18 December 2026
 
-CR-SAL-004 checked the [queue identity](https://docs.salad.com/reference/saladcloud-api/queues/get-queue), [create job](https://docs.salad.com/reference/saladcloud-api/queues/create-job), [observe job](https://docs.salad.com/reference/saladcloud-api/queues/get-job) and [cancel job](https://docs.salad.com/reference/saladcloud-api/queues/delete-job) contracts. The controller sends the Salad API key only to the project API and rejects redirects. The input contains a random correlation UUID. No webhook, lease, asset URL or user payload. The internal transport has no CLI and has only run against HTTP doubles.
+CR-SAL-004 checked the [queue identity](https://docs.salad.com/reference/saladcloud-api/queues/get-queue), [create job](https://docs.salad.com/reference/saladcloud-api/queues/create-job), [observe job](https://docs.salad.com/reference/saladcloud-api/queues/get-job) and [cancel job](https://docs.salad.com/reference/saladcloud-api/queues/delete-job) contracts. The controller sends the Salad API key only to the project API and rejects redirects. The input contains a random correlation UUID. No webhook, lease, asset URL or user payload. The internal transport has no CLI. Later supervised attempts are recorded below.
 
 Use a dedicated, preverified queue, a private persistent journal, a trusted session with automatic retries disabled and one operator. Each queue name within its project and each immutable queue ID permit one submission attempt per journal. The journal must survive restart. A missing reply or mismatched input leaves an unresolved intent. Stop and reconcile privately before any further trial. Replacing the journal defeats this protection. A lookup and subsequent mutation are separate calls. Prevent concurrent replacement of the queue.
 
 Check the returned status again after cancellation. A running job can outlive the request. A succeeded job cannot establish frame validity. [Queue limitations](https://docs.salad.com/container-engine/explanation/job-processing/job-queues) include immediate retries, delayed loss detection and workers continuing during shutdown. Deleting the queue can disconnect running groups and discard pending jobs. The probe never does that. Always account for the group independently.
 
-CR-SAL-003 still needs SDK verification of the local HTTP worker, a bounded group lifecycle, independent teardown and separate spending approval. Keep the existing outbound controller for supervised rendering. A hosted queue trial must test late delivery and cancellation against a public fixture before considering adoption.
+CR-SAL-003 still needs hosted delivery and replay verification. Keep the existing outbound controller for supervised rendering. A hosted queue trial must test late delivery and cancellation against a public fixture before considering adoption.
 
 ## Loopback delivery on 18 December 2026
 
@@ -75,6 +75,12 @@ The [supervised queue exercise](../benchmarks/HOSTED.md) verified connection con
 
 ### Private SDK diagnostics
 
-CR-SAL-006 adds a standalone [stage filter](../../../lib/blender/salad_sdk.py). It accepts the combined standard output and error of the pinned SDK through a private binary pipe. Use `SALAD_LOG_LEVEL=info` only with both streams captured from process start. Never send the raw stream to container logs, a file or a second consumer. Drain the pipe continuously and supervise the SDK separately. Use the existing process deadline even if the filter exits. No cloud launcher enables this automatically.
+CR-SAL-006 adds a standalone [stage filter](../../../../lib/blender/salad_sdk.py). It accepts the combined standard output and error of the pinned SDK through a private binary pipe. Use `SALAD_LOG_LEVEL=info` only with both streams captured from process start. Never send the raw stream to container logs, a file or a second consumer. Drain the pipe continuously and supervise the SDK separately. Use the existing process deadline even if the filter exits. No cloud launcher enables this automatically.
 
 The filter emits each recognised stage once and discards everything else. It handles long lines in bounded chunks. A disconnected pipe, changed SDK format, process restart or forged line makes these hints unreliable for accounting, image acceptance or deletion. The isolated Linux image with networking disabled returned only `started`, `status_failed` and `stopped`. Live readiness and redelivery remain unverified.
+
+## Queue membership on 18 December 2026
+
+The [Get Queue contract](https://docs.salad.com/reference/saladcloud-api/queues/get-queue) describes attached groups in `container_groups`. During the [diagnostic retry](../benchmarks/HOSTED.md#diagnostic-retry), this array was empty even though the group reported the expected connection. Await the [support](https://docs.salad.com/support/contact) response before another paid attempt.
+
+CR-SAL-007 changes the internal probe call to `submit_once(group_id=handle)`. Supply the UUID from the trusted group creation receipt. Before recording intent, require the dedicated queue to list only that group with one replica, the expected queue name, port 8080 and path `/render`. If this fails, inspect attachment under the existing deadline. Do not create another group. A lost POST reply still requires reconciliation. Cancellation and observation still check the queue and job identities if the group disappears.

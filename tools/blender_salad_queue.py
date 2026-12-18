@@ -45,6 +45,7 @@ class SaladQueueProbe(Marketplace):
         queue = self._call("GET", "")
         if queue.get("id") != self.queue_id or queue.get("name") != self.name:
             raise CatalogError("Salad queue identity changed")
+        return queue
 
     @staticmethod
     def _input(marker):
@@ -58,9 +59,20 @@ class SaladQueueProbe(Marketplace):
             raise CatalogError("Missing or unresolved Salad probe receipt")
         return row["marker"], _identifier(row["receipt"])
 
-    def submit_once(self):
+    def submit_once(self, *, group_id):
         """Commit intent before POST. Any lost or malformed reply requires manual review."""
-        self._check_queue()
+        # A running group can name the queue while the queue lists no consumers.
+        # Check only on submission. A detached job must still be cancellable.
+        expected = _identifier(group_id)
+        groups = self._check_queue().get("container_groups")
+        if not isinstance(groups, list) or len(groups) != 1 or not isinstance(groups[0], dict):
+            raise CatalogError("Expected one attached Salad group")
+        group = groups[0]
+        if (group.get("id") != expected or type(group.get("replicas")) is not int
+                or group["replicas"] != 1 or group.get("queue_connection") != {
+                    "queue_name": self.name, "port": 8080, "path": "/render"
+                }):
+            raise CatalogError("Unexpected Salad delivery group")
         marker = self._marker
         with self.journal.transaction() as db:
             if not db.execute(

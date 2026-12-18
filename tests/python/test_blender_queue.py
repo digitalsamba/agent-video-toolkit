@@ -241,6 +241,11 @@ class QueueTests(unittest.TestCase):
             self.queue.issue(self.lease, self.sha, len(self.data), deadline=self.now + 3)
 
 
+def attached_group():
+    return dict(id="98a165d5-2155-498a-bc6d-231ac12729b9", replicas=1,
+                queue_connection=dict(queue_name="probe", port=8080, path="/render"))
+
+
 class HostedProbeTests(unittest.TestCase):
     queue_id = "803ef488-0594-41da-8dcb-82bf7388f32b"
     receipt = "e438db8b-c23c-4653-b0bb-99f9eae0466b"
@@ -249,7 +254,7 @@ class HostedProbeTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "probe.db"
-        self.group = {"name": "probe", "id": self.queue_id}
+        self.group = {"name": "probe", "id": self.queue_id, "container_groups": [attached_group()]}
         self.job = {"id": self.receipt, "status": "running"}
         self.session = Mock()
         self.session.request.side_effect = self.respond
@@ -285,12 +290,28 @@ class HostedProbeTests(unittest.TestCase):
     def methods(self):
         return [call.args[0] for call in self.session.request.call_args_list]
 
+    def test_missing_or_unexpected_consumer_never_posts(self):
+        group = attached_group()
+        for groups in (None, [], [None], [group, group], [dict(group, id=self.receipt)],
+                       [dict(group, replicas=True)], [dict(group, replicas=2)],
+                       [dict(group, queue_connection=None)],
+                       [dict(group, queue_connection=dict(group["queue_connection"], path="/other"))]):
+            with self.subTest(groups=groups), patch.dict(self.group, container_groups=groups):
+                with self.assertRaises(CatalogError):
+                    self.probe.submit_once(group_id=group["id"])
+        self.assertNotIn("POST", self.methods())
+        self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM salad_probes").fetchone()[0], 0)
+        self.probe.submit_once(group_id=group["id"])
+        self.group["container_groups"] = []
+        self.assertEqual(self.probe.cancel(), "running")
+        self.assertEqual(self.methods().count("DELETE"), 1)
+
     def test_restart_and_delayed_cancel(self):
-        self.probe.submit_once()
+        self.probe.submit_once(group_id=attached_group()["id"])
         self.db.close()
         self.open_probe()
         with self.assertRaises(CatalogError):
-            self.probe.submit_once()
+            self.probe.submit_once(group_id=attached_group()["id"])
         self.assertEqual(self.probe.cancel(), "running")
         self.job["status"] = "cancelled"
         self.assertEqual(self.probe.cancel(), "cancelled")
@@ -301,18 +322,18 @@ class HostedProbeTests(unittest.TestCase):
         self.session.request.side_effect = [self.respond("GET", self.probe.base,
             headers=self.probe.headers, allow_redirects=False), requests.Timeout("private")]
         with self.assertRaises(CatalogError) as error:
-            self.probe.submit_once()
+            self.probe.submit_once(group_id=attached_group()["id"])
         self.assertNotIn("private", str(error.exception))
         self.session.request.side_effect = self.respond
         self.open_probe()
         with self.assertRaises(CatalogError):
-            self.probe.submit_once()
+            self.probe.submit_once(group_id=attached_group()["id"])
         with self.assertRaises(CatalogError):
             self.probe.cancel()
         self.assertEqual(self.methods(), ["GET", "POST", "GET"])
 
     def test_mismatched_queue_job_and_marker(self):
-        self.probe.submit_once()
+        self.probe.submit_once(group_id=attached_group()["id"])
         for data, key, value in ((self.group, "id", self.receipt), (self.job, "id", self.queue_id),
                                  (self.job, "input", {}), (self.job, "status", "private")):
             with self.subTest(key=key), patch.dict(data, {key: value}), self.assertRaises(CatalogError):
@@ -320,7 +341,7 @@ class HostedProbeTests(unittest.TestCase):
         self.assertNotIn("DELETE", self.methods())
 
     def test_success_is_only_an_observation(self):
-        self.probe.submit_once()
+        self.probe.submit_once(group_id=attached_group()["id"])
         self.job.update(status="succeeded", output={"private": "untrusted"})
         self.assertEqual(self.probe.observe(), "succeeded")
         self.assertEqual(self.db.db.execute("SELECT COUNT(*) FROM frames").fetchone()[0], 0)
@@ -331,13 +352,13 @@ class HostedProbeTests(unittest.TestCase):
         self.session.request.assert_not_called()
         self.job["id"] = "../other"
         with self.assertRaises(CatalogError):
-            self.probe.submit_once()
+            self.probe.submit_once(group_id=attached_group()["id"])
         with self.assertRaises(CatalogError):
-            self.probe.submit_once()
+            self.probe.submit_once(group_id=attached_group()["id"])
         self.assertEqual(self.methods().count("POST"), 1)
 
     def test_changed_project_and_redirect(self):
-        self.probe.submit_once()
+        self.probe.submit_once(group_id=attached_group()["id"])
         other = SaladQueueProbe(self.session, ("private", "org", "other"), self.db,
                                 "probe", self.queue_id)
         with self.assertRaises(CatalogError):
@@ -371,14 +392,14 @@ class LocalDeliveryTests(unittest.TestCase):
         def respond(method, url, **kwargs):
             result = Mock(status_code=200)
             if method == "GET":
-                result.json.return_value = {"id": probe.queue_id, "name": probe.name}
+                result.json.return_value = {"id": probe.queue_id, "name": probe.name, "container_groups": [attached_group()]}
             else:
                 self.payload = kwargs["json"]["input"]
                 result.json.return_value = {"id": HostedProbeTests.receipt, "input": self.payload}
             return result
 
         session.request.side_effect = respond
-        probe.submit_once()
+        probe.submit_once(group_id=attached_group()["id"])
         self.db = db
 
     def send(self, body=None, path="/render", method="POST", job=HostedProbeTests.receipt):
