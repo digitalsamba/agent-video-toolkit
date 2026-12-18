@@ -1,4 +1,4 @@
-"""Public Blender marketplace trials. No paid CLI or account credentials on workers."""
+"""Public Blender marketplace trials. No account credentials on workers."""
 
 import hashlib
 import json

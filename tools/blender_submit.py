@@ -21,9 +21,13 @@ from blender_state import Journal
 from blender_storage import PrivateStore, check_endpoint, verify_tree
 
 
+class _Refusal(ValueError):
+    """Fixed operator messages only. Never include request or client details."""
+
+
 def _private(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
-        raise ValueError("Expected a private file")
+        raise _Refusal("Expected a private file")
     return path
 
 
@@ -60,7 +64,7 @@ def _validate(job, request, now):
         _number(terms[field], field, allow_zero=field in ("idle_s", "retry_fraction", "load_s", "transfer_s"))
     seconds = _utc(request["expires"]).timestamp() - now
     if not opts["max_seconds"] <= seconds <= 3600:
-        raise ValueError("Approval must cover one bounded session")
+        raise _Refusal("Approval must cover one bounded session")
 
 
 def _preview(db, path, job, request, now):
@@ -75,14 +79,14 @@ def _preview(db, path, job, request, now):
     prior = list(db.db.execute("SELECT * FROM workers ORDER BY id"))
     if any(w["state"] != "CLOSED" or w["provider"] != request["provider"]
            or (w["reserved"] and not w["handle"]) for w in prior):
-        raise ValueError("Unresolved or mixed journal")
+        raise _Refusal("Unresolved or mixed journal")
     if db.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_starts'").fetchone():
         if db.db.execute("SELECT 1 FROM market_starts WHERE scope_hash=?", (scope_hash,)).fetchone():
-            raise ValueError("Already used checkpoint")
+            raise _Refusal("Already used checkpoint")
     sweeps = []
     if db.db.execute("SELECT 1 FROM jobs WHERE id=?", (key,)).fetchone():
         if db.load(key) != job or db.row(key)["state"] not in ("QUEUED", "RENDERING"):
-            raise ValueError("Wrong or terminal job")
+            raise _Refusal("Wrong or terminal job")
         # A future sweep of an already revoked grant must not delay a safe retry.
         # Old links cannot publish to the new attempt's unique destination.
         storage = request["storage"]
@@ -95,19 +99,19 @@ def _preview(db, path, job, request, now):
                     """SELECT 1 FROM channel_cleanup JOIN workers ON worker=id WHERE job=?
                        UNION ALL SELECT 1 FROM queue_outputs JOIN attempts USING(token)
                        WHERE job=? AND cleaned=0 LIMIT 1""", (key, key)).fetchone()):
-                raise ValueError("Clear transfer obligations first")
+                raise _Refusal("Clear transfer obligations first")
             sweeps = [tuple(row) for row in db.db.execute(
                 """SELECT token,sweep_after FROM revoked_outputs LEFT JOIN sweep_checks
                    USING(job,bucket_hash,token) WHERE job=? AND bucket_hash=? AND verified_at IS NULL
                    ORDER BY token""", (key, bucket))]
         if db.row(key)["started"] is not None and db.cutoff(key) <= now + request["terms"]["startup_s"]:
-            raise ValueError("Insufficient time remaining")
+            raise _Refusal("Insufficient time remaining")
     hold = worker_hold(opts["max_hourly_usd"], 0, opts["max_seconds"], request["terms"]["fixed_usd"])
     committed = sum(map(exposure, prior))
     own = sum(exposure(w) for w in prior if w["job"] == key)
     if (committed + hold > min(units(opts["project_budget_usd"]), units(request["ceiling_usd"]))
             or own + hold > units(opts["budget_usd"])):
-        raise ValueError("Insufficient budget")
+        raise _Refusal("Insufficient budget")
     proof = ["supervised-v1", str(path), job.json_text, request, sweeps, sha256(profile.read_bytes()).hexdigest(),
              [[w["id"], w["job"], exposure(w)] for w in prior]]
     return dict(preview=True, job=key, picture_hash=job.picture_hash, provider=request["provider"],
@@ -120,7 +124,7 @@ def _quote(api, job, terms, now):
     quotes = [q for q in api.quotes(now) if q.offer["extra_usd_h"] == 0]
     best = plan(job, [{**terms, **q.offer} for q in quotes], now)["best"]
     if not best:
-        raise ValueError("No matching quote")
+        raise _Refusal("No matching quote")
     return quotes[best["offer"]]
 
 
@@ -140,18 +144,18 @@ def submit(job_file, journal, request_file, approval, *, clock=time.time, sleep=
         if approval is None:
             return preview
         if preview["approval"] != approval:
-            raise ValueError("Changed approval")
+            raise _Refusal("Changed approval")
         step = "account and inventory checks"
         provider, key = request["provider"], preview["job"]
         if not check_recovery(provider, live=True)["ok"]:
-            raise ValueError("Check recovery access")
+            raise _Refusal("Check recovery access")
         with connect(provider) as api, lock(Path(str(path) + ".market.lock")):
             if provider == "salad":
                 identity = "/".join(api.args[1:])
             else:
                 identity = _request(api.session, "Account", api.base + "/v0/users/current/", api.headers).get("id")
             if type(identity) != type(request["account"]) or identity != request["account"] or api.audit_inventory():
-                raise ValueError("Wrong or occupied account")
+                raise _Refusal("Wrong or occupied account")
             step = "offer selection"
             terms = request["terms"]
             quote = _quote(api, job, terms, datetime.fromtimestamp(clock(), timezone.utc))
@@ -164,10 +168,10 @@ def submit(job_file, journal, request_file, approval, *, clock=time.time, sleep=
                 endpoint = "https://" + storage["account_id"] + ".r2.cloudflarestorage.com"
                 if (any(config[k] != v for k, v in storage.items())
                         or client.meta.endpoint_url != endpoint or config["endpoint_url"] != endpoint):
-                    raise ValueError("Unexpected storage")
+                    raise _Refusal("Unexpected storage")
                 with db.transaction() as conn:
                     if _preview(db, path, job, request, clock()) != preview:
-                        raise ValueError("Changed plan")
+                        raise _Refusal("Changed plan")
                     conn.execute("INSERT INTO market_starts(scope_hash,approval) VALUES(?,?)",
                                  (sha256(recovery["scope"].encode()).hexdigest(), approval))
                 db.submit(job)
@@ -180,5 +184,7 @@ def submit(job_file, journal, request_file, approval, *, clock=time.time, sleep=
                 result = report(db, key)
                 result.update(preview=False, pending_storage_buckets=len(db.outstanding_buckets(key)))
                 return result
+    except _Refusal:
+        raise
     except Exception:
         raise ValueError("Supervised submission stopped during " + step + ". Inspect journal before retrying.") from None

@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack, nullcontext
+from pathlib import Path
 import hashlib
 import io
 import json
@@ -70,7 +71,7 @@ class SubmitTests(TestCase):
         with patch("blender_submit.submit", side_effect=run), patch("sys.stdout", out):
             result = main(parser.parse_args(args))
         self.assertEqual(result, code, out.getvalue())
-        for secret in ("private", str(self.case.root), "12345678", "a" * 32, "b" * 32):
+        for secret in ("private-key", str(self.case.root), "12345678", "a" * 32, "b" * 32):
             self.assertNotIn(secret, out.getvalue())
         return json.loads(out.getvalue())
 
@@ -150,7 +151,6 @@ class SubmitTests(TestCase):
         self.assertEqual(len(self.case.created), 2)
 
     def test_changed_profile_and_failed_preflight(self):
-        from pathlib import Path
         digest = self.cli()["approval"]
         Path(self.request["recovery"]["profile"]).write_text("changed")
         self.cli(digest, 2)
@@ -198,3 +198,50 @@ class SubmitTests(TestCase):
         self.cli(self.cli()["approval"], 2)
         self.client.assert_not_called()
         self.assertFalse(self.case.created)
+
+    def record_prior(self, amount):
+        self.case.db.db.execute(
+            "INSERT INTO workers(id,job,state,provider,reserved,handle) VALUES(?,?,'CLOSED','vast',?,'42')",
+            ("studio-" + "0" * 16, self.case.key, amount),
+        )
+
+    def test_ineligible_job_and_prior_exposure(self):
+        self.record_prior(1900000)
+        self.request["ceiling_usd"] = 8
+        self.assertEqual(self.cli(code=2)["error"], "Insufficient budget")
+        self.request["ceiling_usd"] = 0.19
+        self.case.db.db.execute("UPDATE workers SET reserved=50000")
+        self.assertEqual(self.cli(code=2)["error"], "Insufficient budget")
+        self.case.db.cancel(self.case.key)
+        self.assertEqual(self.cli(code=2)["error"], "Wrong or terminal job")
+        self.connector.assert_not_called()
+
+    def test_private_files(self):
+        self.file.chmod(0o644)
+        self.cli(code=2)
+        self.file.chmod(0o600)
+        profile = Path(self.request["recovery"]["profile"])
+        profile.chmod(0o644)
+        self.cli(code=2)
+        profile.chmod(0o600)
+        for path in (profile, self.file):
+            actual = path.with_suffix(".real")
+            path.rename(actual)
+            path.symlink_to(actual)
+            self.cli(code=2)
+            path.unlink()
+            actual.rename(path)
+        self.connector.assert_not_called()
+
+    def test_changed_ledger_before_claim(self):
+        digest = self.cli()["approval"]
+
+        def update(*args, **kwargs):
+            self.record_prior(1)
+            return {"ok": True}
+
+        self.preflight.side_effect = update
+        self.assertEqual(self.cli(digest, 2)["error"], "Changed plan")
+        self.assertFalse(self.case.db.db.execute("SELECT 1 FROM market_starts").fetchone())
+        self.assertFalse(self.case.created)
+        self.assertFalse(self.case.storage.items)
