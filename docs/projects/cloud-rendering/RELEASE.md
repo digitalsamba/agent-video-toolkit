@@ -120,3 +120,27 @@ The controller reserved USD 0.120000 in the existing journal. The medium RTX 409
 The supervisor closed the row without fallback deletion. Receiver exit and removal of the temporary directory were verified. The receiver reported no running replica before its polling cutoff. Readiness, Blender execution and active frame interruption remain unproven here. At the quoted rate, 189 seconds from submission to remote confirmation would cost about USD 0.0182 if billed throughout. Keep the entire hold pending final billing. Salad exposure rose from USD 7.730068 to USD 7.850068. Vast holds were unchanged.
 
 This private one-shot harness exercised the marketplace adapter on a different host. The primary computer stayed online and the receiver used the same provider identity. A cancelled job and an exited launcher establish process isolation only. Keep CR-SEC-002 in review pending restricted recovery authority, host-level fencing and a repeatable operator path. No approval carries forward to another live drill.
+
+## Separate Salad member on 18 December
+
+CR-SEC-002 after PR 422. The owner approved one public Blender worker for up to 15 minutes within USD 0.50. At 10:31:17 UTC the controller checked distinct keys in separate sessions. Both listed an empty project. A temporary Linux receiver then checked its own access and refused a simulated ownership mismatch. Only the dedicated recovery key travelled over verified SSH in memory. The primary key stayed local. No secrets or private assets went to the GPU.
+
+The existing journal reserved USD 0.150000 for the full duration and incidentals at a maximum of USD 0.36 per hour. The quote was USD 0.347 per hour for a medium RTX 4090. The private one-shot launcher submitted the pinned public image at 10:34:53 UTC. It saved the receipt, cancelled dispatch, handed off the exact name and ID and exited at 10:34:55 UTC. The receiver detached from SSH. A local emergency supervisor polled the receiver's event file over new connections. The laptop remained online.
+
+The receiver used the earlier of seven minutes from launch or 80 seconds after first observing a running replica. The container command used Blender's factory scene with an animated cube, CUDA restricted to a 4090, Cycles at 960 by 540, eight samples for warmup and 512 thereafter. It printed a marker after each successful render. No output was published. The journal's public fixture supplied budget metadata only. Exclude these frames from benchmark and film totals.
+
+| UTC | Evidence |
+| --- | --- |
+| 10:35:53.357 | Receiver observed one running replica |
+| 10:37:13.230 and 10:37:13.947 | Frames 114 and 115 bracket the receiver deadline of 10:37:13.357 |
+| 10:37:14.880 | Complete inventory and direct lookup agreed on exact name and receipt |
+| 10:37:17.603 | Recovery member received deletion acknowledgement |
+| 10:37:18.952 | Last observed frame marker, number 122 |
+| 10:37:33.766 | Five absence checks passed and the receiver listed an empty project |
+| 10:37:59 and 10:38:04 | Local supervisor independently verified direct absence and empty inventory twice |
+
+The [log query](https://docs.salad.com/reference/saladcloud-api/logs/query-log-entries) returned HTTP 400 with a text filter. Filtering locally by marker after querying only the trial group in two overlapping windows yielded 27 and 100 markers. Five identical pairs overlapped. All 122 unique numbers were consecutive with increasing timestamps. The markers support active rendering near teardown. Host clocks and log delivery can differ. The final marker after acknowledgement illustrates why the receiver still checked absence. These self-reports do not establish image quality, exact GPU utilisation or the instant execution stopped.
+
+No local fallback deletion ran. Receiver exit and removal of the temporary directory were verified. All 36 Salad rows closed. The 161 seconds from submission to remote confirmation would cost about USD 0.0155 at the quoted rate if billed throughout. Keep USD 8.000068 held on Salad pending settlement. Vast exposure is unchanged. The earlier Salad draft predates both recovery trials.
+
+CR-SEC-002 remains in review. Independent authentication and teardown passed for this group. The launcher exited and automatic restart was disabled in the private harness. Host-wide isolation, exclusive recovery control after loss of the primary and a reusable operator workflow remain unverified. Separate membership does not establish a provider-enforced limit on permissions. No further live starts or credential transfers are authorised by this exercise.
