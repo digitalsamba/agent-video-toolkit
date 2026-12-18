@@ -70,3 +70,4 @@
 * After PR 433 merged at deac941, CR-CORE-014 checked independent receipts against inventory. 175 focused tests passed. CR-SEC-008 live dual access and independent Vast reads passed. D63.
 * After PR 434 merged at 2fbd005, CR-CORE-015 extended batch cancel to supervised marketplace journals. Separate process checks and 208 focused tests passed. D64.
 * After PR 435 merged at 4ed04d3, CR-STOR-009 added transfer recovery with independent placement checks and a local preview. 212 focused tests and a separate interrupted delivery test passed. D65.
+* After PR 436 merged at e7f3690, CR-STOR-010 bound new transfers to their original storage endpoint. 217 focused tests passed. D66.

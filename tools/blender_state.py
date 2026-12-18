@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS worker_offers(
  worker TEXT PRIMARY KEY REFERENCES workers(id), address TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS worker_prices(
  worker TEXT PRIMARY KEY REFERENCES workers(id), hourly REAL, retrieved TEXT, settled INTEGER);
+CREATE TABLE IF NOT EXISTS storage_endpoints(
+ job TEXT REFERENCES jobs(id), bucket_hash TEXT, endpoint_hash TEXT NOT NULL,
+ PRIMARY KEY(job,bucket_hash));
 CREATE TABLE IF NOT EXISTS channel_cleanup(
  worker TEXT PRIMARY KEY REFERENCES workers(id), bucket_hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_deletions(

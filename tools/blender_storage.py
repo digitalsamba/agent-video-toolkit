@@ -73,6 +73,40 @@ def _missing_object(exc):
     return isinstance(error, dict) and error.get("Code") in ("404", "NoSuchKey")
 
 
+def check_endpoint(journal, job, bucket_hash, endpoint, *, bind=False):
+    """Check durable placement. Never infer historical ownership from a recovery client."""
+    db = journal.db
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='storage_endpoints'").fetchone():
+        if bind:
+            raise ValueError("Current storage journal required for staging")
+        return False
+    scope = (job, bucket_hash)
+    row = db.execute("SELECT endpoint_hash FROM storage_endpoints WHERE job=? AND bucket_hash=?", scope).fetchone()
+    fingerprint = None
+    if isinstance(endpoint, str):
+        if not endpoint.startswith("https://"):
+            raise ValueError("Expected HTTPS storage")
+        fingerprint = hashlib.sha256(endpoint.encode()).hexdigest()
+    if row:
+        if row[0] != fingerprint:
+            raise ValueError("Storage endpoint mismatch")
+        return True
+    if not bind or fingerprint is None:
+        return False
+    if not db.in_transaction:
+        raise ValueError("Storage binding requires a transaction")
+    previous = db.execute(
+        """SELECT 1 FROM channel_cleanup JOIN workers ON worker=id WHERE job=? AND bucket_hash=?
+           UNION ALL SELECT 1 FROM queue_outputs JOIN attempts USING(token) WHERE job=? AND bucket_hash=?
+           UNION ALL SELECT 1 FROM revoked_outputs WHERE job=? AND bucket_hash=? LIMIT 1""", scope * 3,
+    ).fetchone()
+    if previous:
+        raise ValueError("Legacy transfers require independent placement review before new staging")
+    db.execute("INSERT INTO storage_endpoints(job,bucket_hash,endpoint_hash) VALUES(?,?,?)",
+               (*scope, fingerprint))
+    return True
+
+
 class PrivateStore:
     """Controller only. Pass the configured private S3 client or a fake."""
 
@@ -90,11 +124,19 @@ class PrivateStore:
         if journal is not None and journal.load(self.job) != job:
             raise ValueError("Storage journal job mismatch")
 
+    def check_placement(self, *, bind=False):
+        if self.journal is not None:
+            endpoint = getattr(getattr(self.client, "meta", None), "endpoint_url", None)
+            check_endpoint(self.journal, self.job, self.bucket_hash, endpoint, bind=bind)
+
     def asset_key(self, name):
         return f"{self.prefix}/assets/{self.files[name]}"
 
     def stage(self, root):
         verify_tree(root, self.files)
+        if self.journal is not None:
+            with self.journal.transaction():
+                self.check_placement(bind=True)
         uploaded = 0
         with private_errors():
             for name, sha in self.files.items():
@@ -129,6 +171,7 @@ class PrivateStore:
         return f"{self.prefix}/attempts/{self.job}/{token}.png"
 
     def _output(self, lease, *, deleting=False):
+        self.check_placement()
         if lease.job != self.job or (not deleting and self._revoked(lease.token)):
             raise ValueError("Invalid or revoked attempt")
         return self._attempt_key(lease.token)
@@ -210,6 +253,7 @@ class PrivateStore:
 
         if type(concurrency) is not int or not 1 <= concurrency <= 8:
             raise ValueError("Sweep concurrency must be between 1 and 8")
+        self.check_placement()
         scope = (self.job, self.bucket_hash)
         journal = self.journal
         # A SQLite backup can replace an in-memory journal with an older schema.

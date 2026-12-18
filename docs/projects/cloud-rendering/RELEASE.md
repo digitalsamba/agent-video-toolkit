@@ -249,3 +249,7 @@ These checks used HTTP doubles and simulated storage. A cancelled job can have o
 ## Transfer recovery CLI on 18 December
 
 CR-STOR-009 exercised bucket-scoped recovery with simulated R2. Preview made no client calls. Changed account, endpoint, bucket, wait or recorded work prevented cleanup. A failed delete and retry preserved shared inputs. Replaying a completed fixture verified four attempt keys. The focused run passed 212 tests. One subsequent test separately recovered an interrupted delivery and left its future sweep pending. No storage audit warnings. No live R2 reads or deletes were issued. Legacy journal bucket hashes cannot establish historical account ownership.
+
+## Storage binding on 18 December
+
+CR-STOR-010 tested endpoint persistence before the first upload, failed staging, rollback, restart, a competing controller and old journals. The wrong account failed before remote cleanup and the preview showed whether the independently supplied R2 endpoint matched durable evidence. All 217 focused tests passed. Storage audit showed no warnings. These tests used simulated clients and do not certify live placement, retention or residency.

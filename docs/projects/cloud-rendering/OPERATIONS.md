@@ -203,13 +203,17 @@ Treat review_only as a shortlist for manual review. Before any retirement, stop 
 
 After provider reconciliation, use the original trusted journal with the controller output store beside it. The CLI supports the toolkit's private R2 configuration only. It never uses public upload fallbacks. For other storage clients use the Python helper below.
 
+New staging and dispatch with an HTTPS client exposing meta.endpoint_url commit its SHA256 fingerprint per job and bucket before transfer. Use the same endpoint string on restart. A failed initial upload can leave the binding in place. Never edit or remove it to retry. Check provider selection, region and asset rights before the first transfer. The fingerprint detects changes. It cannot certify the original placement or the identity of the current credential holder.
+
+A preview with endpoint_verified true matched the expected R2 endpoint to the recorded fingerprint. False indicates unbound evidence such as a legacy journal or a test client without endpoint metadata. Do not infer the original account from today's settings. Use independent evidence for supervised recovery. Automatic dispatch refuses to attach an endpoint to historical transfers without a binding. Preserve the old job for recovery and use a new reviewed job for new work.
+
 Create a private file (0600) from the independently recorded placement for the job. Include only these three fields. This example uses synthetic values.
 
 ```json
 {"job":"00000000-0000-4000-8000-000000000001","account_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bucket_name":"example-render"}
 ```
 
-Preview one bucket locally. Check the target, job, recorded work and applicable request or transfer costs before approving. The preview does not load R2 credentials or connect to a provider. The journal stores only the bucket name hash. If historical account or placement evidence is missing, stop and investigate.
+Preview one bucket locally. Check the target, job, recorded work and applicable request or transfer costs before approving. The preview does not load R2 credentials or connect to a provider. Older journals may store only the bucket name hash. If historical account or placement evidence is missing, stop and investigate.
 
 ```sh
 uv run tools/blender_render.py batch recover-transfers "$JOB_ID" --journal "$JOURNAL" --scope-file "$SCOPE_FILE" --wait-seconds 660
@@ -225,7 +229,7 @@ This can commit recovered frames and delete recorded worker files and attempt ob
 
 ### Recovery with a configured storage client
 
-After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Only the bucket name hash is recorded. Keep the controller online while waiting.
+After provider reconciliation, use the internal Python helper with the original trusted Channel, writable authoritative journal, controller output directory and private storage client. Keep the same bucket, account and endpoint. Verify the endpoint fingerprint where recorded. Keep the controller online while waiting.
 
 ```python
 from blender_channel import recover_transfers

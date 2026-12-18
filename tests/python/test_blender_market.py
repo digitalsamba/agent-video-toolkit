@@ -1581,6 +1581,67 @@ assert api.destroy.call_args.args == (sys.argv[2], "42")
         self.assertFalse(self.created)
         self.assertFalse(any("/workers/" in k for k in self.storage.items))
 
+    def test_endpoint_binding_precedes_storage(self):
+        storage, config = self.fake_r2()
+        with patch.object(storage, "head_object", side_effect=OSError("interrupted")):
+            with self.assertRaises(OSError):
+                self.channel.store.stage(self.root)
+        recorded = self.db.db.execute("SELECT endpoint_hash FROM storage_endpoints").fetchone()[0]
+        self.assertEqual(recorded, hashlib.sha256(config["endpoint_url"].encode()).hexdigest())
+        self.restart_channel()
+        storage.meta.endpoint_url = "https://other.invalid"
+        with patch.object(storage, "head_object") as head, self.assertRaisesRegex(ValueError, "endpoint mismatch"):
+            self.channel.store.stage(self.root)
+        head.assert_not_called()
+        self.assertFalse(storage.items)
+
+    def test_wrong_endpoint_after_restart(self):
+        storage, config = self.fake_r2()
+        self.execute(self.salad)
+        self.restart_channel()
+        self.assertTrue(self.recovery_cli()["endpoint_verified"])
+        self.assertIn("error", self.recovery_cli(account="b" * 32, code=2))
+        with patch.object(storage, "delete_object") as delete:
+            for endpoint in ("https://other.invalid", None, "http://insecure.invalid"):
+                storage.meta.endpoint_url = endpoint
+                with self.assertRaises(ValueError):
+                    self.channel.store.sweep_revoked()
+                with self.assertRaises(ValueError):
+                    self.execute(self.salad)
+            delete.assert_not_called()
+        storage.meta.endpoint_url = config["endpoint_url"]
+        self.assertEqual(self.execute(self.salad)["state"], "COMPLETED")
+        self.assertEqual(len(self.created), 1)
+
+    def test_no_automatic_legacy_binding(self):
+        self.execute(self.vast)
+        self.db.db.execute("DROP TABLE storage_endpoints")
+        self.assertFalse(self.recovery_cli()["endpoint_verified"])
+        self.restart_channel()
+        storage, _ = self.fake_r2()
+        with patch.object(storage, "delete_object") as delete:
+            with self.assertRaisesRegex(ValueError, "Legacy transfers"):
+                self.execute(self.vast)
+            delete.assert_not_called()
+        self.assertFalse(self.db.db.execute("SELECT 1 FROM storage_endpoints").fetchone())
+        self.assertFalse(self.recovery_cli()["endpoint_verified"])
+
+    def test_binding_rollback_and_competing_controller(self):
+        from blender_storage import check_endpoint
+
+        _, config = self.fake_r2()
+        with self.assertRaises(InterruptedError):
+            with self.db.transaction():
+                self.channel.store.check_placement(bind=True)
+                raise InterruptedError()
+        self.assertFalse(self.db.db.execute("SELECT 1 FROM storage_endpoints").fetchone())
+        self.channel.store.stage(self.root)
+        second = Journal(self.root / "state")
+        self.addCleanup(second.close)
+        with self.assertRaisesRegex(ValueError, "endpoint mismatch"), second.transaction():
+            check_endpoint(second, self.key, self.channel.store.bucket_hash, "https://other.invalid", bind=True)
+        self.assertTrue(check_endpoint(second, self.key, self.channel.store.bucket_hash, config["endpoint_url"]))
+
     def recovery_cli(self, approval=None, *, code=0, wait=0, account="a" * 32, bucket="private"):
         import argparse
         from blender_batch import add_parser, main

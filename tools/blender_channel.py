@@ -64,6 +64,7 @@ class Channel:
             self.client.put_object(**self._target(key), Body=data)
 
     def clear(self, name):
+        self.store.check_placement()
         row = self.db.db.execute(
             """SELECT c.bucket_hash FROM workers w LEFT JOIN channel_cleanup c ON w.id=c.worker
                WHERE w.id=? AND w.job=?""", (name, self.key)
@@ -97,6 +98,9 @@ class Channel:
                 raise ValueError("Expected a recorded bucket for cleanup only")
         elif outstanding - {bucket}:
             raise ValueError("Recover transfers in the original bucket")
+        # Check before dispatch can sweep keys from a previous controller.
+        with self.db.transaction():
+            self.store.check_placement(bind=dispatch)
         pending = self.db.db.execute(
             """SELECT worker FROM channel_cleanup JOIN workers ON worker=id
                WHERE job=? AND bucket_hash=?""", (self.key, bucket)
@@ -270,7 +274,7 @@ def _recover_locked(channel, wait_seconds, sleep, bucket_only):
 def _transfer_plan(db, job, scope, wait):
     """Fingerprint exactly one job's recorded work before contacting storage."""
     import re
-    from blender_storage import SWEEP_GRACE_SECONDS
+    from blender_storage import SWEEP_GRACE_SECONDS, check_endpoint
 
     doc = job.to_dict()
     key = doc["id"]
@@ -283,6 +287,9 @@ def _transfer_plan(db, job, scope, wait):
     if db.db.execute("SELECT 1 FROM workers WHERE state!='CLOSED'").fetchone():
         raise ValueError("Reconcile open workers first")
     bucket = hashlib.sha256(scope["bucket_name"].encode()).hexdigest()
+    endpoint = "https://" + scope["account_id"] + ".r2.cloudflarestorage.com"
+    bound = check_endpoint(db, key, bucket, endpoint)
+
     def rows(sql):
         return [tuple(row) for row in db.db.execute(sql, (key, bucket))]
 
@@ -296,9 +303,9 @@ def _transfer_plan(db, job, scope, wait):
             or any(not re.fullmatch("studio-[a-f0-9]{16}", w[0]) for w in channels)
             or any(not re.fullmatch("[a-f0-9]{32}", r[0]) for r in outputs + revoked)):
         raise ValueError("Expected recorded marketplace work")
-    proof = [job.json_text, scope, wait, channels, outputs, revoked]
+    proof = [job.json_text, scope, bound, wait, channels, outputs, revoked]
     digest = hashlib.sha256(json.dumps(proof, sort_keys=True, allow_nan=False).encode()).hexdigest()
-    return dict(preview=True, approval=digest, channels=len(channels), outputs=len(outputs),
+    return dict(preview=True, endpoint_verified=bound, approval=digest, channels=len(channels), outputs=len(outputs),
                 revoked=len(revoked), wait_seconds=wait, other_buckets_pending=len(db.outstanding_buckets(key) - {bucket}))
 
 
