@@ -74,3 +74,4 @@
 * After PR 437 merged at 84ed60d, CR-CORE-016 added supervised single-worker submission and partial recovery. 228 focused tests and independent SSH delivery with simulated providers passed. D67.
 * After PR 438 merged at 9702797, CR-TEST-009 verified supervised Salad submission, three output comparisons and cleanup. Five release tests and 17 Modal tests passed. D68 keeps billing provisional.
 * After PR 439 merged at ee27752, CR-SAL-004 checked hosted job transport against HTTP doubles. All 160 focused tests passed. D69 keeps hosted jobs separate from publication.
+* CR-TEST-002 recorded 448 Blender tests passing with local Metal access and 17 Modal tests. PR 440 merged at 6990527. Release remains on hold.

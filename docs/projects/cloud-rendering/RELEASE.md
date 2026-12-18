@@ -271,3 +271,18 @@ Keep the USD 0.12 reservation against the existing Salad ceiling. Estimated comp
 ## Hosted queue transport on 18 December
 
 CR-SAL-004 exercised [Salad job operations](research/saladcloud.md#hosted-queue-probe-on-18-december-2026) with HTTP doubles. All 160 focused tests passed, including 16 queue tests. No provider request, group or queue creation, new credential or paid run. The outbound controller remains unchanged. CR-SAL-003 remains blocked for live verification.
+
+## Local compatibility on 18 December
+
+CR-TEST-002 verified 448 Blender tests with no skips and 17 Modal tests. The Blender run started on the supervised trial changes before the hosted probe was added. The six new hosted tests passed separately within the 160 focused tests for PR 440. These counts overlap. Both PRs passed all GitHub checks. The local storage audit had no warnings.
+
+Use a clean Blender configuration and a session with local Metal access on this Mac. The sandboxed attempt produced 50 errors and one assertion failure. A representative failing check reported no default Metal device. Running the full suite with device access passed in 2408.735 seconds. Check the unittest summary because negative fixtures can print their own failure diagnostics.
+
+```sh
+export BLENDER_USER_CONFIG="$PWD/scratch/cr86/metal-config"
+mkdir -p "$BLENDER_USER_CONFIG"
+.venv/bin/python -m unittest discover -s tests/python -p 'test_blender*.py' -v
+.venv/bin/python -m unittest discover -s tests/python -p 'test_modal*.py' -v
+```
+
+This confirms local compatibility for the tested checkout. The independent receiver stored evidence but had no automatic teardown role. Require external resolution of the outstanding Vast request, final billing and a separately authorised independent recovery exercise before lifting the release hold.
