@@ -1,6 +1,6 @@
 # Blender cloud rendering release review
 
-**Supervised release accepted on 18 December 2026.** [Final report and scope](FINAL.md) under D75 supersede the earlier core hold. The following dated reviews preserve historical evidence. General unattended operation remains on hold. The conditions below govern wider release.
+**Supervised release accepted on 18 December 2026.** [Final report and scope](FINAL.md) under D75 supersede the earlier core hold. The following dated reviews preserve historical evidence. General unattended operation and new Vast starts remain on hold. Only Salad passed live CLI submission. CR-TEST-010 tracks Vast CLI qualification. The conditions below govern wider release.
 
 17 December 2026. Runtime reviewed at aca8b51, after PR 412. CR-TEST-007 covers this assessment. CR-TEST-002 remains open for release qualification.
 

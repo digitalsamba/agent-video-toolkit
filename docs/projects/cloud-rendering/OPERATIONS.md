@@ -1,6 +1,6 @@
 # Blender batch operations
 
-Try the [six-frame quickstart](QUICKSTART.md) for a complete local film. Run from the root with a trusted shot spec. The quickstart runs locally. **The supervised submit command can rent a GPU and transfer assets.** See [optional setup](research/setup.md) for separate read-only checks. The [accepted scope](FINAL.md) covers supervised public use only. The existing studio remains available. They imply no live stock or billing permission. Read [submission safeguards](#submit-one-supervised-public-worker) before any approved trial.
+Try the [six-frame quickstart](QUICKSTART.md) for a complete local film. Run from the root with a trusted shot spec. The quickstart runs locally. **The supervised submit command can rent a GPU and transfer assets.** See [optional setup](research/setup.md) for separate read-only checks. The [accepted scope](FINAL.md) covers supervised public use only. The existing studio remains available. Check stock and obtain spending approval before dispatch. Keep Vast starts on hold pending live CLI qualification. Read [submission safeguards](#submit-one-supervised-public-worker) before any approved trial.
 
 ```sh
 uv run tools/blender_render.py batch providers
