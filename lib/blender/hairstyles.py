@@ -72,6 +72,8 @@ def fit(
         g.reshape()
         g.softened = 0
         if soften:
+            # Protect the face in eye spacings about the bridge. Only the
+            # later clearance sweep uses skull half widths about the crown.
             x, y, z = g.v.T
             protected = g.mask | ((z > -0.95) & (y < 0.85) & (np.abs(x) < 1.02) & (g.w > 0.99))
             g.softened = adjust(person, protected=protected)

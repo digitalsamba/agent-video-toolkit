@@ -44,12 +44,20 @@ def exercise():
             first=1,
             last=6,
             fine=style in ("brows", "short"),
+            soften=style == "curly",
             facial="beard" if style == "short" else None,
         )
         assert scene.frame_current == 9 and scene.frame_subframe == 0.375
         assert p.body.vertex_groups["guide"].weight(len(result.v) - 1) > 0.379
         assert p.body.data.color_attributes.get("Scalp colour") is not None
         assert result.anchors
+        if style == "curly":
+            assert result.softened > 0
+            values = np.array([p.body.vertex_groups["neck"].weight(i) for i in range(len(result.v))])
+            assert np.any(np.abs(values[~result.mask] - result.w[~result.mask]) > 0.001)
+            np.testing.assert_allclose(values[result.mask], 1, atol=1e-6)
+        else:
+            assert result.softened == 0
         for obj, indices, weights in result.anchors:
             np.testing.assert_allclose(weights.sum(1), 1.0, atol=1e-6)
             assert all(
