@@ -4,6 +4,8 @@ These experiments used standing, front-facing models with the arms held away fro
 The tests describe how to diagnose a fit. The experimental readers and motion solver used here
 are separate from the [standard character commands](../characters.md).
 
+For a skirt, coat or apron, see [how to fit a hem around both legs](garment-sections.md).
+
 ## Start with the picture and the weights
 
 Keep the original model and compare the same poses under the same lights. Render the walk from
