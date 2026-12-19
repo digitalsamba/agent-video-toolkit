@@ -1,5 +1,8 @@
 """Measure prop contact on evaluated geometry inside Blender, in scene units."""
 
+from math import isfinite
+
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
@@ -35,6 +38,23 @@ class Surface:
         if not polygons:
             return None
         return bool(self.tree.overlap(BVHTree.FromPolygons(points, polygons)))
+
+    def sphere_clearance(self, centre, radius):
+        """Return nearest face distance to a world centre minus a positive radius.
+
+        A negative value means some surface enters the ball. A positive
+        value also occurs for a ball enclosed entirely inside a solid.
+        This tests surface points only, without classifying the interior.
+        """
+        point = Vector(centre)
+        if len(point) != 3 or not all(map(isfinite, point)):
+            raise ValueError("Expected a finite 3D centre")
+        if not isfinite(radius) or radius <= 0:
+            raise ValueError("Expected a finite positive radius")
+        hit, _, _, distance = self.tree.find_nearest(point)
+        if hit is None or not isfinite(distance):
+            raise ValueError("No finite surface distance")
+        return distance - radius
 
     def measure(self, points):
         """Return nearest absolute gap and deepest inward sample.

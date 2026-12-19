@@ -360,6 +360,37 @@ case.assertRaises(ValueError, check, [cube])
 print("contact checks passed")
 """)
 
+    def test_sphere_clearance(self):
+        self.run_blender("""
+import bpy
+import sys
+import unittest
+from mathutils import Vector
+sys.path.insert(0, "lib/blender")
+from contacts import Surface, geometry
+
+case = unittest.TestCase()
+obj = bpy.context.object
+obj.location.x = 2
+graph = bpy.context.evaluated_depsgraph_get()
+surface = Surface(obj, graph)
+centre = Vector((2, 0, 1.25))
+points, _ = geometry(obj, graph)
+case.assertGreater(min((p - centre).length for p in points), .5)
+case.assertAlmostEqual(surface.sphere_clearance(centre, .5), -.25)
+case.assertAlmostEqual(surface.sphere_clearance(centre, .25), 0)
+case.assertAlmostEqual(surface.sphere_clearance((2, 0, 0), .25), .75)
+obj.location.z = -1
+bpy.context.view_layer.update()
+case.assertAlmostEqual(Surface(obj, graph).sphere_clearance(centre, .5), .75)
+case.assertAlmostEqual(surface.sphere_clearance(centre, .5), -.25)
+for radius in (0, -1, float("inf"), float("nan")):
+    case.assertRaises(ValueError, surface.sphere_clearance, centre, radius)
+for invalid in ((0, 0), (0, 0, float("nan"))):
+    case.assertRaises(ValueError, surface.sphere_clearance, invalid, .5)
+print("contact checks passed")
+""")
+
     def run_blender(self, script):
         result = subprocess.run(
             [
