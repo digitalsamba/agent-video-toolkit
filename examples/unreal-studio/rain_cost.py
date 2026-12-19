@@ -66,7 +66,7 @@ def inspect_native(path, mapping):
         return sum(m.size for m in members)
 
 
-def measure(root, archive):
+def measure(root, archive, *, show_digest=False):
     files = inventory(archive)["files"]
 
     def checked(path):
@@ -98,14 +98,16 @@ def measure(root, archive):
         stream, = json.loads(subprocess.check_output([
             "ffprobe", "-v", "error", "-select_streams", "v", "-count_frames",
             "-show_entries", "stream=codec_name,width,height,avg_frame_rate,nb_read_frames",
-            "-of", "json", str(path)]))["streams"]
+            "-of", "json", str(path)], timeout=120))["streams"]
         if (stream["codec_name"], stream["width"], stream["height"],
                 stream["avg_frame_rate"], stream["nb_read_frames"]) != (
                 "h264", width, width * 9 // 16, "30/1", "150"):
             raise ValueError("Unexpected camera clip")
         totals["hd" if width == 1920 else "uhd"] += path.stat().st_size
-    return dict(native_bytes=native.stat().st_size, expanded_bytes=expanded,
-                clip_bytes=totals, private_digest=identity.hexdigest())
+    result = dict(native_bytes=native.stat().st_size, expanded_bytes=expanded, clip_bytes=totals)
+    if show_digest:
+        result["private_digest"] = identity.hexdigest()
+    return result
 
 
 if __name__ == "__main__":
@@ -113,9 +115,10 @@ if __name__ == "__main__":
     parser.add_argument("project", type=Path)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--vast", nargs=3, type=float, metavar=("HOURLY", "DOWN", "UP"))
+    parser.add_argument("--show-digest", action="store_true", help="Private use only")
     parser.add_argument("--seconds", type=float, default=2443.39)
     args = parser.parse_args()
-    result = measure(args.project, args.archive)
+    result = measure(args.project, args.archive, show_digest=args.show_digest)
     if args.vast:
         result["sensitivity"] = estimate(
             args.seconds, result["native_bytes"], sum(result["clip_bytes"].values()), *args.vast)

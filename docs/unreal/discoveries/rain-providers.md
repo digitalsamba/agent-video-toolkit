@@ -6,7 +6,7 @@
 
 [Rain Check](rain-check.md) ran on a Secure RTX 4090 in EUR-IS-2, Vulkan build 61469031. The check compared local files with the original private studio archive inventory. The native archive contained 122 files totalling 11,133,499 bytes compressed to 1,702,409 bytes. The Stage plugin configuration matched, the map and all seven sequence assets were present and their creation order agreed with the private mapping. Verified the three delivered movie hashes and counted 150 decoded frames at 30 fps in each of the seven source clips. Six HD clips totalled 62,822,686 bytes and the UHD clip added 20,368,368. The check does not load a map or prove that it restores in a new editor.
 
-Use the private archive path from the U10 handoff. Keep the aggregate digest private. The example uses the cheapest hourly quote and decimal GB.
+Use the private archive path from the U10 handoff. Only use --show-digest for private records. The example uses the cheapest hourly quote and decimal GB.
 
 ```bash
 .venv/bin/python examples/unreal-studio/rain_cost.py projects/unreal-studio/u10 \
@@ -21,7 +21,18 @@ At 11.17 UTC the [offer search](https://docs.vast.ai/api-reference/search/search
 
 The [create request](https://docs.vast.ai/api-reference/instances/create-instance) documents cancellation on immediate unavailability. I could not verify a renter controlled one hour deadline. [Offer duration](https://docs.vast.ai/guides/instances/choosing/find-and-rent) is a host limit. [Credit exhaustion](https://docs.vast.ai/guides/reference/faq/billing) can leave storage billing. [Serverless](https://docs.vast.ai/guides/serverless/pricing) can bill loading and replacement workers. None demonstrated bounded teardown through stalled startup and loss of the controller. Reopen with an independently enforced deadline and bounded residual storage. Confirm the effective contract and [individual site controls](https://vast.ai/compliance) before use.
 
-A second search ordered by dph_total with reliability at least 0.99 found six distinct datacenter 4090 machines with local volume offers. The cheapest hourly quote and cheapest first fill came from different locations.
+A second search ordered by dph_total with reliability at least 0.99 found six distinct datacenter 4090 machines with local volume offers. The cheapest hourly quote and cheapest first fill came from different locations. Repeat with the following offer search body and check avail_vol_ask_id on each returned row. The listed hourly prices use dph_total with 160 GB allocated. Persistent volumes are separate.
+
+```json
+{
+  "verified": {"eq": true}, "datacenter": {"eq": true},
+  "rentable": {"eq": true}, "rented": {"eq": false},
+  "gpu_name": {"eq": "RTX 4090"}, "num_gpus": {"eq": 1},
+  "reliability": {"gte": 0.99}, "disk_space": {"gte": 160},
+  "allocated_storage": 160, "order": [["dph_total", "asc"]],
+  "type": "on-demand", "limit": 100
+}
+```
 
 | Site | USD per hour | Down / up USD per GB assumed | First run USD | Cached run USD | Runs to beat Secure |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -29,7 +40,7 @@ A second search ordered by dph_total with reliability at least 0.99 found six di
 | Hungary | 0.717185 | 0.0390625 / 0.0533333 | 1.4605 | 0.4913 | 8 |
 | Maryland | 0.874074 | 0.0325521 / 0.0325521 | 1.4037 | 0.5960 | 34 |
 
-Hold runtime at U10's 2443.39 seconds including authoring. Multiply by hourly price over 3600. For Vast add the native project inbound and seven encoded camera clips outbound each run. Add the [24,813,023,176 byte engine fill](vast-cache.md) once. Divide fill cost by positive per-run savings and take the first integer strictly above the ratio. This sensitivity model assumes the same physical host and free retention. Excludes cache transfer time, package downloads, protocol overhead, source egress, additional previews, failures and recurring disk charges. Verify traffic units at requote. The model favours reuse. Two of six hourly offers already exceeded Secure before traffic.
+Hold runtime at U10's 2443.39 seconds including authoring. Multiply by hourly price over 3600. For Vast add the native project inbound and seven encoded camera clips outbound each run. Add the [24,813,023,176 byte engine fill](vast-cache.md) once. Divide fill cost by positive per-run savings and take the first integer strictly above the ratio. This sensitivity model assumes reuse on the same physical Vast host. It excludes ongoing cache storage costs on both providers. Excludes cache transfer time, package downloads, protocol overhead, source egress, additional previews, failures and recurring disk charges. Verify traffic units at requote. The model favours reuse. Two of six hourly offers already exceeded Secure before traffic.
 
 For a narrower comparison use 1220.25 seconds from observed startup plus seven final jobs including encoding and retrieval. This omits scene restore and teardown. At equal duration Secure models at USD 0.3097 and Hungary at USD 1.2169 first or USD 0.2476 cached. That takes 16 runs to beat Secure before retention. Neither scenario is a timed Vast trial.
 

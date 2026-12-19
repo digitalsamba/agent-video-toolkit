@@ -54,3 +54,39 @@ class RainCost(unittest.TestCase):
                 rain.inspect_native(path, dict(mapping, HD0=mapping["HD1"]))
             with self.assertRaisesRegex(ValueError, "order"):
                 rain.inspect_native(path, dict(mapping, HD0=mapping["HD1"], HD1=mapping["HD0"]))
+
+    def test_decode_and_private_digest(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            outputs = {}
+            for name in ("Rain-Check-native.tar.gz", "Rain-Check.mp4",
+                         "Rain-Check-HD.mp4", "Rain-Check-4K.mp4"):
+                (root / name).write_bytes(b"fixture")
+                outputs[name] = dict(sha256=rain.digest(root / name))
+            (root / "project.json").write_text(json.dumps(dict(
+                outputs=outputs, fps=30, delivery_order=rain.ORDER)))
+            (root / "sequences.json").write_text("{}")
+            for name in ("alley.py", "work.py", "lease.py", "finish.py", "shelter.wav",
+                         "1-0-3840.mp4", *(f"{i}-0-1920.mp4" for i in rain.ORDER)):
+                (root / name).write_bytes(b"x")
+            index = {"projects/unreal-studio/u10/" + p.name: rain.digest(p)
+                     for p in root.iterdir()}
+            count = 150
+
+            def probe(cmd, timeout):
+                self.assertEqual(timeout, 120)
+                width = 3840 if "3840" in Path(cmd[-1]).name else 1920
+                return json.dumps(dict(streams=[dict(
+                    codec_name="h264", width=width, height=width * 9 // 16,
+                    avg_frame_rate="30/1", nb_read_frames=str(count))]))
+
+            with patch.object(rain, "inventory", return_value={"files": index}), \
+                    patch.object(rain, "inspect_native", return_value=100), \
+                    patch.object(rain.subprocess, "check_output", side_effect=probe):
+                result = rain.measure(root, root)
+                self.assertNotIn("private_digest", result)
+                self.assertEqual(result["clip_bytes"], {"hd": 6, "uhd": 1})
+                self.assertIn("private_digest", rain.measure(root, root, show_digest=True))
+                count = 149
+                with self.assertRaisesRegex(ValueError, "camera clip"):
+                    rain.measure(root, root)
