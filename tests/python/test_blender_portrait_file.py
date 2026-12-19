@@ -60,7 +60,21 @@ with case.assertRaisesRegex(ValueError, "marker"):
 scene.timeline_markers.clear()
 with case.assertRaisesRegex(ValueError, "view"):
     save_portrait(portrait, [])
+# Leave the original image as a file on disk. A second image has already
+# been packed once and then painted in memory, like a face under a moving eye.
+edited = bpy.data.images.load(str(texture), check_existing=False)
+edited.name = "Edited"
+edited.pack()
+material = scene.objects["Cube"].data.materials[-1]
+material.node_tree.nodes.new("ShaderNodeTexImage").image = edited
+pixels = list(edited.pixels)
+pixels[:4] = [0.0, 1.0, 0.0, 1.0]
+edited.pixels.foreach_set(pixels)
+edited.update()
+case.assertTrue(edited.is_dirty)
+original = texture.read_bytes()
 case.assertEqual(save_portrait(portrait, iter(views)), portrait)
+case.assertEqual(texture.read_bytes(), original)
 with case.assertRaises(FileExistsError):
     save_portrait(portrait, views)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -71,6 +85,8 @@ reopened = bpy.context.scene
 case.assertIn("Cube", reopened.objects)
 case.assertFalse(any(lib.users_id for lib in bpy.data.libraries))
 case.assertTrue(bpy.data.images["paint.png"].packed_file)
+case.assertTrue(bpy.data.images["Edited"].packed_file)
+case.assertEqual(list(bpy.data.images["Edited"].pixels[:4]), [0.0, 1.0, 0.0, 1.0])
 case.assertEqual((reopened.frame_start, reopened.frame_end), (31, 32))
 case.assertEqual(len(reopened.timeline_markers), 2)
 for i, (name, location, angles) in enumerate(views):

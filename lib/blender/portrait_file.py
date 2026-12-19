@@ -43,10 +43,16 @@ def save_portrait(path, views):
     last = first + len(shots) - 1
     if first < 0 or last > scene.bl_rna.properties["frame_end"].hard_max:
         raise ValueError("Choose a start frame that leaves room for all views")
+    textures = [image for image in bpy.data.images if image.users and image.source == "FILE"]
+    for image in textures:
+        # Pack All skips the old bytes of a previously packed image even
+        # after its pixels have changed. Store the edited buffer explicitly.
+        if image.is_dirty:
+            image.pack()
     bpy.ops.file.pack_all()
-    for image in bpy.data.images:
-        if image.users and image.source == "FILE" and not image.packed_file:
-            raise ValueError(f"Image was left outside the portrait file: {image.name}")
+    for image in textures:
+        if image.is_dirty or not image.packed_file:
+            raise ValueError(f"Image edits were left outside the portrait file: {image.name}")
     scene.frame_start = first
     scene.frame_end = last
     for i, (name, location, rotation) in enumerate(shots):

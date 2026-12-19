@@ -477,6 +477,15 @@ on a rented worker before a single file came back. In Blender 5.3.0 even appendi
 local data left a record with a positive user count. Inspect `library.users_id`
 for actual linked data. Exercise both cases with a small local model first.
 
+A packed image can still contain the wrong pixels. On three faces, erasing a
+painted feature and adding its moving replacement looked right in memory. After
+saving and reopening, the original mark came back under the new one. Blender's
+Pack All skipped the already packed file. In Blender 5.3.0 we counted 14,236,
+16,697 and 25,446 changed texels. Calling `image.pack()` on each edited file
+image before saving preserved every eight-bit texel in all three textures.
+The portrait helper does this when `image.is_dirty` is true. It leaves the
+original file on disk alone.
+
 Reopen the copy with automatic scripts disabled, out of reach of the inputs.
 Step through the markers and check the active camera, lens, face pieces and packed
 images. With twelve characters we checked six cameras per file. Compare the
