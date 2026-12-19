@@ -33,3 +33,5 @@
 19 December 2026. U13 delivered [Last Orders](../../unreal/discoveries/last-orders.md) with CC0 materials, a revised street set, a matched U12 edit, a local lighting comparison and native UHD clip. Confirmed U12 restore and U13 worker deletion.
 
 19 December 2026. U13b delivered [Shelter](../../unreal/discoveries/shelter.md) with a Fable frame review, recessed interiors, rounded joinery, revised paper and ceramics. Recovered delivery from an interruption and verified the revised native checkpoint.
+
+19 December 2026. U14 delivered [Súil](../../unreal/discoveries/atlantic.md), a fictional Atlantic headland with six new moves, an original mix and a matched detail comparison. Fable reviewed three sets of stills. The Secure worker was deleted. U13b billing also posted at USD 1.448773 across three workers.

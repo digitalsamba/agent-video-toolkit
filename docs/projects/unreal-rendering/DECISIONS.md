@@ -32,3 +32,5 @@
 20. **Test a close view before expanding the set.** [Last Orders](../../unreal/discoveries/last-orders.md) improved the light and materials. The live action target remains open. Use a single measured facade and test edge detail and interior depth from the closest camera before repeating the film.
 
 21. **Review full frames before acting on thumbnail feedback.** [Shelter](../../unreal/discoveries/shelter.md) used a second reviewer to identify visible weaknesses. Check proposed changes at delivery size. Save local native content before long renders and after accepted takes. Separate failed status reads from confirmed render failures.
+
+22. **Check the shoreline from water level.** [Súil](../../unreal/discoveries/atlantic.md) exposed gaps and distorted open scans that the crane view hid. Build a solid core, inspect the base in a second view, then spend time on surface detail. Judge the strength of the same ripple at both camera distances.

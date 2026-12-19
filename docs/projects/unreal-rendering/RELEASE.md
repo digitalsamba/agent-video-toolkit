@@ -59,4 +59,12 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [Shelter](../../unreal/discoveries/shelter.md) records the creative review, geometry and lighting revisions, recovery and release limits.
 - [x] Restored the revised set, checked the full HD edit and matched UHD clip, verified the soundtrack and confirmed worker removal.
-- [ ] Reconcile all U13b charges. Estimated combined USD 1.45168 with USD 2.74143 reserved pending final posting.
+- [x] Reconciled all U13b charges. USD 0.808752, USD 0.353750 and USD 0.286270 total USD 1.448773 before individual rounding.
+
+## U14 Atlantic coast
+
+- [x] [Súil](../../unreal/discoveries/atlantic.md) records the source licences, Fable review, failure cases and limitations of the water and lighting.
+- [x] Six HD moves and six separately rendered native UHD moves. Paired fifth move and synchronised detail crop. Original score and ambient sound.
+- [x] Verified transfer of the native map and all 38 sequences. Confirmed worker deletion and zero Pods.
+- [ ] Reconcile the posted charge. USD 0.822843 estimated for GPU and temporary storage. Keep USD 0.91381 reserved.
+- [ ] Confirm the final map reopens in the licensed editor when the set is used again. The live action threshold remains open.

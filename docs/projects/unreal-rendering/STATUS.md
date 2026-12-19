@@ -1,6 +1,8 @@
 # Unreal offline rendering, 19 December 2026
 
-U13b refinement DONE. [Shelter](../../unreal/discoveries/shelter.md) delivered a matched HD short, native UHD lantern move and synchronised comparison. The live action target remains open. All three workers gone. USD 1.45168 provisional GPU and disk cost. Keep USD 2.74143 reserved against USD 10 pending final receipts.
+U14 DONE. [Súil](../../unreal/discoveries/atlantic.md) delivered the 30 second Atlantic coast film in HD and native UHD. One Secure worker deleted. Estimated USD 0.822843. Keep USD 0.91381 against USD 10 until billing posts. Photographic realism remains unproven.
+
+U13b refinement DONE. [Shelter](../../unreal/discoveries/shelter.md) delivered a matched HD short, native UHD lantern move and synchronised comparison. The live action target remains open. All three workers gone. Final posted GPU and disk charges total USD 1.448773.
 
 U13 production DONE. [Last Orders](../../unreal/discoveries/last-orders.md) delivered a matched HD short, native UHD lantern move and two comparison movies. Live action threshold unmet. Worker deleted. Estimated USD 0.40247. Posted USD 0.400614 for 1583.006 seconds.
 
