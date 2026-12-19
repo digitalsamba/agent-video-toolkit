@@ -68,3 +68,5 @@ All three started with weights within 0.0001 of one. Each had about 75,000 verti
 The same colour check declined two shaved or bald heads. There is no reason to remove their
 hair with this method. These are small tests on stylised meshes. A passing fit still needs
 pictures from the front, each cheek, both profiles and the back, plus a head turn.
+
+[Move brows and facial hair with painted skin](facial-hair.md) applies the fit in Blender.
