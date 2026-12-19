@@ -28,3 +28,5 @@
 18. **Retain Secure for cinematic work.** [U11 provider review](../../unreal/discoveries/rain-providers.md) found that the lowest hourly rate and the lowest first fill belonged to different Vast offers. Compare an actual production schedule including retention before changing providers.
 
 19. **Match the edit for lighting comparisons.** [After the Storm](../../unreal/discoveries/after-the-storm.md) preserved camera keys, focus, timing and the original mix. The comparison covers the complete look. Changes to geometry, materials and finishing prevent isolating the lighting contribution. Keep the local path traced opening separate. Treat camera settings as configuration evidence and compare visible results before making realism claims.
+
+20. **Test a close view before expanding the set.** [Last Orders](../../unreal/discoveries/last-orders.md) improved the light and materials. The live action target remains open. Use a single measured facade and test edge detail and interior depth from the closest camera before repeating the film.

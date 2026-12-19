@@ -1,5 +1,7 @@
 # Unreal offline rendering, 19 December 2026
 
+U13 production DONE. [Last Orders](../../unreal/discoveries/last-orders.md) delivered a matched HD short, native UHD lantern move and two comparison movies. Live action threshold unmet. Worker deleted. Estimated USD 0.40247. Hold USD 0.91381 against USD 10 pending billing. U12 billing remains partial.
+
 U12 DONE. [After the Storm](../../unreal/discoveries/after-the-storm.md) delivered a matched six shot HD film, native UHD lantern move and synchronised comparison. Estimated USD 0.38239. Hold USD 0.91381 against the separate USD 5 ceiling pending billing. Worker deleted. Photographic realism remains unproven.
 
 [U11 provider review](../../unreal/discoveries/rain-providers.md) DONE. Rain Check source and delivery files verified against the private archive. No eligible alternative or new spend. Keep RunPod Secure.
