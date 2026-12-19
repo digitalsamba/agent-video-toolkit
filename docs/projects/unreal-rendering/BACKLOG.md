@@ -69,3 +69,7 @@ DONE after U11. [After the Storm](../../unreal/discoveries/after-the-storm.md) r
 ## U13  Photorealistic environment
 
 Production DONE. [Last Orders](../../unreal/discoveries/last-orders.md) records the unmet live action target. Compare six matched moves against U12. Test measured surface detail, moving fabric, steam and runoff, review Lumen against a local path traced opening, and judge whether the result could pass for live action. Target 30 seconds in HD plus a native UHD comparison. Record costs and limitations.
+
+## U13b  Storefront refinement
+
+DONE. [Shelter](../../unreal/discoveries/shelter.md) records the Fable review, interrupted delivery and remaining visual limits. Test an interior, aged timber, wet details, paper and more natural practicals against U13. Repeat the six moves and native UHD close shot if the tests improve.

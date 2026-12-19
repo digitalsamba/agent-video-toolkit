@@ -31,3 +31,5 @@
 19 December 2026. U12 delivered [After the Storm](../../unreal/discoveries/after-the-storm.md) with a restored private map, revised lighting and weather, six matched moves and a native UHD comparison. Confirmed worker deletion and U10 posting.
 
 19 December 2026. U13 delivered [Last Orders](../../unreal/discoveries/last-orders.md) with CC0 materials, a revised street set, a matched U12 edit, a local lighting comparison and native UHD clip. Confirmed U12 restore and U13 worker deletion.
+
+19 December 2026. U13b delivered [Shelter](../../unreal/discoveries/shelter.md) with a Fable frame review, recessed interiors, rounded joinery, revised paper and ceramics. Recovered delivery from an interruption and verified the revised native checkpoint.

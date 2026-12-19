@@ -46,11 +46,17 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [After the Storm](../../unreal/discoveries/after-the-storm.md) records the restored map, additional geometry, Lumen settings, rain model and limitations.
 - [x] Six matched HD moves, native UHD comparison, continuous audio, standalone QC, private archive and deletion checks complete.
-- [ ] Reconcile final U12 charges. Estimated USD 0.38239 with USD 0.91381 reserved pending posting.
+- [x] U12 posted USD 0.381092 for 1504.044 seconds.
 
 ## U13 environment study
 
 - [x] [Last Orders](../../unreal/discoveries/last-orders.md) records the successful U12 restore, texture sources, changes to the set, weather limitations and private delivery checks.
 - [x] Six matched HD moves, native UHD comparison, continuous sound, separate lighting study and worker termination verified.
 - [ ] Meet the live action threshold. Repeated silhouettes and fixtures remain visible.
-- [ ] Reconcile U13 billing. Estimated USD 0.40247 with USD 0.91381 reserved pending posting.
+- [x] U13 posted USD 0.400614 for 1583.006 seconds.
+
+## U13b storefront refinement
+
+- [x] [Shelter](../../unreal/discoveries/shelter.md) records the creative review, geometry and lighting revisions, recovery and release limits.
+- [x] Restored the revised set, checked the full HD edit and matched UHD clip, verified the soundtrack and confirmed worker removal.
+- [ ] Reconcile all U13b charges. Estimated combined USD 1.45168 with USD 2.74143 reserved pending final posting.

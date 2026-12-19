@@ -30,3 +30,5 @@
 19. **Match the edit for lighting comparisons.** [After the Storm](../../unreal/discoveries/after-the-storm.md) preserved camera keys, focus, timing and the original mix. The comparison covers the complete look. Changes to geometry, materials and finishing prevent isolating the lighting contribution. Keep the local path traced opening separate. Treat camera settings as configuration evidence and compare visible results before making realism claims.
 
 20. **Test a close view before expanding the set.** [Last Orders](../../unreal/discoveries/last-orders.md) improved the light and materials. The live action target remains open. Use a single measured facade and test edge detail and interior depth from the closest camera before repeating the film.
+
+21. **Review full frames before acting on thumbnail feedback.** [Shelter](../../unreal/discoveries/shelter.md) used a second reviewer to identify visible weaknesses. Check proposed changes at delivery size. Save local native content before long renders and after accepted takes. Separate failed status reads from confirmed render failures.
