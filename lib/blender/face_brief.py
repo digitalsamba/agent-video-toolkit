@@ -36,11 +36,6 @@ SMALL = dict(
 
 def _age(text):
     """Bounds keep the original precision. The midpoint is only a rendering convention."""
-    hit = re.search(r"\b(" + "|".join(DECADES) + r"|[2-9]0s)\b", text)
-    if hit:
-        word = hit[0]
-        lo = DECADES[word] if word in DECADES else int(word[:-1])
-        return [lo, lo + 9], True
     stop = r"(?=$|[.,!?)\x3b]| (?:with|in|wearing|and|who|years? old)\b)"
     bounds = r"([0-9]{1,3}) (?:to|and) ([0-9]{1,3})"
     hit = re.search(rf"\b(?:aged?|between) (?:between )?{bounds}{stop}", text) or re.search(
@@ -67,6 +62,12 @@ def _age(text):
         age = sum(int(w) if w.isdecimal() else TENS[w] if w in TENS else SMALL[w] for w in token.split())
         if 0 <= age <= 120:
             return [age, age], approx
+    decades = "|".join(DECADES)
+    hit = re.search(rf"\bin (?:his|her|their) (?:(?:early|mid|late) )?({decades}|[2-9]0s)\b", text)
+    if hit:
+        word = hit[1]
+        lo = DECADES[word] if word in DECADES else int(word[:-1])
+        return [lo, lo + 9], True
     if re.search(r"\bteen(?:age|ager)?\b", text):
         return [13, 19], True
     return None, False
@@ -75,9 +76,7 @@ def _age(text):
 def _positive(text, pattern):
     """Carry a negative through a list, stopping at a new phrase."""
     for hit in re.finditer(r"\b(?:" + pattern + r")\b", text):
-        before = re.split(
-            r"[.!?]|\b(?:but|with|wearing|and (?:a|an|the|his|her|their))\b", text[: hit.start()]
-        )[-1]
+        before = re.split(r"[.!?]|\b(?:but|with|wearing|and)\b", text[: hit.start()])[-1]
         if "," in before:
             tail = text[hit.end() :].lstrip(",").split(",", 1)[0]
             if not re.search(r"\b(?:or|nor)\b", before.rsplit(",", 1)[-1] + tail):
@@ -88,18 +87,31 @@ def _positive(text, pattern):
 
 
 def _height(text, age):
-    # Height here is only a measuring frame for the rig.
+    """Choose one of four measuring frames and name the evidence for that choice."""
+    subject = re.split(r"\b(?:with|in|wearing|under|holding|of)\b", text)[0]
     if age and age[1] < 13:
-        return 1.25
-    person = r"(?:woman|man|girl|boy|person|child|adult|teenager|figure)"
-    for word, size in (("tall", 1.83), ("short", 1.55), ("tiny", 1.55)):
-        if _positive(text, rf"{word} (?:{person}|in stature)|is {word}(?=$| and\b|[,.])"):
-            return size
-        if re.search(
-            rf"(?:^|, )({word})(?=$|[,.]| and (?:thin|round|stooped|slim|broad|stocky|lanky)\b)", text
+        return 1.25, "age"
+    if not age and re.search(r"\b(boy|girl|child|toddler)\b", subject):
+        return 1.25, "child noun"
+    for word, size in (("tall", 1.83), ("lanky", 1.83), ("short", 1.55), ("tiny", 1.55)):
+        if _positive(text, rf"{word} in stature|is {word}(?=$| and\b|[,.])"):
+            return size, word
+        if _positive(
+            subject,
+            rf"{word}(?! (?:hair|bob|hat|beard|coat|skirt|boots|sleeves|dress|nose|ponytail|curls)\b)",
         ):
-            return size
-    return 1.83 if _positive(text, r"lanky") else 1.70
+            return size, word
+        if re.search(rf", {word}(?=$|[,.]| and (?:thin|round|stooped|slim|broad|stocky|lanky)\b)", text):
+            return size, word
+    return 1.70, "default"
+
+
+def _weathered(text):
+    """A weathered coat says nothing about the owner's face."""
+    if _positive(text, r"(?:weathered|sun worn) (?:(?:\w+ ){0,2})(?:skin|face|complexion|features)"):
+        return True
+    subject = re.split(r"\b(?:with|in|wearing|under|holding|of)\b|,", text)[0]
+    return bool(_positive(subject, r"(?:weathered|sun worn) (?!coat\b|jacket\b|hat\b|clothes\b)\w+"))
 
 
 def request(sentence: str, style: str) -> dict:
@@ -119,7 +131,8 @@ def request(sentence: str, style: str) -> dict:
 
     age, approximate = _age(text)
     beard = _positive(text, r"(?:(?:full|short|trimmed|long|white|grey|gray|black|brown) )?beard(?:ed)?")
-    moustache = _positive(text, r"(?:(?:big|white|grey|gray|black|brown|thin|thick) ){0,2}mou?stache")
+    moustache = _positive(text, r"(?:(?:big|white|grey|gray|black|brown|thin|thick) ){0,2}mo?ustache")
+    height, scale_source = _height(text, age)
     traits = {
         "eyes": match(
             ("large", "small", "round", "narrow", "wide", "big", "close set", "wide set"), r"eyes"
@@ -138,7 +151,7 @@ def request(sentence: str, style: str) -> dict:
         "shape": match(("round", "long", "oval", "square", "heart shaped"), "face"),
         "skin": match(TONES, "skin|complexion|skinned"),
         "age": age,
-        "weathered": _positive(text, r"weathered|sun worn"),
+        "weathered": True if _weathered(text) else None,
         "glasses": _positive(
             text, r"(?:(?:gold|silver|black|round|square|wire|rimless) ){0,3}(?:glasses|spectacles)"
         ),
@@ -151,7 +164,8 @@ def request(sentence: str, style: str) -> dict:
         traits=traits,
         approximate_age=approximate,
         from_model=[k for k, v in traits.items() if v is None],
-        height_m=_height(text, age),
+        height_m=height,
+        height_source=scale_source,
         toy=style == "toy",
         covered_lip=bool(beard or moustache),
         long_garment=bool(_positive(text, r"dress|apron|long coat|skirt|robe")),

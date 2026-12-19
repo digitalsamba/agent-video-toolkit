@@ -109,12 +109,35 @@ class RequestTests(unittest.TestCase):
     def test_height_context(self):
         for text, which in [
             ("A short woman", 1.55),
-            ("A child who is tall", 1.83),
+            ("An adult who is tall", 1.83),
             ("A person, tall and thin", 1.83),
             ("A woman with hair cut short and curly", 1.70),
             ("A man in a tall hat", 1.70),
         ]:
             self.assertEqual(request(text, "feature")["height_m"], which)
+
+    def test_age_and_weather_belong_to_the_person(self):
+        for text in ("A boy in a weathered coat", "A woman aged 25 in a sixties dress"):
+            spec = request(text, "feature")
+            self.assertFalse(spec["traits"]["weathered"])
+            self.assertNotEqual(spec["traits"]["age"], [60, 69])
+        self.assertTrue(request("A person with weathered fair skin", "feature")["traits"]["weathered"])
+        for t in ("a thick mustache", "a big moustache"):
+            self.assertTrue(request(t, "feature")["covered_lip"])
+
+    def test_person_or_hat(self):
+        for text in ("A tall painter", "A tall old woman", "A tall, thin man"):
+            self.assertEqual(request(text, "feature")["height_source"], "tall")
+        spec = request("A young girl in a tall hat", "feature")
+        self.assertEqual(spec["height_source"], "child noun")
+        self.assertEqual(request("A child who is tall", "toy")["height_m"], 1.25)
+        self.assertEqual(spec["height_m"], 1.25)
+        self.assertEqual(request("A man in a tall hat", "toy")["height_source"], "default")
+
+    def test_new_positive_trait(self):
+        traits = request("A man with no hair and brown skin", "feature")["traits"]
+        self.assertEqual(traits["skin"], "brown")
+        self.assertEqual(request("No hair and thick brows", "natural")["traits"]["brows"], "thick")
 
 
 class ProfileTests(unittest.TestCase):
@@ -185,6 +208,24 @@ class ProfileTests(unittest.TestCase):
         )
         self.assertAlmostEqual(result["nose"]["tip"][2], -0.32, delta=0.05)
         self.assertAlmostEqual(result["jaw"]["chin"], -1.3, delta=0.04)
+
+    def test_hidden_chin_and_small_lower_patch(self):
+        z = self.points[:, 2]
+        self.colours[z < -0.90] = 1
+        face = dict(self.face, toy=True)
+        hidden = measure(face, self.points, self.colours, self.skin)
+        self.assertIsNone(hidden["jaw"]["chin"])
+        self.assertEqual(hidden["jaw"]["source"], "covered")
+        self.colours[z < -1.14] = self.skin
+        exposed = measure(face, self.points, self.colours, self.skin)
+        self.assertAlmostEqual(exposed["jaw"]["chin"], -1.3, delta=0.03)
+
+    def test_close_set_eyes(self):
+        self.points[:, 0] *= 2.2
+        wide = measure(dict(self.face, half_width=2.2), self.points, self.colours, self.skin)
+        self.assertGreater(wide["jaw"]["exposed_width"], 4.0)
+        cropped = measure(self.face, self.points, self.colours, self.skin)
+        self.assertIsNone(cropped["jaw"]["exposed_width"])
 
     def test_bad_evidence(self):
         for config in [

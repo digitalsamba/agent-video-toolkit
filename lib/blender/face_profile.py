@@ -38,7 +38,7 @@ def _profile(points, colours, face, skin):
     origin, span = _frame(face)
     x, z = origin
     near = (
-        (np.abs(points[:, 0] - x) < 1.9 * span)
+        (np.abs(points[:, 0] - x) < float(face["half_width"]) + 0.30 * span)
         & (points[:, 2] > z - 2.55 * span)
         & (points[:, 2] < z + 1.5 * span)
     )
@@ -85,23 +85,44 @@ def _nose(p, mask, toy):
 def _jaw(p, mask, face, origin, span):
     x, y, z = p.T
     if face.get("toy"):
-        # A moustache divides a skin mask. The lower patch still describes the rounded chin.
-        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -1.9) & (y < 0.56)
-        if lower.sum() < 20:
-            raise ValueError("No visible chin under the painted eyes")
-        # A coat button can have the same colour. Keep a continuous band of face-sized support.
-        heights = np.sort(z[lower])
-        bands = np.split(heights, np.flatnonzero(np.diff(heights) > 0.13) + 1)
-        band = max(bands, key=lambda h: np.ptp(h))
-        if np.ptp(band) < 0.16:
-            raise ValueError("No continuous lower face on this model")
-        chin = float(np.percentile(band, 1))
+        # Keep distinct bands below a moustache. A button can match skin but it
+        # seldom spans both sides of the lower face.
+        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -2.35) & (y < 0.56)
+        indices = np.flatnonzero(lower)
+        order = indices[np.argsort(z[indices])]
+        bands = np.split(order, np.flatnonzero(np.diff(z[order]) > 0.13) + 1)
+        for band in bands:
+            if len(band) < 20 or np.ptp(z[band]) < 0.10 or x[band].min() > -0.25 or x[band].max() < 0.25:
+                continue
+            chin = float(np.percentile(z[band], 1))
+            end = band[z[band] < chin + 0.07]
+            # An opaque strip directly below the last skin can be the start of
+            # a beard. Its top edge is not a measurement of the chin.
+            occluded = (
+                (~mask)
+                & (np.abs(x) < 0.4)
+                & (z < chin - 0.02)
+                & (z > chin - 0.14)
+                & (y < np.median(y[end]) + 0.08)
+            )
+            above = band[(z[band] > chin + 0.10) & (z[band] < chin + 0.19)]
+            # At a rounded chin the surface has already turned away before
+            # the next opaque patch (a coat collar, for example).
+            recedes = len(above) > 0 and np.median(y[end]) - np.median(y[above]) > 0.12
+            if not recedes and np.count_nonzero(occluded) >= 10 and np.ptp(x[occluded]) > 0.4:
+                return None, None
+            break
+        else:
+            return None, None
     else:
         chin = float((face["chin"] - origin[2]) / span)
     if not (-3.0 < chin < -0.35):
         raise ValueError("Check chin and eye positions")
     # This is an exposed lower face width. A covering beard or scarf can hide one or both edges.
-    row = mask & (np.abs(z - 0.72 * chin) < 0.07) & (np.abs(x) < 1.6) & (y < 0.68)
+    half = float(face["half_width"]) / span
+    row = mask & (np.abs(z - 0.72 * chin) < 0.07) & (y < 0.68)
+    if np.any(np.abs(x[row]) > half + 0.20):
+        return chin, None
     width = None
     if np.count_nonzero(row & (x < -0.2)) >= 5 and np.count_nonzero(row & (x > 0.2)) >= 5:
         edges = np.percentile(x[row], [2, 98])
@@ -159,6 +180,10 @@ def measure(face, points, colours, skin, *, mouth_source="landmarks"):
         eyes=dict(size=eye_size.tolist(), centres=np.asarray(face["eyes"], float).tolist()),
         nose=dict(tip=nose.tolist(), width=width, projection=depth),
         mouth=dict(centre=mouth.tolist(), width=mw, source=mouth_source),
-        jaw=dict(chin=chin, exposed_width=jaw_width, source="surface" if face.get("toy") else "landmarks"),
+        jaw=dict(
+            chin=chin,
+            exposed_width=jaw_width,
+            source="covered" if chin is None else "surface" if face.get("toy") else "landmarks",
+        ),
         skin=swatch.tolist(),
     )

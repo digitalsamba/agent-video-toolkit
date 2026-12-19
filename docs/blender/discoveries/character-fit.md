@@ -186,7 +186,11 @@ fold, but it does not measure age. Keep the whole sentence with the source model
 The small English vocabulary in [face_brief.py](../../../lib/blender/face_brief.py) recognises
 age words, several skin tones and common details of the face. Check the returned traits when a
 sentence uses different wording. It does not interpret relationships or complex negation. Its
-height is a measuring convention. The model maker supplies the geometry.
+height is a measuring convention. Young children use a child frame even when described as tall.
+The report names the source of that frame. The model maker supplies the geometry. The reader
+expects one subject. For age use "aged 42", "in their forties", "aged 40 to 49" or "about 42".
+Use "or" between several excluded accessories. Check longer clauses and words with several
+meanings in the returned request.
 
 ```python
 from lib.blender.face_brief import model_prompt, request
@@ -217,8 +221,10 @@ tip_metres = profile["origin"] + profile["spacing"] * np.asarray(profile["nose"]
   the skin below the eyes. Report width at half the projection from the cheeks. Missing support
   leaves width or projection unknown.
 - A painted mask can end at white whiskers. Look below that break for the chin. Taking the
-  lowest point of the right colour picked up a coat button on one toy. The widest continuous
-  range of heights through the lower face kept the button out on all three.
+  lowest point of the right colour picked up a coat button on one toy. The lowest continuous
+  band that spans both sides of the face kept the button out on all three. Where a beard
+  covers the entire chin, leave the measurement unknown. A collar can sit close to a chin
+  that has already curved away from the camera.
 - Mark a mouth as `paint`, `landmarks`, `estimate` or `covered`. An estimated centre can guide a
   rig while the real mouth stays hidden. An exposed width under a beard measures the visible
   patch alone. Compare both profiles and the front before trusting the measurements.
