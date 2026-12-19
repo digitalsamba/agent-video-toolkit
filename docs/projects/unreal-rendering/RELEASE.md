@@ -30,4 +30,9 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 ## U9 warm series
 
 - [x] [U9 warm series](../../unreal/discoveries/warm-series.md) passed all three cumulative deliveries, controller handoffs, visual comparisons, sound and deletion. [Procedure](WARM.md).
-- [ ] Final U9 billing reconciliation. Longer runs remain projections.
+- [x] U9 posted USD 0.647507 for 2559.205 seconds. Longer runs remain projections.
+
+## U10 cinematic production
+
+- [x] [Rain Check](../../unreal/discoveries/rain-check.md) delivered six HD shots, continuous original sound and music, and the matched native UHD comparison. Render checks, private archive verification, deletion and cost estimate complete.
+- [ ] Final U10 billing reconciliation.

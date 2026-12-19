@@ -53,3 +53,7 @@ DONE after U7. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) on 
 ## U9  Warm session economics
 
 DONE after U8. [U9 warm series](../../unreal/discoveries/warm-series.md) on 7548705 with study helpers. [Procedure](WARM.md) and [aggregate results](benchmarks/results/runpod-u9.json). On one supervised Secure lease render 60 consecutive HD shots in the same editor. Measure 10, 30 and 60 cumulatively. Restore once, reuse immutable inputs, return changed pixels and compare all selected frames with U2. Check editor and GPU memory, throughput, controller recovery, cuts, cues and deletion. Charge setup, transfer and recovery explicitly. Separate observed one-minute cost from projections for five and ten minutes.
+
+## U10  Cinematic short
+
+DONE after U9. [Rain Check](../../unreal/discoveries/rain-check.md) completed on 1ccebac with a private production script. Create a 30 second original short on RunPod Secure. Judge environment detail, lighting, reflections, depth of field, camera movement, editing, continuous ambience and music. Deliver HD and one matched native UHD shot. Measure production time and spending under the USD 10 new GPU limit.
