@@ -106,6 +106,11 @@ body = kit.box("torso", (.28, .24, .6), kit.mat("base", "#FF8000"), loc=(3, 0, 0
 for vertex in body.data.vertices:
     vertex.co.z += 1.0
 body.data.uv_layers.new()
+body.shape_key_add(name="Basis")
+shift = body.shape_key_add(name="Shift")
+for point in shift.data:
+    point.co.x += .1
+shift.value = 1.0
 body.vertex_groups.new(name="neck")
 bpy.context.view_layer.update()
 counts = len(bpy.data.objects), len(bpy.data.materials), len(bpy.data.meshes)
@@ -120,7 +125,7 @@ try:
         points = [bag.matrix_world @ v.co for v in bag.data.vertices]
         assert min(p.y for p in points) > .12
         assert min(p.z for p in points) > 1
-        assert min(p.x for p in points) > 2.8
+        assert abs((min(p.x for p in points) + max(p.x for p in points)) / 2 - 3.1) < 1e-5
         raise Stop
 except Stop:
     pass
@@ -163,3 +168,13 @@ print("BAG_OK")
         colours = np.array([[0.6, 0.05, 0.09], [0.10, 0.09, 0.11], [0.6, 0.05, 0.09]])
         kept = protect_head(points, self.joints, np.ones(3), colours, [[0.56, 0.04, 0.08]])
         self.assertEqual(kept.tolist(), [False, True, True])
+
+    def test_shoe_layers_follow_floor(self):
+        for floor in (-0.90, 0.0, 0.13):
+            joints = {k: (x, y, z + floor) for k, (x, y, z) in self.joints.items()}
+            rest = np.array([[0.1, 0, z + floor] for z in (0.0, 0.03, 0.06, 0.2)])
+            layers = cuts(rest, {"joints": joints}, ["shoes"], floor=rest[:, 2].min())
+            fields = {k: (d > 0).tolist() for k, d, _ in layers}
+            self.assertEqual(fields["sole"], [True, False, False, False])
+            self.assertEqual(fields["welt"], [True, True, False, False])
+            self.assertEqual(fields["shoe"], [True, True, True, False])

@@ -97,3 +97,9 @@ successfully. One timing is a planning example only.
 Check the visible layers below the hem. The first patterns for skirts and
 dresses inherited the trouser turn-ups. Use plain dark tights below either
 hem and reserve the turn-ups for trousers. The source leg shape remains.
+
+Measure the shoe sole and welt from the lowest vertex of the rest mesh.
+A fixed zero height can paint the whole lower leg if the origin is at the
+pelvis. Follow the median sideways displacement of the back when placing
+the case, flap and clasp. The bag stays upright. Check the fit separately
+for a twist or a lean.

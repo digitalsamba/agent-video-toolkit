@@ -97,7 +97,7 @@ def mask_head(body, rest, fit):
     return protect_head(rest, fit["joints"], weights, colours, fit.get("clothes", {}).get("colours", ()))
 
 
-def cuts(rest, fit, items, protected=None):
+def cuts(rest, fit, items, protected=None, *, floor=0.0):
     """Signed distances in bind space. The last visible cloth owns the surface."""
     j = fit["joints"]
     right = fit.get("joints_right", j)
@@ -133,8 +133,8 @@ def cuts(rest, fit, items, protected=None):
         yield "tights", 0.20 - h, "#262539"
     if "shoes" in items:
         yield "shoe", ankle + 0.012 - z, "#8F472C"
-        yield "welt", 0.037 - z, "#DA9959"
-        yield "sole", 0.022 - z, "#382C39"
+        yield "welt", floor + 0.037 - z, "#DA9959"
+        yield "sole", floor + 0.022 - z, "#382C39"
     if "T-shirt" in items:
         yield "undersleeve", inside(base, arm - 0.37), "#F1D9AF"
         short = np.minimum(base, 0.37 - arm)
@@ -269,32 +269,39 @@ def bag(rest, posed, faces, j):
 
     hip = j["pelvis"][2]
     height = j["neckb"][2] - hip
-    at = posed[abs(rest[:, 2] - (hip + 0.59 * height)) < 0.01]
+    band = abs(rest[:, 2] - (hip + 0.59 * height)) < 0.01
+    at = posed[band]
     if not len(at):
         raise ValueError("No back section")
     mid = np.median(at[:, 2])
+    cx = np.median(at[:, 0] - rest[band, 0])
     w, h, depth = j["sh"][0] * 1.22, height * 0.54, height * 0.19
     tri = posed[faces]
     lo, hi = tri.min(1), tri.max(1)
-    near = (lo[:, 0] < w / 2) & (hi[:, 0] > -w / 2) & (lo[:, 2] < mid + h / 2) & (hi[:, 2] > mid - h / 2)
+    near = (
+        (lo[:, 0] < cx + w / 2)
+        & (hi[:, 0] > cx - w / 2)
+        & (lo[:, 2] < mid + h / 2)
+        & (hi[:, 2] > mid - h / 2)
+    )
     if not near.any():
         raise ValueError("No triangles near bag")
     back = hi[near, 1].max() + 0.001
     yield kit.box(
-        "bag", (w, depth, h), kit.mat("leather", "#A3542E"), loc=(0, back + depth / 2, mid), bevel=0.023
+        "bag", (w, depth, h), kit.mat("leather", "#A3542E"), loc=(cx, back + depth / 2, mid), bevel=0.023
     )
     yield kit.box(
         "flap",
         (w * 0.94, 0.022, h * 0.41),
         kit.mat("flap", "#D98238"),
-        loc=(0, back + depth + 0.0112, mid + h * 0.22),
+        loc=(cx, back + depth + 0.0112, mid + h * 0.22),
         bevel=0.009,
     )
     yield kit.box(
         "clasp",
         (w * 0.16, 0.008, h * 0.18),
         kit.mat("brass", GOLD, 0.32, 0.6),
-        loc=(0, back + depth + 0.0264, mid + h * 0.10),
+        loc=(cx, back + depth + 0.0264, mid + h * 0.10),
         bevel=0.003,
     )
 
@@ -333,7 +340,7 @@ def wear(body, fit, items, *, seated=False):
         if posed.shape != rest.shape or not np.array_equal(loops(mesh), loops(source)):
             raise ValueError("Need matching rest and posed topology")
         protected = mask_head(body, rest, fit)
-        layers = list(cuts(rest, fit, items, protected))
+        layers = list(cuts(rest, fit, items, protected, floor=rest[:, 2].min()))
         paint(mesh, layers)
         for name in set(items) & CLOTH.keys():
             pieces.append(panel(name, hanging(rest, posed, faces, fit["joints"], seated)))
