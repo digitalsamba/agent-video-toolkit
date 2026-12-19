@@ -8,12 +8,15 @@ import sys
 import tempfile
 import unittest
 
-from tools.contact_sheet import frame_numbers
+from tools.contact_sheet import frame_numbers, settled_times
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/contact_sheet.py"
 
 
 class SelectionTest(unittest.TestCase):
+    def test_short_scene(self):
+        self.assertEqual(settled_times([], .4, .1, .2), [0])
+
     def test_validate(self):
         self.assertEqual(frame_numbers("0, 3, 10"), [0, 3, 10])
         for raw in ("", "1,", "-1", "2,1", "3,3", "1.5", "4+1", "2147483648",
@@ -31,7 +34,7 @@ class ExactFrameTest(unittest.TestCase):
         self.out = self.clip.with_suffix(".sheet.png")
         data = b"".join(bytes([n * 25]) * 256 for n in range(9))
         subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pixel_format", "gray",
-                        "-video_size", "16x16", "-framerate", "24", "-i", "-", "-c:v",
+                        "-video_size", "16x16", "-framerate", "8", "-i", "-", "-c:v",
                         "ffv1", str(self.clip)], input=data, check=True)
 
     def cli(self, *args):
@@ -66,3 +69,5 @@ class ExactFrameTest(unittest.TestCase):
             report = json.loads(result.stdout)
             self.assertEqual(len(report["times"]), 2)
             self.assertNotIn("frameNumbers", report)
+            if flag == "--at":
+                self.assertEqual(report["times"], [0, .2])

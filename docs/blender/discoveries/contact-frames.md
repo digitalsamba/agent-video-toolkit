@@ -25,3 +25,6 @@ attached pictures. Supply up to 64 distinct increasing numbers. A missing
 frame fails the command. The JSON reports frameNumbers and leaves times
 empty, since spacing can vary. This decodes from the start, so a late frame
 in a long video can take time.
+
+Use FFmpeg 5.1 or later and renders with a constant resolution and pixel
+format. Midstream format changes can reset the filter frame counter.

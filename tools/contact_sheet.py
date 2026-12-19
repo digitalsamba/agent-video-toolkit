@@ -100,7 +100,7 @@ def settled_times(cuts: list[float], duration: float, before: float, min_scene: 
     times = []
     for start, end in zip(merged, merged[1:]):
         t = max(start + (end - start) / 2, end - before)
-        times.append(round(min(t, duration - END_MARGIN), 3))
+        times.append(round(max(0.0, min(t, duration - END_MARGIN)), 3))
     return times
 
 
@@ -179,7 +179,7 @@ def main() -> int:
     ap.add_argument("--cols", type=int, help="columns (default: 3, or 4 above 12 frames)")
     ap.add_argument("--width", type=int, default=640, help="width of each tile in px (default 640)")
     ap.add_argument("--keep-frames", action="store_true", help="also keep each frame beside the sheet")
-    ap.add_argument("--json", action="store_true", help="print the times and paths as JSON")
+    ap.add_argument("--json", action="store_true", help="print times, paths and any selected frameNumbers as JSON")
     args = ap.parse_args()
 
     for tool in ("ffmpeg", "ffprobe"):
@@ -200,7 +200,7 @@ def main() -> int:
     else:
         duration = ffprobe_duration(args.video)
     if args.at:
-        times = [min(max(0.0, float(t)), round(duration - END_MARGIN, 3)) for t in ",".join(args.at).split(",") if t.strip()]
+        times = [max(0.0, min(float(t), round(duration - END_MARGIN, 3))) for t in ",".join(args.at).split(",") if t.strip()]
         how = "chosen times"
     elif args.count is not None:
         if args.count < 1:
@@ -227,6 +227,8 @@ def main() -> int:
                 frames = grab_numbers(args.video, args.frames, Path(tmp), args.width)
             except ValueError as exc:
                 ap.error(str(exc))
+            except subprocess.CalledProcessError:
+                ap.error("FFmpeg could not decode the selected frames")
         for i, t in enumerate(times):
             f = Path(tmp) / f"{i:03d}.png"
             grab(args.video, t, f, args.width)
