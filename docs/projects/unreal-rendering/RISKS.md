@@ -18,3 +18,4 @@
 | Cold engine transfer consumes the available budget | High | High | Requote both traffic directions and disk before any new host. See [U6](../../unreal/discoveries/provider-eligibility.md) |
 | A duration filter returns expired offers | Observed | High | Compare absolute end time with UTC and verify provider shutdown. [U7 evidence](../../unreal/discoveries/vast-cache.md) |
 | A successful worker exits and starts again | Observed | High | Verify provider scale-down, supervise and delete the group. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) |
+| Short lead-ins change reference pixels | Observed | High | Replay from zero and check every selected frame. Prior images and small patches limit the applicability of [U9](../../unreal/discoveries/warm-series.md) |

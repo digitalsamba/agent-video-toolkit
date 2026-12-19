@@ -1090,12 +1090,23 @@ def allocate(args, entries, *, pair=None):
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "worker.zip"
         sha = bundle(target, worker=True)["sha256"]
-        if pair:
+        tiles = getattr(args, "warm_tiles", None)
+        if tiles is not None and (
+            pair or store is None or type(tiles) is not bytes or len(tiles) != 300 * 3600 * 4
+        ):
+            raise ValueError("Warm series requires one private restore and HD tile table")
+        if pair or tiles is not None:
             with zipfile.ZipFile(target, "a") as archive:
                 helper = EXAMPLE / "pair_pixels.py"
                 if helper.is_symlink() or not helper.is_file():
                     raise ValueError("Missing or linked transfer helper")
                 archive.writestr(zipfile.ZipInfo("tools/pair_pixels.py"), helper.read_bytes())
+                if tiles is not None:
+                    worker = EXAMPLE / "warm_series.py"
+                    if worker.is_symlink() or not worker.is_file():
+                        raise ValueError("Missing or linked series worker")
+                    archive.writestr(zipfile.ZipInfo("tools/warm_series.py"), worker.read_bytes())
+                    archive.writestr("tools/warm.tiles", tiles, zipfile.ZIP_DEFLATED)
             sha = digest(target)
         if store is not None:
             sha = add_take(target, store, args.take)
@@ -1122,6 +1133,8 @@ def allocate(args, entries, *, pair=None):
     )
     if pair:
         entry.update(pair=pair, bundle_sha256=sha)
+    if tiles is not None:
+        entry.update(warm_series=True, bundle_sha256=sha, upload_bytes=len(data))
     request = body(args, entry, sha)
     ledger = HOME / "pod-receipts.json"
     try:

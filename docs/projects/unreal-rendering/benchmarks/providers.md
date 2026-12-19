@@ -42,3 +42,7 @@ Rank only matched methods. With U5 cached return, one warm Secure worker ranks f
 ## U8 SaladCloud follow-up
 
 [Live public diagnostics](../../../unreal/discoveries/salad-vulkan.md) reached three 4090 machines and no usable Vulkan GPU. Scheduled scale-down reached zero once. Reject these images for Unreal. No private transfer or matched delivery.
+
+## U9 warm series
+
+[Secure trial](../../../unreal/discoveries/warm-series.md) with the private U2 snapshot. This measures repeated requests in one editor on one host. The Vast expiry and Salad Vulkan exclusions remain unchanged. No new Community qualification.

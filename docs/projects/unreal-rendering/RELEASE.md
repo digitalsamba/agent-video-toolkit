@@ -26,3 +26,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) completed on public inputs. Provider scale-down and deletion verified.
 - [ ] Hardware Vulkan, private deployment and matched delivery. Both tested images failed the graphics prerequisite.
+
+## U9 warm series
+
+- [x] [U9 warm series](../../unreal/discoveries/warm-series.md) passed all three cumulative deliveries, controller handoffs, visual comparisons, sound and deletion. [Procedure](WARM.md).
+- [ ] Final U9 billing reconciliation. Longer runs remain projections.

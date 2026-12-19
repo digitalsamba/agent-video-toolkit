@@ -49,3 +49,7 @@ BLOCKED after U6. [U7 evidence](../../unreal/discoveries/vast-cache.md) on 944a6
 ## U8  SaladCloud graphics
 
 DONE after U7. [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) on 3676b50 plus the diagnostic and verifier changes. Four CPU controls passed. No hardware Vulkan device. [Record](benchmarks/results/salad-u8.json). Check exact GPU and disk capacity, provider shutdown, private staging and rendering support. If bounded, run a public offscreen Vulkan draw before considering private inputs. Require verified pixels, teardown, accounting and unchanged U2 visual identity for qualification. Record blockers and reproducible checks.
+
+## U9  Warm session economics
+
+DONE after U8. [U9 warm series](../../unreal/discoveries/warm-series.md) on 7548705 with study helpers. [Procedure](WARM.md) and [aggregate results](benchmarks/results/runpod-u9.json). On one supervised Secure lease render 60 consecutive HD shots in the same editor. Measure 10, 30 and 60 cumulatively. Restore once, reuse immutable inputs, return changed pixels and compare all selected frames with U2. Check editor and GPU memory, throughput, controller recovery, cuts, cues and deletion. Charge setup, transfer and recovery explicitly. Separate observed one-minute cost from projections for five and ten minutes.
