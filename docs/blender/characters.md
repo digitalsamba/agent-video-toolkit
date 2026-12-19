@@ -71,6 +71,7 @@ fault at once (below, the shadow pool).
 ## A character from a generated 3D model (experimental)
 
 For a costume comparison on a fitted person, [change clothes in a still](discoveries/fitted-wardrobe.md).
+For loose hair, [allow for the shoulders throughout a turn](discoveries/hair-drape.md).
 
 If a cheek follows an arm, check for weights above a total of one. Refit the original model to
 replace stale weights in a saved fit. See [check the fit and movement](discoveries/character-fit.md).
