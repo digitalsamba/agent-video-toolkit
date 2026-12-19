@@ -36,3 +36,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [Rain Check](../../unreal/discoveries/rain-check.md) delivered six HD shots, continuous original sound and music, and the matched native UHD comparison. Render checks, private archive verification, deletion and cost estimate complete.
 - [ ] Final U10 billing reconciliation.
+
+## U11 alternative providers
+
+- [x] [U11 provider review](../../unreal/discoveries/rain-providers.md) completed. Rechecked provider inventories, asset integrity, seven source clips, price sensitivity and transfer costs.
+- [ ] Qualify another provider with matched cold and warm runs. No new route passed the prerequisites. Secure remains the only qualified private rendering route.

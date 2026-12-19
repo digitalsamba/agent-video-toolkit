@@ -46,3 +46,7 @@ Rank only matched methods. With U5 cached return, one warm Secure worker ranks f
 ## U9 warm series
 
 [Secure trial](../../../unreal/discoveries/warm-series.md) with the private U2 snapshot. This measures repeated requests in one editor on one host. The Vast expiry and Salad Vulkan exclusions remain unchanged. No new Community qualification.
+
+## U11 cinematic review
+
+[Rain Check provider results](../../../unreal/discoveries/rain-providers.md). No eligible new route. For the lowest hourly Vast offer the engine fill would cost about USD 0.97 alone. At equal duration a cached run could save USD 0.13 before retention. The first run with a fill would exceed the observed Secure estimate.

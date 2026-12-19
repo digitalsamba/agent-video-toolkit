@@ -57,3 +57,7 @@ DONE after U8. [U9 warm series](../../unreal/discoveries/warm-series.md) on 7548
 ## U10  Cinematic short
 
 DONE after U9. [Rain Check](../../unreal/discoveries/rain-check.md) completed on 1ccebac with a private production script. Create a 30 second original short on RunPod Secure. Judge environment detail, lighting, reflections, depth of field, camera movement, editing, continuous ambience and music. Deliver HD and one matched native UHD shot. Measure production time and spending under the USD 10 new GPU limit.
+
+## U11  Rain Check provider qualification
+
+[U11 provider review](../../unreal/discoveries/rain-providers.md) DONE after U10 with documented exclusions. Matched alternative rendering remains blocked. Recheck Vast Secure, SaladCloud and RunPod Community. Verify the private cinematic reference and compare end to end costs. Require bounded spending, private placement, licence and graphics evidence before any matched trial. Record exclusions, reopening conditions and actual spend.

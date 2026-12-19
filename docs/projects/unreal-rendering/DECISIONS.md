@@ -24,3 +24,5 @@
 16. **Keep the GPU test separate from the pixel check.** [U8 graphics trial](../../unreal/discoveries/salad-vulkan.md) returned correct frames from a CPU while the 4090 was visible to compute tools. Require native hardware evidence before private staging. Treat translation as a separate experiment.
 
 17. **Preserve the camera lead-in.** The short handle in [U9](../../unreal/discoveries/warm-series.md) failed the visual gate. Replay from frame zero for this benchmark. Include discarded frames in the workload and charge the failed request.
+
+18. **Retain Secure for cinematic work.** [U11 provider review](../../unreal/discoveries/rain-providers.md) found that the lowest hourly rate and the lowest first fill belonged to different Vast offers. Compare an actual production schedule including retention before changing providers.

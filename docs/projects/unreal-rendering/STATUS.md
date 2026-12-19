@@ -1,5 +1,7 @@
 # Unreal offline rendering, 19 December 2026
 
+[U11 provider review](../../unreal/discoveries/rain-providers.md) DONE. Rain Check source and delivery files verified against the private archive. No eligible alternative or new spend. Keep RunPod Secure. U10 billing pending.
+
 U10 DONE. [Rain Check](../../unreal/discoveries/rain-check.md) delivered a 30 second HD short and matched five second HD and native UHD clips. One Secure worker deleted. Estimated USD 0.62022. Hold USD 0.91381 against the separate USD 10 U10 ceiling until billing posts. Local archive verified. Storage audit flagged scratch usage and low free space.
 
 [U9 warm series](../../unreal/discoveries/warm-series.md) DONE. One minute of cached rerenders in 43.10 minutes through local checks. Estimated USD 0.65017 including one rejected attempt. Worker deleted. Posted USD 0.647507 for 2559.205 seconds.
@@ -12,4 +14,4 @@ U0 through U6 DONE. [U6 assessment](../../unreal/discoveries/provider-eligibilit
 
 One lost assignment recovered. All 300 frames, three seams, audio cues and cancellation verified. Both IDs absent. U2 and U4 posted USD 0.305750 and 0.516493. U5 posted USD 0.604575. Preserve five full RunPod holds and USD 0.50 ancillary allowance against the revised USD 10 ceiling. Retain three USD 0.35 Salad holds. About USD 3.88 remained unreserved through U9. No outstanding workers or grants.
 
-U10 reran the Unreal suite. 241 tests passed, local editor and GNU tar checks skipped on Mac. U9 passed 73 affected Blender tests. Private archive verified. See [handoff](HANDOFF.md).
+U11 reran the Unreal suite. 245 tests passed, local editor and GNU tar checks skipped on Mac. U9 passed 73 affected Blender tests. Private archive verified. See [handoff](HANDOFF.md).
