@@ -51,6 +51,8 @@ dents (the check's skin.dent_deg, which fails over 8).
 from that many sleeve thicknesses in from the joint to 0.45 of the way to the elbow. Without it (0) the cut folds
 in a crease from the top of the shoulder to the armpit and stretches the back of the armpit
 (docs/blender/characters.md).
+"use_fitted_collar": true uses the measured collar to protect the neck during the shoulder blend.
+By default the blend protects vertices with copied neck weight of at least one percent.
 "arm_twist": true (the default) spreads the upper arm's turn about its own length from 0.15 to 0.8 of the way to
 the elbow, on a `shoulder` bone that swings and does not turn. Without it (false) hands in a lap spin the cap of
 the sleeve at the shoulder, which reads as a ball with a corner over it.
@@ -876,7 +878,8 @@ def armpit_blend(body, src, below: float, rounds: int = 60) -> dict:
     return moved
 
 
-def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, rounds: int = 3000) -> dict:
+def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, rounds: int = 3000,
+                   *, head_weights=None) -> dict:
     """The change from trunk to arm, spread along the surface of the shoulder. After "arm_on_chest" an arm's
     weight ends over a couple of centimetres at the shoulder joint, and an arm brought down to a lap folds
     there: a crease from the top of the shoulder to the armpit, a pinch above it, and the back of the armpit
@@ -886,8 +889,10 @@ def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, ro
     as a tube does. Along the surface, not through space: the underside of an arm and the flank face each
     other a centimetre apart and must not share. No further down than 0.45: at 0.6 the underside of a slim
     sleeve lagged behind an arm raised to point and showed as a dark notch under it, which the stretch check
-    does not see. The head and its join to the collar are left alone. Returns how many places changed on
-    each side."""
+    does not see. Leave the head and its join to the collar alone. A fit with
+    `use_fitted_collar` passes the final share of neck weight for each vertex in
+    `head_weights`. Otherwise the copied neck weights mark this boundary.
+    Return the count of places blended on each side."""
     me = body.data
     n = len(me.vertices)
     names = [g.name for g in body.vertex_groups]
@@ -910,7 +915,9 @@ def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, ro
     P = np.zeros((npl, len(names)))
     P[place] = W
     head = np.zeros(npl)
-    if "neck" in names:
+    if head_weights is not None:
+        np.maximum.at(head, place, head_weights)
+    elif "neck" in names:
         np.maximum.at(head, place, W[:, names.index("neck")])
     moved = {}
     for s, sd in ((1, "L"), (-1, "R")):
@@ -927,6 +934,12 @@ def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, ro
         inner = free[ed[:, 0]] | free[ed[:, 1]]
         a, b, wt = ed[inner, 0], ed[inner, 1], near[inner]
         total = np.bincount(a, wt, npl) + np.bincount(b, wt, npl)
+        # A fitted collar can protect the whole cap. Leave isolated points
+        # and empty regions alone when there is no surface to blend.
+        free &= total > 0
+        if not free.any():
+            moved[sd] = 0
+            continue
         cols = np.where(P[np.unique(ed[inner])].max(axis=0) > 1e-5)[0]
         Q = P[:, cols].copy()
         for _ in range(rounds):
@@ -936,6 +949,11 @@ def shoulder_blend(body, src, reach: float, thick: float, down: float = 0.45, ro
         P[:, cols] = Q
         moved[sd] = int(free.sum())
     new = P[place]
+    if head_weights is not None:
+        # Keep each protected seam copy's own weights. P holds only one
+        # row per place and can otherwise overwrite its unblended twin.
+        protected = head[place] >= 0.01
+        new[protected] = W[protected]
     new /= np.maximum(new.sum(axis=1), 1e-9)[:, None]
     for i in np.where(np.abs(new - W).max(axis=1) > 1e-3)[0]:
         for gi in np.where((new[i] > 1e-4) | (W[i] > 0))[0]:
@@ -1240,11 +1258,14 @@ def main():
             print(f"fit: arms, {sd} armpit: {count} vertices where the arm runs into the body blend the two "
                   f"from {100 * float(fit['armpit_blend']):.0f} cm under the shoulder down")
     reach = float(fit.get("shoulder_blend", 0.35))
+    # The proxy can put neck weight on the top of a sleeve. Use the same
+    # collar for the shoulder solve and the final neck blend when requested.
+    head = head_mask(body, fit["clothes"]) if reach and fit.get("use_fitted_collar") else None
     if reach:
-        for sd, count in shoulder_blend(body, src, reach, sleeve).items():
+        for sd, count in shoulder_blend(body, src, reach, sleeve, head_weights=head).items():
             print(f"fit: arms, {sd} shoulder: {count} places blend trunk and arm along the surface, from "
                   f"{100 * reach * sleeve:.1f} cm in from the joint to 0.45 of the upper arm")
-    unweighted = skin(body, head_mask(body, fit["clothes"]))
+    unweighted = skin(body, head if head is not None else head_mask(body, fit["clothes"]))
     hem = fit.get("skirt")
     if hem is not None:
         shared = skirt_weights(body, float(hem), abs(src["hipL"].x) or 0.09)

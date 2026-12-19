@@ -497,6 +497,11 @@ the order it was found:
   settled on a mesh this uneven). The sleeve then bends over its whole cap. On the seated test the author's
   shoulders left the list of most stretched edges altogether (4.51 to 4.19, and what is left is cuffs, the
   seated hem and fingertips), the dent stayed at 5, and every standing test passes with the cut on.
+- **Check the copied neck weight if a sleeve tears at the top.** A sleeve can
+  get left out of the shoulder blend even when it ends up entirely on the body.
+  Try [using the fitted collar](discoveries/character-fit.md#when-the-sleeve-gets-neck-weight)
+  with `"use_fitted_collar": true` in the fit file. Check the head boundary first,
+  then compare a reach and an arm raise. The default uses the copied weights.
 - **Size the blend by the body, and look at a raised arm.** Two bodies' meshes were at different scales (a
   sleeve 16 units thick and one 5), so a reach in metres that cleared one dented the other (9.6 degrees): the
   reach is in sleeve thicknesses. And at 0.6 of the upper arm the blend took in the underside of a slim,

@@ -60,6 +60,45 @@ with case.assertRaisesRegex(ValueError, "no usable"):
 """
         self._probe(scene)
 
+    def test_sleeve_blend_uses_the_chosen_collar(self):
+        scene = """
+import bpy
+import sys
+import unittest
+
+sys.path.insert(0, "lib/blender")
+from fit_model import shoulder_blend
+
+case = unittest.TestCase()
+src = {"shL": (0, 0, 0), "elL": (1, 0, 0)}
+
+def sleeve(mask, split=False):
+    # Two strips. The proxy puts the first middle point on the neck.
+    # The fitted collar instead protects the second, split at a UV seam.
+    mesh = bpy.data.meshes.new("Sleeve")
+    points = [(x, y, 0) for y in (0, 0.1) for x in (-0.5, 0, 0.5)]
+    points.append(points[4])
+    mesh.from_pydata(points, [(0, 1), (1, 2), (3, 4), (6, 5)], [])
+    body = bpy.data.objects.new("Sleeve", mesh)
+    spine, neck, arm = [body.vertex_groups.new(name=n) for n in ("spine", "neck", "upper.L")]
+    spine.add([0, 3, 4, 6], 1, 'REPLACE')
+    spine.add([1], 0.9, 'REPLACE')
+    neck.add([1], 0.1, 'REPLACE')
+    arm.add([2, 5], 1, 'REPLACE')
+    if split:
+        spine.add([6], 0.75, 'REPLACE')
+        arm.add([6], 0.25, 'REPLACE')
+    moved = shoulder_blend(body, src, 0.35, 1, rounds=2, head_weights=mask)
+    return moved["L"], [next((g.weight for g in mesh.vertices[i].groups if g.group == arm.index), 0)
+                         for i in (1, 4, 6)]
+
+case.assertEqual(sleeve(None), (1, [0, 0.5, 0.5]))
+case.assertEqual(sleeve([0, 0, 0, 0, 0.01, 0, 0]), (1, [0.5, 0, 0]))
+case.assertEqual(sleeve([1] * 7), (0, [0, 0, 0]))
+case.assertEqual(sleeve([0, 0, 0, 0, 0.01, 0, 0], split=True), (1, [0.5, 0, 0.25]))
+"""
+        self._probe(scene)
+
     def _probe(self, scene):
         result = subprocess.run(
             [

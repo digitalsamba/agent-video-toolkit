@@ -45,6 +45,51 @@ can hide a finger spike or a whole arm passing through a shirt.
   two percent of body height to spare left it intact. All six thighs ended within 8.2 degrees of
   level facing forward. The coat still went through the seat. A grey board makes that fault easy to see.
 
+## When the sleeve gets neck weight
+
+Start by adding up the weights. If they are sound, look at the ends of the
+most stretched edges in the pose that failed. Inspect the copied weights as
+well as the final ones. The shoulder blend protects points with at least
+one percent on the neck. The final skin pass can then remove all that neck
+weight, leaving a fixed patch of sleeve beside the part that bends.
+
+In the fitted laptop scene the shoulder tore as the hand reached for the lid.
+The two worst edges touched points with 4.95 and 6.17 percent of their weight
+on the neck before the blend and zero after it. Correcting a shortfall on the
+fingers left the stretch at 4.05. Widening the blend from 0.35 to 0.45 sleeve
+thicknesses gave 4.02. Both exceed the limit of four. The warning used to round both readings
+to 4.0. It now shows the two decimals from the skin report.
+
+With `"use_fitted_collar": true` the solver measures the final collar before
+blending the shoulders and uses it again for the neck. If a texture seam
+splits a point, a collar weight of at least one percent on either copy protects
+both. Preserve the weights on each protected copy when writing them back.
+On a test strip a shared row incorrectly gave an untouched point 25 percent
+of the arm weight from its twin. On the laptop reach the new boundary
+released 593 sleeve points. The stretch fell to 3.56 and the dent
+from 3.3 to 2.9 degrees. We left the blend width and the test limits unchanged.
+
+We tested five more bodies in Blender 5.3.0. For the sleeve we measured edges
+longer than 2 mm with neither end on the head or collar. The midpoint had to be
+within 0.72 upper arm lengths of either shoulder. The figure is the 99.9th
+percentile of posed length divided by resting length. The scene check measures
+the whole body.
+
+| Body | Sleeve on a reach across, before | After | Worst whole body reading, before | After |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 6.96 | 6.96 | 6.90 | 6.90 |
+| 2 | 3.68 | 2.88 | 2.87 | 2.87 |
+| 3 | 5.62 | 5.57 | 5.54 | 5.54 |
+| 4 | 4.54 | 3.88 | 4.28 | 4.28 |
+| 5 | 6.35 | 4.40 | 4.92 | 4.12 |
+
+The whole body column takes the worst of standing, arms up, reaching across
+and sitting. The sleeve improved on three reaches by at least 0.6. A better
+reach can still leave an arm raise outside the limit. On body 3 the count of
+sleeve edges over four, added across the poses, went from 490 to 498. Keep
+the switch off by default. Check the paint and height of the collar before
+using it and inspect every pose the scene needs.
+
 ## Hands, wrists and elbows
 
 For a flat hand with four joined but distinct fingertips and a separate thumb, three narrow cuts

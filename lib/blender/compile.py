@@ -1305,7 +1305,7 @@ def main():
             said_skin.append(f'{skin["leg_above_hips"]} vertices above the hips move with a leg, so a hem or waistband '
                              f'tears into spikes when the thighs bend: fit the model again (blender_render.py fit)')
         if skin["stretch"] > SKIN_LIMITS["stretch"]:
-            said_skin.append(f'the skin stretches {skin["stretch"]:.1f}x at {(skin["frame"] - 1) / tl.fps:.2f} s: '
+            said_skin.append(f'the skin stretches {skin["stretch"]:.2f}x at {(skin["frame"] - 1) / tl.fps:.2f} s: '
                              f'the fit\'s weights pull vertices apart')
         # (a fit made before "arm_on_chest" was the default reads 12 to 19 here: see docs/blender/characters.md,
         # the round on "jaggy")
