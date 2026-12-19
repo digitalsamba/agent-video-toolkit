@@ -85,3 +85,9 @@ Keep the original scene frame rate and unit frame step. Declare every camera cut
 For the six-frame example above, the two shots cover 1–3 and 4–6. Prepare a new job with `"frames": [1, 3, 4, 6]` added to the config. Run the reference as before and use `batch_demo assemble "$job" --hold 2` with that new job path. The local output is `film-hold-2.mp4`. Its six frames show poses 1, 1, 3, 4, 4, 6. The score and frame rate stay on the original timeline. For threes, request 1 and 4 and use `--hold 3`.
 
 This option holds the entire picture, including camera motion. Use it only when the motion is designed for that cadence. Missing, extra or off-beat poses fail validation. Default assembly still requires all frames. Clip export requires whole shots without holds.
+
+### Vary the length of a hold
+
+For a six-frame film with a cut between frames 3 and 4, request `"frames": [1, 2, 4]` in a fresh job. Render those three poses. Save `[1, 2, 3]` in a local file called `lengths.json`. Run `batch_demo assemble "$job" --hold-lengths lengths.json`. The output `film-variable.mp4` shows poses 1, 2, 2, 4, 4, 4. With a controller journal the filename also includes a unique suffix.
+
+Each positive integer counts the number of frames to show its pose, including the first frame. The counts must land exactly on each requested pose, include the first frame of every shot and cover the full film. The command rejects a hold across a cut. A long pause freezes the whole image while the score continues. Keep the timing file with the shot list. Use this option alone or with `--journal`. It cannot be combined with `--hold` or `--clips`.

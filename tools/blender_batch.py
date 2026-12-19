@@ -280,8 +280,11 @@ def add_parser(sub):
         if op == "cancel":
             parser.add_argument("--journal", help="cancel a supervised marketplace job by UUID")
         if op == "assemble":
-            parser.add_argument("--hold", type=int, choices=(1, 2, 3), default=1,
+            timing = parser.add_mutually_exclusive_group()
+            timing.add_argument("--hold", type=int, choices=(1, 2, 3), default=1,
                                 help="film only, repeat each pose for this many frames, restarting at cuts")
+            timing.add_argument("--hold-lengths", metavar="FILE",
+                                help="film only, JSON array of frame counts in requested pose order")
             parser.add_argument("--clips", action="store_true")
             parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
@@ -440,6 +443,12 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "assemble":
+            lengths = None
+            if args.hold_lengths is not None:
+                lengths = read(args.hold_lengths)
+                if not isinstance(lengths, list):
+                    raise ValueError("Expected a JSON array of hold lengths")
         if args.action == "submit":
             from blender_submit import submit
 
@@ -538,7 +547,8 @@ def main(args):
                             db.db.backup(snapshot.db)
                             db.db.rollback()  # Release the read lock before decoding and encoding.
                             result = dict(output=str(assemble(
-                                snapshot, job, path.parent, clips=args.clips, store=store, hold=args.hold
+                                snapshot, job, path.parent, clips=args.clips, store=store, hold=args.hold,
+                                lengths=lengths,
                             )))
                     elif args.action == "logs":
                         db.row(args.job)
@@ -613,7 +623,8 @@ def main(args):
                         for row in db.db.execute("SELECT * FROM events WHERE job=? ORDER BY seq", (key,))
                     ]
                 elif args.action == "assemble":
-                    result = dict(output=str(assemble(db, job, root, clips=args.clips, hold=args.hold)))
+                    result = dict(output=str(assemble(db, job, root, clips=args.clips, hold=args.hold,
+                                                     lengths=lengths)))
                 else:
                     if args.action == "cancel":
                         db.cancel(key)

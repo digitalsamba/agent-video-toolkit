@@ -242,6 +242,12 @@ class DistributedTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
 class ControllerPlaybackTests(unittest.TestCase):
     def test_controller_hold_playback(self):
+        self.check_playback([1, 3, 4, 6], [1, 1, 3, 4, 4, 6])
+
+    def test_controller_variable_playback(self):
+        self.check_playback([1, 2, 4], [1, 2, 2, 4, 4, 4], lengths=[1, 2, 3])
+
+    def check_playback(self, poses, expected, lengths=None):
         import argparse
         from contextlib import closing, redirect_stdout
         import io
@@ -264,7 +270,7 @@ class ControllerPlaybackTests(unittest.TestCase):
             checks["shots"][0]["frames"] = [1, 3]
             checks["shots"][1]["frames"] = [4, 6]
             data["settings"]["depth"] = 8
-            job = RenderJob.resolve(**data, frames=[1, 3, 4, 6])
+            job = RenderJob.resolve(**data, frames=poses)
             score = [{"from": 0, "to": 0.25, "mood": "calm"}]
             (root / "job.json").write_text(json.dumps(job.to_dict()))
             (root / "checks.json").write_text(json.dumps(checks))
@@ -286,17 +292,30 @@ class ControllerPlaybackTests(unittest.TestCase):
 
             parser = argparse.ArgumentParser()
             add_parser(parser.add_subparsers())
+            timing = ["--hold", "2"]
+            if lengths is not None:
+                path = store / "lengths.json"
+                path.write_text(json.dumps(lengths))
+                timing = ["--hold-lengths", str(path)]
             args = parser.parse_args(["batch", "assemble", str(root / "job.json"),
-                                      "--journal", str(journal), "--hold", "2"])
+                                      "--journal", str(journal), *timing])
             with redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(main(args), 0)
             film = Path(json.loads(output.getvalue())["output"])
+            if lengths is not None:
+                self.assertTrue(film.name.startswith("film-variable-"))
+                for bad in (None, {}, [1, 3, 2]):
+                    path.write_text(json.dumps(bad))
+                    with redirect_stdout(io.StringIO()) as failure:
+                        self.assertEqual(main(args), 2)
+                    self.assertIn("error", json.loads(failure.getvalue()))
+                self.assertEqual(list(root.resolve().glob("film*.mp4")), [film])
             raw = subprocess.check_output([
                 "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", film, "-pix_fmt", "gray", "-f", "rawvideo", "-"
             ])
             size = 96 * 64
             self.assertEqual(len(raw), 6 * size)
-            for i, pose in enumerate([1, 1, 3, 4, 4, 6]):
+            for i, pose in enumerate(expected):
                 frame = raw[i * size:(i + 1) * size]
                 self.assertAlmostEqual(sum(frame) / size, 36 * pose, delta=4, msg=f"frame {i + 1}")
             streams = json.loads(subprocess.check_output([
@@ -338,6 +357,11 @@ class AssemblyTests(unittest.TestCase):
                     assemble(db, job, root, clips=True, hold=2)
                 film = assemble(db, job, root, hold=2)
                 self.assertEqual(film.name, "film-hold-2.mp4")
+                with self.assertRaisesRegex(ValueError, "film assembly"):
+                    assemble(db, job, root, clips=True, lengths=[2, 1, 2, 1])
+                variable = assemble(db, job, root, lengths=[2, 1, 2, 1])
+                self.assertEqual(variable.name, "film-variable.mp4")
+                self.assertTrue(variable.is_file())
                 import subprocess
                 streams = json.loads(subprocess.check_output(
                     ["ffprobe", "-v", "error", "-show_streams", "-of", "json", film]
@@ -586,3 +610,18 @@ class HeldPoseTests(unittest.TestCase):
         for hold in (0, 4, True, 2.0):
             with self.assertRaises(ValueError):
                 film_sources(pic, [1, 3, 4, 6], 7, hold)
+
+    def test_variable_holds(self):
+        from blender_dispatch import film_sources
+
+        pic = dict(alpha=False, shots=[dict(frames=[1, 5]), dict(frames=[6, 8])])
+        poses = [1, 5, 6]
+        self.assertEqual(film_sources(pic, poses, 8, 1, lengths=[4, 1, 3]), [1, 1, 1, 1, 5, 6, 6, 6])
+        with self.assertRaisesRegex(ValueError, "boundary"):
+            film_sources(pic, [1, 5, 7], 8, 1, lengths=[4, 2, 2])
+        for bad in ([], [5, 3], [4, 1, 2], [4, 2, 3], [4, True, 3], [4, 1.0, 3],
+                    [4, 0, 4], [-1, 6, 3], [3, 2, 3], [4, "1", 3], {"a": 8}):
+            with self.subTest(lengths=bad), self.assertRaises(ValueError):
+                film_sources(pic, poses, 8, 1, lengths=bad)
+        with self.assertRaises(ValueError):
+            film_sources(pic, poses, 8, 2, lengths=[4, 1, 3])

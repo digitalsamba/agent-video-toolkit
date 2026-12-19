@@ -98,25 +98,42 @@ def dispatch(db, job, outputs, workers, *, reference=False, persistent=True):
     return db.status(key)
 
 
-def film_sources(picture, frames, total, hold):
+def film_sources(picture, frames, total, hold, *, lengths=None):
     """Validate every requested pose before repeating it within its own shot."""
     if type(hold) is not int or hold not in (1, 2, 3):
         raise ValueError("Hold must be 1, 2 or 3")
     if picture["alpha"] or total != picture["shots"][-1]["frames"][1]:
         raise ValueError("Film requires an opaque complete timeline")
+    if lengths is not None:
+        if hold != 1 or not isinstance(lengths, list) or len(lengths) != len(frames):
+            raise ValueError("Provide one explicit hold length per pose instead of a fixed hold")
+        if any(type(n) is not int or n < 1 for n in lengths) or sum(lengths) != total:
+            raise ValueError("Hold lengths must be positive integers covering the full timeline")
     sources = []
+    index = 0
     for shot in picture["shots"]:
         start, end = shot["frames"]
         if shot.get("built_only"):
             raise ValueError("Film requires an opaque complete timeline")
-        for pose in range(start, end + 1, hold):
-            sources.extend([pose] * min(hold, end - pose + 1))
+        pose = start
+        while pose <= end:
+            if lengths is None:
+                count = min(hold, end - pose + 1)
+            else:
+                if index >= len(frames) or frames[index] != pose:
+                    raise ValueError("Hold lengths do not match the requested pose numbers")
+                count = lengths[index]
+                if count > end - pose + 1:
+                    raise ValueError("A hold cannot cross a shot boundary")
+                index += 1
+            sources.extend([pose] * count)
+            pose += count
     if list(dict.fromkeys(sources)) != frames:
         raise ValueError("Film requires an opaque complete timeline at the requested hold")
     return sources
 
 
-def assemble(db, job, root, *, clips=False, store=None, hold=1):
+def assemble(db, job, root, *, clips=False, store=None, hold=1, lengths=None):
     """Only assemble complete shots. A silent or sparse test must not replace a full film."""
     outputs = Outputs(store if store is not None else root, job)
     doc = job.to_dict()
@@ -132,7 +149,7 @@ def assemble(db, job, root, *, clips=False, store=None, hold=1):
     ):
         raise ValueError("Assembly metadata mismatch")
     if clips:
-        if hold != 1:
+        if hold != 1 or lengths is not None:
             raise ValueError("Held poses require film assembly")
         selected = set(doc["frames"])
         wanted = []
@@ -144,7 +161,7 @@ def assemble(db, job, root, *, clips=False, store=None, hold=1):
                     raise ValueError("Clips require whole shots")
                 wanted.append(shot["id"])
     else:
-        sources = film_sources(picture, doc["frames"], checks["frames"], hold)
+        sources = film_sources(picture, doc["frames"], checks["frames"], hold, lengths=lengths)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp)
         rows = outputs.sequence(db, stage / "frames")
@@ -215,6 +232,8 @@ def assemble(db, job, root, *, clips=False, store=None, hold=1):
             if int(frames) != len(sources):
                 raise ValueError("Encoded frame count mismatch")
             stem = "film" if hold == 1 else f"film-hold-{hold}"
+            if lengths is not None:
+                stem = "film-variable"
             target = root / (f"{stem}.mp4" if store is None else f"{stem}-{uuid4().hex}.mp4")
             os.replace(final, target)
     return target
