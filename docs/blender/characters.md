@@ -121,24 +121,28 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    them (two came in at 0.98 and 1.26). A model painted nearer to life does not: one had eyes 32 by 15 mm with
    the lid over 13% of the iris, and the rig put 40 by 30 mm white ovals with a bare iris over them (2.0).
    For that kind of face put `"paint": "keep"` in the fit's `face`. The fitted face uses the model's
-   paint. The moving parts can differ from the original even at rest. For an inward stare, try
-   `"centre_gaze": true` in the same object and [check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
-   Leave it off for an intentional near focus.
+   paint. The moving parts can differ from the original even at rest. The fit handles the eyes,
+   brows and lips separately.
 
-   - each eye is a thin patch 0.6 mm over the painted one, shaded with the body's own normals. It draws the
+   - Each eye is a thin patch 0.6 mm over the painted one, shaded with the body's own normals. It draws the
      white with the iris painted out, the painted iris as a disc that slides inside the opening for a glance,
      and a lid in the skin's colour that comes down from the painted lid line for a blink or a wink, its lash
      line ending along the whole of the lower lid. The same controls move it that move the rig's eyes, so no
-     verb changes;
-   - the brows stay painted and ride the skin: two shapes in the head for each lift and tilt the forehead over
-     the eye, driven by the brow control;
-   - the lips stay painted and smile shut (the head's smile and frown shapes move them), and they are the lips
+     verb changes.
+   - The brows stay painted and ride the skin: two shapes in the head for each lift and tilt the forehead over
+     the eye, driven by the brow control.
+   - The lips stay painted and smile shut (the head's smile and frown shapes move them), and they are the lips
      of the open mouth too. The fit reads the line where they meet as a curve across the mouth, and the jaw
      takes the whole lower lip down from just under that line, so the painted lips part. Behind them goes only
      the dark of the mouth and a band of upper teeth, lying on the strip of skin the jaw stretches and moved by
      the same shapes as the head, so it covers that strip from any side. `happy` is a closed smile on such a
      face; teeth come into sight once the lips are well apart (`grin`, `shocked`, speech). A round mouth
      (`shocked`, an o in speech) draws the painted lips in with a `pucker` shape in the head.
+
+   For an inward stare, try
+   `"centre_gaze": true` in the same object and [check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
+   Leave it off for an intentional near focus.
+
    What it cannot do: the eyes open no wider than they were painted (`shocked` is brows and mouth); the shut
    lid is one flat skin colour, right for a blink and plain in a held close-up; a soft painted brow cannot be
    lifted off its skin as a part of its own (cut out by colour it took the lid's crease with it on one face
