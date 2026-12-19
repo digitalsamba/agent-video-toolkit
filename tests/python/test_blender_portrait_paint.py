@@ -180,6 +180,17 @@ class PortraitPaintTests(unittest.TestCase):
                     np.testing.assert_array_equal(row[col], [140, 90, 60])
             self.assertLessEqual(np.abs(np.diff(out[:, 560].astype(float), axis=0)).max(), 6)
 
+    def test_clothing_sample_protects_similar_sleeves(self):
+        for sleeve in ([149, 115, 62], [211, 135, 105], [199, 101, 57]):
+            self.input[:, :64] = sleeve
+            fit = dict(self.fit, clothes={"colours": [np.array(sleeve) / 255.0]})
+            p = self.p.copy()
+            p[:, 2] -= 0.18
+            # The shirt and the open neck occupy adjacent texels.
+            out, _ = self.apply(fit=fit, vertices=p)
+            np.testing.assert_array_equal(out[65, 63], sleeve)
+            np.testing.assert_array_equal(out[65, 64], [140, 90, 60])
+
     def test_invariant_to_triangle_order_and_repeatable_weathering(self):
         ordered, c1 = self.apply(age=34, weathered=True)
         reversed_, c2 = self.apply(age=34, weathered=True, facets=self.t[::-1])

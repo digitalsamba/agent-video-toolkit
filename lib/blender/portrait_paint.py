@@ -157,6 +157,18 @@ def _shade(rgb, xyz, fit, profile, source, wanted, age, weathered, toy):
         * (1 - _ramp(1.38, 1.9, level))
         * skin_area
     )
+    # A tan sleeve can fall inside the broad match for darkening a face.
+    # Where the sampled costume fits better than skin, leave it in place.
+    # Do this below the jaw, so clothing samples cannot erase facial detail.
+    for swatch in fit.get("clothes", {}).get("colours", []):
+        cloth = np.asarray(swatch, float)
+        if cloth.sum() <= 0:
+            continue
+        colour = np.linalg.norm(
+            rgb / np.maximum(rgb.sum(1, keepdims=True), 0.001) - cloth / cloth.sum(), axis=1
+        )
+        prefer_cloth = _ramp(0, 0.025, match - colour) * (1 - _ramp(chin, chin + 0.40, z))
+        alpha *= 1 - prefer_cloth
     # White rims and eyes can sit near a pale swatch in chromaticity.
     neutral = np.linalg.norm(source / source.sum() - 1 / 3)
     alpha *= 1 - _ramp(0.68 * neutral, 0.96 * neutral, match)

@@ -370,6 +370,12 @@ on three scales. With no shoulder joint, only the lower arm and hand are covered
 Check bare shoulders, deep necklines and clothing close in colour to the skin by eye.
 The mask does not attempt to colour exposed legs or the whole torso.
 
+Check the whole figure after a change to the head. In one test a tan jacket became
+olive near the arms. Compare the colour proportions with the fitted clothing samples
+in `fit["clothes"]["colours"]` below the jaw. Fade the correction where a sample
+explains the colour better than skin. This kept the jacket tan. Identical swatches
+cannot distinguish fabric from skin.
+
 A soft edge of painted eyeliner can tint a colour sampled immediately above an eye.
 For a kept painted face, set `fit["face"]["lid_colour"] = finish["target"]` before
 fitting the new texture. The lid colour follows the new swatch on both sides,
