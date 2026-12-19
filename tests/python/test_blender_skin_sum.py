@@ -1,4 +1,4 @@
-"""Check the head and collar blend with real Blender vertex groups."""
+"""Check fitted weights in Blender near the collar and on grafted hands."""
 
 from pathlib import Path
 import shutil
@@ -32,6 +32,35 @@ for v, expected in zip(body.data.vertices, fraction, strict=True):
         case.assertEqual(len(weights), 1)
 case.assertAlmostEqual(groups[0].weight(7), 0.6, delta=1e-6)
 """
+        self._probe(scene)
+
+    def test_grafted_hand_keeps_the_ratios_after_pruning(self):
+        scene = """
+import sys
+import unittest
+import numpy as np
+
+sys.path.insert(0, "lib/blender")
+from hands import _hand_weights
+
+case = unittest.TestCase()
+original = {
+    "fore": np.array([0.4995, 0.0004, 0.0]),
+    "hand": np.array([0.4995, 0.7497, 0.9988]),
+    "index.a": np.array([0.001, 0.2499, 0.0012]),
+}
+kept = _hand_weights(original)
+np.testing.assert_allclose(sum(kept.values()), 1, atol=1e-7)
+np.testing.assert_allclose(kept["fore"], [0.5, 0, 0])
+np.testing.assert_allclose(kept["hand"], [0.5, 0.75, 0.9988])
+np.testing.assert_allclose(kept["index.a"], [0, 0.25, 0.0012])
+case.assertEqual(original["index.a"][0], 0.001)
+with case.assertRaisesRegex(ValueError, "no usable"):
+    _hand_weights({"hand": np.array([1.0, 0.0009])})
+"""
+        self._probe(scene)
+
+    def _probe(self, scene):
         result = subprocess.run(
             [
                 shutil.which("blender"),

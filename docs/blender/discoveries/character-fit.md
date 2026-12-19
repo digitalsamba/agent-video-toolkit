@@ -98,6 +98,25 @@ the refitted lecture model. The first would restrict a safe turn. The second wou
 let the cuff stretch too far. Keep checks for finger spikes and bent wrists in the
 actual poses as well.
 
+### Keep a full share of weight on each finger
+
+Inspect the fitted mesh again after grafting the hands. The earlier check on the
+body alone misses the new vertices. A cutoff of 0.001 per bone at the graft dropped
+small shares from the hand, fingers and forearm. The smallest total in four fits
+was 0.99839. Keep the cutoff and divide the remaining weights at each vertex by
+their sum before joining the meshes. Preserve the ratios and reject an empty set.
+
+For a comparison in Blender 5.3.0 we fitted four bodies twice with the same inputs,
+tool versions and thread count. Before the change 1,881 vertices fell below 0.9999.
+Afterwards every total was within a millionth of one. The resting vertex positions,
+edges and measured wrist limits matched. Across fourteen hand shapes on each body
+the largest movement between the two runs was below 0.001 mm.
+
+Check the mesh order before subtracting vertex positions. An earlier set of fits
+had different edge lists. Comparing by index suggested a change of 19 cm. Measuring
+nearest vertices in both directions found differences up to 3.4 mm, also present
+when refitting with the original code. Use matched runs to isolate a small change.
+
 ### Spread the turn over a bare wrist
 
 When an exposed wrist creases where a fitted hand meets the arm, try

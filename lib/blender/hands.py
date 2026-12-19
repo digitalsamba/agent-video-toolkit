@@ -767,6 +767,15 @@ def flatten(piece, centre: Vector, radius: float) -> int:
     return int(loose.sum())
 
 
+def _hand_weights(weights):
+    """Keep the original cutoff and split a whole vertex among the surviving bones."""
+    kept = {name: np.where(values > 1e-3, values, 0.0) for name, values in weights.items()}
+    totals = np.sum(list(kept.values()), axis=0, dtype=np.float64)
+    if not np.all(np.isfinite(totals) & (totals > 0)):
+        raise ValueError("A hand vertex has no usable bone weights")
+    return {name: values / totals for name, values in kept.items()}
+
+
 def graft(body, donor, src: dict, faces: int = 9000, scale: float | None = None, tuck: float = 0.012,
           lumps=(), hue_tol: float = 0.1, donor_hue_tol: float | None = None, light: float = 0.0,
           donor_light: float | None = None, side_from_arm: bool = False):
@@ -854,9 +863,9 @@ def graft(body, donor, src: dict, faces: int = 9000, scale: float | None = None,
         piece.data.transform(m)
         piece.data.update()
         piece.name = "hand_" + sd
-        for name, w in found["weights"].items():
+        for name, w in _hand_weights(found["weights"]).items():
             group = piece.vertex_groups.new(name=f"{name}.{sd}")
-            for i in np.nonzero(w > 1e-3)[0]:
+            for i in np.nonzero(w > 0)[0]:
                 group.add([int(i)], float(w[i]), "REPLACE")
         spin = turn.to_3x3()
         if lumps:

@@ -220,6 +220,7 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    sleeve or inside the hand, and then the sleeve folds where there is no joint. A nub the generator left on a
    hand is smoothed flat with `"smooth": [[along, out_of_palm, across, radius]]`, in cm on the fitted hand from
    the middle of the knuckle row (the back of the hand is negative out of the palm).
+   [Check the weight totals after joining the hands](discoveries/character-fit.md#keep-a-full-share-of-weight-on-each-finger).
    **Try the body's own hands first.** When the body's fingers are apart (a cloakless A-pose from Meshy came
    that way), name the body's own model as the hands model: `"hands": {"model": "body.glb"}`. It costs no
    generation, the skin already matches, and the hands are the right size. The fit cuts them off, gives every
