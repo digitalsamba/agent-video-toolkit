@@ -142,6 +142,8 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    For an inward stare, try `"centre_gaze": true` in the fit's `face` alongside `"paint": "keep"`.
    [Check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
    Leave it off for an intentional near focus.
+   To send a reviewer a fitted character with its eyes, lighting and camera angles,
+   [save an assembled portrait](discoveries/character-fit.md#save-an-assembled-portrait).
 
    What it cannot do: the eyes open no wider than they were painted (`shocked` is brows and mouth); the shut
    lid is one flat skin colour, right for a blink and plain in a held close-up; a soft painted brow cannot be

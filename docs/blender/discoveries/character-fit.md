@@ -406,3 +406,48 @@ folds and weathering won seven times and tied once. A long line on a short cheek
 hook at the inner eye were too strong. Taper both ends of a smile line and fade out the
 lower fold before the bridge of the nose. A threshold on a wave pattern left scratches
 where small freckles were intended. Use soft, separate dots in face coordinates.
+
+## Save an assembled portrait
+
+A fitted body may have part of its face painted out. The rig puts the eyes and other
+moving parts back when the character joins the scene. For a reviewer, save a copy
+after assembling the face and lighting it. Keep the fitted body for the compiler.
+
+Start a disposable still scene in Blender. Use one unparented camera with a fixed
+lens, XYZ rotation and no animation or constraints. Hold the pose throughout the
+views. In the example the face looks along negative Y and the head is centred at
+`(0, 0, 1.5)`. Adjust the distance to frame it. Run from the toolkit root.
+
+```python
+from math import cos, radians, sin
+from mathutils import Vector
+from lib.blender.portrait_file import save_portrait
+
+centre = Vector((0, 0, 1.5))
+views = []
+for name, degrees in [("Front", 0), ("Three quarters", 40), ("Profile", 90)]:
+    a = radians(degrees)
+    location = centre + Vector((sin(a), -cos(a), 0.06))
+    rotation = (centre - location).to_track_quat("-Z", "Y").to_euler()
+    views.append((name, location, rotation))
+save_portrait("portrait.blend", views)
+```
+
+The helper changes the open scene. It packs ordinary file textures and binds one
+camera per frame starting at the current frame. The first view uses the existing
+camera. The others share its lens. An occupied marker track, linked data or an
+existing destination stops the export. For a match to a sheet, collect
+`camera.location.copy()` and `camera.rotation_euler.copy()` after framing each
+still. A live reference can follow the last camera move.
+
+We tried rejecting every scene with a library record. That stopped three exports
+on a rented worker before a single file came back. In Blender 5.3.0 even appending
+local data left a record with a positive user count. Inspect `library.users_id`
+for actual linked data. Exercise both cases with a small local model first.
+
+Reopen the copy with automatic scripts disabled, out of reach of the inputs.
+Step through the markers and check the active camera, lens, face pieces and packed
+images. With twelve characters we checked six cameras per file. Compare the
+render of each view against its original at full size. The material preview can
+differ from the render. This procedure assumes a held pose and ordinary still
+textures. It does not collect simulations, movie textures or external caches.
