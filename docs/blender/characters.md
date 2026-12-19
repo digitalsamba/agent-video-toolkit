@@ -120,8 +120,11 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    which is a stare. A cartoon model passes: its painted eyes are round, wide open and the size the rig makes
    them (two came in at 0.98 and 1.26). A model painted nearer to life does not: one had eyes 32 by 15 mm with
    the lid over 13% of the iris, and the rig put 40 by 30 mm white ovals with a bare iris over them (2.0).
-   For that kind of face put `"paint": "keep"` in the fit's `face`. Nothing is erased, so at rest the face is
-   the model's own, texel for texel, and only what has to move is cut from the paint:
+   For that kind of face put `"paint": "keep"` in the fit's `face`. The fitted face uses the model's
+   paint. The moving parts can differ from the original even at rest. For an inward stare, try
+   `"centre_gaze": true` in the same object and [check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
+   Leave it off for an intentional near focus.
+
    - each eye is a thin patch 0.6 mm over the painted one, shaded with the body's own normals. It draws the
      white with the iris painted out, the painted iris as a disc that slides inside the opening for a glance,
      and a lid in the skin's colour that comes down from the painted lid line for a blink or a wink, its lash

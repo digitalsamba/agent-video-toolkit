@@ -249,8 +249,7 @@ off-centre glance under the same light.
 - Read each iris from the middle of its own opening. Where both sit towards the nose, slide
   them apart equally in fractions of the opening. This keeps the mean direction across eyes
   of different sizes. Stop at a slight convergence, the nearer centre or half an iris radius.
-  Missing measurements
-  and pairs looking to the same side receive no correction.
+  Missing measurements and pairs looking to the same side receive no correction.
 - The eye material needs a clean white behind the moving iris. An edge read from the dark
   centre left a second rim behind. Fill a wider area in the white's own shade. When white
   shows on only one side, a lid curve through it can cut off the foot of the iris. Use the
@@ -261,6 +260,24 @@ off-centre glance under the same light.
   These comparisons concern the resting eyes. They do not measure eyelid closure or expression.
 - The saved face records the two shifts in metres under `paint.rest_offsets`. Original measured
   eye positions still describe the source. Existing fits keep their original behaviour.
+
+Separate gaze direction from the quality of the eye surface. In a set of nine heads with
+painted eyes the correction moved eight pairs and left one alone. The six unlit pairs
+above were useful for comparing direction. In the lit close views a dark crescent remained
+next to an iris. On another head, a patch was large enough to look like a second pupil.
+A small preview hid it.
+
+1. Save and reload the fitted figure. Draw the front and both three-quarter views at the
+   size you intend to use. In this test the head filled most of a 640 by 640 image.
+2. Keep the same lens and lighting. Compare the original fit and the adjusted fit at full
+   size. For one comparison check where both eyes point. For another inspect each edge
+   for a second outline, a dark patch or a clipped iris. Repeat with a sideways glance
+   before relying on the result for movement.
+3. Keep the match to the description as a separate question. A blind reviewer preferred
+   the intended character in all 36 same-style pairs across three angles. A second crop
+   limited to the centre of each front view used a different alternative in the same style.
+   The same reviewer preferred the intended character in those twelve pairs too. Glasses
+   and facial hair can still identify a character with a damaged eye.
 
 ## Count both high and low weight totals
 
