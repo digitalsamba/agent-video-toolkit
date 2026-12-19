@@ -107,19 +107,23 @@ def _relief(q, profile, toy):
 
 
 def _arm_mask(xyz, fit):
-    """Restrict the body colour match to the forearms and hands on a model at rest."""
-    covered = np.zeros(len(xyz), bool)
+    """Follow both arms in the rest pose, including the upper arm when fitted."""
+    covered = np.zeros(len(xyz))
     for key, sign in (("joints", 1), ("joints_right", -1)):
         j = fit.get(key, fit.get("joints", {}))
         if not all(name in j for name in ("el", "wr", "tip")):
             continue
-        elbow, wrist, tip = np.array([j["el"], j["wr"], j["tip"]], float)
-        for anchor in (elbow, wrist, tip):
-            anchor[0] = fit.get("centre_x", 0) + sign * abs(anchor[0])
+        names = (["sh"] if "sh" in j else []) + ["el", "wr", "tip"]
+        path = np.array([j[name] for name in names], float)
+        path[:, 0] = fit.get("centre_x", 0) + sign * np.abs(path[:, 0])
+        elbow, wrist, tip = path[-3:]
         radius = max(0.38 * np.linalg.norm(elbow - wrist), 0.65 * np.linalg.norm(tip - wrist))
-        covered |= (_distance_to_segment(xyz, elbow, wrist) < radius) | (
-            _distance_to_segment(xyz, wrist, tip) < radius
-        )
+        if radius == 0:
+            continue
+        for start, end in zip(path, path[1:]):
+            distance = _distance_to_segment(xyz, start, end)
+            # A hard edge at the elbow shows through short sleeves.
+            covered = np.maximum(covered, 1 - _ramp(0.82 * radius, 1.28 * radius, distance))
     return covered
 
 
@@ -131,14 +135,15 @@ def _shade(rgb, xyz, fit, profile, source, wanted, age, weathered, toy):
     chin = profile["jaw"]["chin"]
     if chin is None:
         chin = (fit["face"]["chin"] - ref[2]) / unit
-    head = (np.abs(x) < max(2.3, fit["face"]["half_width"] / unit + 0.4)) & (z > chin - 0.90) & (z < 3.1)
-    # A horizontal cutoff below the chin made a hard line across open collars.
-    # Limit the extra reach to the neck and taper it through the shirt opening.
+    width = max(2.3, fit["face"]["half_width"] / unit + 0.4)
+    head = (1 - _ramp(width, width + 0.50, np.abs(x))) * (1 - _ramp(3.1, 3.6, z))
+    # Narrow the mask continuously from the jaw to the neck. A hard
+    # boundary on either side of the collar leaves a stripe on bare skin.
     shoulder = (fit.get("clothes", {}).get("below", ref[2] + (chin - 0.90) * unit) - ref[2]) / unit
     bottom = min(chin - 0.90, shoulder - 0.42)
     collar = _ramp(bottom - 0.70, bottom, z) * (1 - _ramp(0.95, 1.70, np.abs(x)))
-    collar *= 1 - _ramp(chin - 0.20, chin, z)
-    skin_area = np.maximum(head | _arm_mask(xyz, fit), collar)
+    blend = _ramp(chin - 0.90, chin, z)
+    skin_area = np.maximum(head * blend + collar * (1 - blend), _arm_mask(xyz, fit))
     match = np.linalg.norm(
         rgb / np.maximum(rgb.sum(1, keepdims=True), 0.001) - source / source.sum(), axis=1
     )
@@ -164,7 +169,7 @@ def _shade(rgb, xyz, fit, profile, source, wanted, age, weathered, toy):
     if toy:
         strength *= 0.79
     marks = np.zeros(len(xyz))
-    region = head & (alpha > 0.01) & (y < 0.56) & (z < 1.10) & (z > chin) & (np.abs(x) < 1.36)
+    region = (alpha > 0.01) & (y < 0.56) & (z < 1.10) & (z > chin) & (np.abs(x) < 1.36)
     if region.any():
         local = q[region]
         marks[region] = strength * _relief(local, profile, toy)

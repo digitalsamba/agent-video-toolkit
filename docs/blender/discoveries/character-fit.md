@@ -321,7 +321,7 @@ nothing about the age of a person in an image.
    each island, extend the colour difference by three texels to avoid a seam under filtering.
    A texel shared by distinct surfaces is ambiguous. Leave isolated conflicts alone and
    reject extensive overlap. An atlas tiled outside the unit square needs its own pass.
-3. Match skin by relative colour and brightness within the head and the two forearms.
+3. Match skin by relative colour and brightness around the head, neck and arms.
    Keep the variation in the original paint. A broad colour match when darkening can avoid
    a pale rim at a hairline. The same match when lightening washed out a blond beard.
    Tighten it for lightening and protect neutral whites. Hair, sleeves and glasses close
@@ -360,6 +360,15 @@ A fixed cutoff below the jaw left a horizontal line in three open collars. Exten
 match towards the shoulder height in `fit["clothes"]["below"]`. Narrow the mask across
 the upper chest and taper it at the bottom. In the unlit views a straight edge across
 each neck disappeared, while two closed collars stayed the same in the sample strip.
+
+Check the sides of a wide neckline as well as the centre. Extending just the middle
+of the neck left a step at the sides. Blend the full head width into the narrower
+neck from the jaw down. Follow the arms up to the shoulder where that joint is known.
+Fade the colour with distance from the bones. In a test on exposed arms, stopping at
+the elbow left a step of 70 in one eight-bit colour channel. We checked both transitions
+on three scales. With no shoulder joint, only the lower arm and hand are covered.
+Check bare shoulders, deep necklines and clothing close in colour to the skin by eye.
+The mask does not attempt to colour exposed legs or the whole torso.
 
 A soft edge of painted eyeliner can tint a colour sampled immediately above an eye.
 For a kept painted face, set `fit["face"]["lid_colour"] = finish["target"]` before

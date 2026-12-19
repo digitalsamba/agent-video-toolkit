@@ -143,6 +143,43 @@ class PortraitPaintTests(unittest.TestCase):
                 [210, 126, 84] if shoulder > -0.11 else [140, 90, 60],
             )
 
+    def test_skin_at_the_sides_of_an_open_collar(self):
+        for scale in (0.7, 1.0, 1.4):
+            p = self.p.copy()
+            p[:, 0] *= 2.8
+            p[:, 2] -= 0.18
+            painted, _ = self.apply(vertices=p * scale, profile=dict(self.profile, spacing=0.1 * scale))
+            # Both shoulders, including 1.3 and 2 eye spacings on either side.
+            for off in (0, 30, 46, 58):
+                for col in (63 - off, 64 + off):
+                    rows = painted[:, col].astype(float)
+                    self.assertLessEqual(np.abs(np.diff(rows, axis=0)).max(), 4)
+            np.testing.assert_array_equal(painted[0, 110], [140, 90, 60])
+            np.testing.assert_array_equal(painted[-1, 110], self.input[-1, 110])
+
+    def test_colour_crosses_elbows_and_fades_around_upper_arms(self):
+        # Slice through exposed arms on a standing figure. Keep the centre of
+        # the shirt and both sides of the strip beyond the hands unchanged.
+        for scale in (0.7, 1.0, 1.4):
+            ref = dict(sh=[0.22, 0, -0.5], el=[0.42, 0, -0.5], wr=[0.62, 0, -0.5], tip=[0.76, 0, -0.5])
+            fit = dict(self.fit, joints={key: np.array(pt) * scale for key, pt in ref.items()})
+            p = self.p.copy()
+            p[:, 0] *= 9
+            p[:, 1] = 0
+            p[:, 2] -= 0.475
+            image = np.full((120, 900, 3), [210, 126, 84], np.uint8)
+            out, _ = self.apply(
+                vertices=p * scale, image=image, fit=fit, profile=dict(self.profile, spacing=0.1 * scale)
+            )
+            row = out[60].astype(float)
+            self.assertLessEqual(np.abs(np.diff(row, axis=0)).max(), 6)
+            for x in (0, 449, 899):
+                np.testing.assert_array_equal(row[x], [210, 126, 84])
+            for on_arm in (110, 150, 210, 310, 380):
+                for col in (449 - on_arm, 450 + on_arm):
+                    np.testing.assert_array_equal(row[col], [140, 90, 60])
+            self.assertLessEqual(np.abs(np.diff(out[:, 560].astype(float), axis=0)).max(), 6)
+
     def test_invariant_to_triangle_order_and_repeatable_weathering(self):
         ordered, c1 = self.apply(age=34, weathered=True)
         reversed_, c2 = self.apply(age=34, weathered=True, facets=self.t[::-1])
