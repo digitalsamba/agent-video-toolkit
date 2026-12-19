@@ -511,3 +511,48 @@ images. With twelve characters we checked six cameras per file. Compare the
 render of each view against its original at full size. The material preview can
 differ from the render. This procedure assumes a held pose and ordinary still
 textures. It does not collect simulations, movie textures or external caches.
+
+### Keep render destinations separate when delivering scenes
+
+The helper sets `//renders/portrait-` as the prefix for the sequence. Blender
+resolves the two slashes from the folder that holds the open scene. Renaming
+the Blender files leaves that prefix in place. In a collection of twelve
+portraits with six views each, saving the scenes side by side gave 72 frames
+only six destinations. Rendering a second scene could overwrite the first.
+
+Put each scene and its settings in their own folder before making the archive.
+Open the extracted copies from a fresh directory. In Blender 5.3.0 this gave
+the same files 72 distinct destinations without changing a camera or a pixel.
+
+For these still sequences, check the paths before rendering. Run this in a fresh
+background Blender process with automatic scripts disabled. Set `collection` to
+the extracted directory. Opening a scene replaces the current one. The check
+compares paths within the collection and does not check for existing renders.
+
+```python
+from pathlib import Path
+import bpy
+
+collection = Path("portraits").resolve()
+scenes = sorted(collection.rglob("*.blend"))
+if not scenes:
+    raise ValueError(f"No Blender files under {collection}")
+
+destinations = {}
+for path in scenes:
+    result = bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False, use_scripts=False)
+    if "FINISHED" not in result:
+        raise RuntimeError(f"Could not open {path}")
+    scene = bpy.context.scene
+    for frame in range(scene.frame_start, scene.frame_end + 1, scene.frame_step):
+        filename = scene.render.frame_path(frame=frame)
+        output = Path(bpy.path.abspath(filename)).resolve()
+        if output in destinations:
+            raise ValueError(f"{path} frame {frame} shares {output} with {destinations[output]}")
+        destinations[output] = (path, frame)
+print(len(scenes), "scenes,", len(destinations), "distinct output files")
+```
+
+This checks the main output for each frame. Check any compositor file outputs
+separately. On a case-insensitive disk keep folder names distinct even when
+folded to lower case.
