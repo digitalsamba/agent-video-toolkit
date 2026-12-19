@@ -129,8 +129,8 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
      and a lid in the skin's colour that comes down from the painted lid line for a blink or a wink, its lash
      line ending along the whole of the lower lid. The same controls move it that move the rig's eyes, so no
      verb changes.
-   - The brows stay painted and ride the skin: two shapes in the head for each lift and tilt the forehead over
-     the eye, driven by the brow control.
+   - The brows stay painted on the skin. The brow control drives two shapes per brow to lift and tilt
+     the forehead over the eye.
    - The lips stay painted and smile shut (the head's smile and frown shapes move them), and they are the lips
      of the open mouth too. The fit reads the line where they meet as a curve across the mouth, and the jaw
      takes the whole lower lip down from just under that line, so the painted lips part. Behind them goes only
@@ -139,8 +139,8 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
      face; teeth come into sight once the lips are well apart (`grin`, `shocked`, speech). A round mouth
      (`shocked`, an o in speech) draws the painted lips in with a `pucker` shape in the head.
 
-   For an inward stare, try
-   `"centre_gaze": true` in the same object and [check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
+   For an inward stare, try `"centre_gaze": true` in the fit's `face` alongside `"paint": "keep"`.
+   [Check both eyes in the saved fit](discoveries/character-fit.md#a-forward-gaze-on-painted-eyes).
    Leave it off for an intentional near focus.
 
    What it cannot do: the eyes open no wider than they were painted (`shocked` is brows and mouth); the shut
