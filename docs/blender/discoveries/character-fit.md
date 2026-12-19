@@ -175,3 +175,50 @@ distance to the revised target.
 - When growing clothes from a body shell, smooth before cutting and restore sleeve length afterwards.
   Remove buried inner cloth away from exposed edges. Inspect cuffs, collars and hems after bending.
   A solid sheet from wrist to wrist in the source model may need a new model.
+
+## Read a generated face
+
+Start with the sentence and an unlit model. Record which details the sentence gives and keep the
+generator's choices for the rest. A request for round glasses says nothing about eye shape.
+Record an age range such as 50 to 59 as a range. A midpoint can set the strength of a painted
+fold, but it does not measure age. Keep the whole sentence with the source model in private.
+
+The small English vocabulary in [face_brief.py](../../../lib/blender/face_brief.py) recognises
+age words, several skin tones and common details of the face. Check the returned traits when a
+sentence uses different wording. It does not interpret relationships or complex negation. Its
+height is a measuring convention. The model maker supplies the geometry.
+
+```python
+from lib.blender.face_brief import model_prompt, request
+
+brief = request("A painter in her fifties with a narrow nose and wire glasses", "feature")
+print(brief["traits"], brief["from_model"])
+print(model_prompt(brief))
+```
+
+[face_profile.py](../../../lib/blender/face_profile.py) reads geometry back from the model with
+NumPy. Supply the original fit's face dictionary, vertex positions in metres, one unlit sRGB
+triple per vertex in the range 0 to 1 and a sample of skin in the same units. The body stands
+upright facing negative Y. The eye centres in the fit must run in order of increasing X.
+The sample can come from an exposed cheek or the hand. Inspect both where a glove, coloured
+light or a frame could contaminate it.
+
+```python
+import numpy as np
+from lib.blender.face_profile import measure
+
+profile = measure(fit["face"], points, colours, skin, mouth_source="landmarks")
+tip_metres = profile["origin"] + profile["spacing"] * np.asarray(profile["nose"]["tip"])
+```
+
+- The midpoint between the eyes fixes X and Z. Nearby cheeks set depth. Express the other
+  lengths in units of eye spacing so that a change in the model's height leaves them comparable.
+- On three toy heads the centre between the eyes missed the actual nose. Sample the front of
+  the skin below the eyes. Report width at half the projection from the cheeks. Missing support
+  leaves width or projection unknown.
+- A painted mask can end at white whiskers. Look below that break for the chin. Taking the
+  lowest point of the right colour picked up a coat button on one toy. The widest continuous
+  range of heights through the lower face kept the button out on all three.
+- Mark a mouth as `paint`, `landmarks`, `estimate` or `covered`. An estimated centre can guide a
+  rig while the real mouth stays hidden. An exposed width under a beard measures the visible
+  patch alone. Compare both profiles and the front before trusting the measurements.

@@ -1,0 +1,146 @@
+"""One brief and a synthetic face, with and without a visible lower face."""
+
+import json
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
+from face_brief import finish_settings, model_prompt, request
+from face_profile import measure
+
+
+class RequestTests(unittest.TestCase):
+    def test_explicit_and_unmentioned(self):
+        spec = request(
+            "An artist with a small nose, full lips, hooded eyes and a square jaw. Blue gloves.", "Feature"
+        )
+        for k, name in [("nose", "small"), ("mouth", "full"), ("lids", "hooded"), ("jaw", "square")]:
+            self.assertEqual(spec["traits"][k], name)
+        self.assertIn("brows", spec["from_model"])
+        self.assertIn("Blue gloves.", model_prompt(spec))
+        self.assertIsNone(spec["traits"]["age"])
+        self.assertFalse(spec["long_garment"])
+        settings = finish_settings(spec, [0.6, 0.4, 0.3])
+        self.assertEqual(settings["source"], settings["target"])
+        self.assertIsNone(settings["age"])
+
+    def test_known_styles(self):
+        for style in ["feature", "toy", "natural", "painterly"]:
+            self.assertEqual(request("A swimmer", style)["toy"], style == "toy")
+        for sentence, style in [("A painter", "photo"), ("  ", "toy")]:
+            with self.assertRaises(ValueError):
+                request(sentence, style)
+
+    def test_ages(self):
+        cases = [
+            ("in her thirties", [30, 39]),
+            ("in his 70s", [70, 79]),
+            ("about sixty-two", [62, 62]),
+            ("a 9-year-old", [9, 9]),
+            ("a child of 11", [11, 11]),
+            ("a teenage traveller", [13, 19]),
+            ("a parent of two", None),
+            ("a musician aged nineteen", [19, 19]),
+        ]
+        for text, age in cases:
+            with self.subTest(text=text):
+                self.assertEqual(request(text, "toy")["traits"]["age"], age)
+        self.assertTrue(request("about fifty", "toy")["approximate_age"])
+        self.assertFalse(request("fifty years old", "toy")["approximate_age"])
+
+    def test_skin_and_accessories(self):
+        spec = request(
+            "A weathered singer with dark brown skin in a light coat, wire glasses and a short beard",
+            "natural",
+        )
+        self.assertEqual(spec["traits"]["skin"], "dark brown")
+        self.assertTrue(spec["covered_lip"])
+        self.assertEqual(spec["traits"]["glasses"], "wire glasses")
+        self.assertTrue(finish_settings(spec, [1, 1, 1])["weathered"])
+        self.assertFalse(spec["long_garment"])
+        spec = request(
+            "A person with brown hair, no beard or moustache, without glasses, in a long coat", "toy"
+        )
+        self.assertFalse(spec["covered_lip"])
+        self.assertIsNone(spec["traits"]["skin"])
+        self.assertIsNone(spec["traits"]["glasses"])
+        self.assertTrue(spec["long_garment"])
+        self.assertEqual(request("A tan-skinned dancer", "feature")["traits"]["skin"], "tan")
+
+
+class ProfileTests(unittest.TestCase):
+    def setUp(self):
+        x, z = np.meshgrid(np.linspace(-1, 1, 81), np.linspace(-1.3, 1, 93))
+        y = 0.12 * x**2 - 0.30 * np.exp(-((x / 0.22) ** 2 + ((z + 0.32) / 0.16) ** 2))
+        points = np.c_[x.ravel(), y.ravel(), z.ravel()]
+        self.skin = np.array([0.78, 0.41, 0.26])
+        col = np.tile(self.skin, (len(points), 1))
+        self.points = points
+        self.colours = col
+        self.face = dict(
+            eyes=[[-0.5, 0], [0.5, 0]],
+            eye_size=[0.33, 0.27],
+            chin=-1.3,
+            mouth=[0, -0.8],
+            mouth_width=0.54,
+            half_width=1.1,
+        )
+
+    def test_surface_and_units(self):
+        for k in (0.09, 0.13, 0.21):
+            offset = np.array([0.29, 0.30, 1.3])
+            face = {name: np.asarray(v) * k for name, v in self.face.items()}
+            for name in ("eyes", "mouth"):
+                face[name] += offset[[0, 2]]
+            face["chin"] += offset[2]
+            result = measure(face, self.points * k + offset, self.colours, self.skin)
+            json.dumps(result, allow_nan=False)
+            self.assertAlmostEqual(result["spacing"], k)
+            self.assertAlmostEqual(result["jaw"]["chin"], -1.3)
+            self.assertAlmostEqual(result["mouth"]["width"], 0.54)
+            tip = result["nose"]["tip"]
+            self.assertAlmostEqual(tip[0], 0, delta=0.035)
+            self.assertAlmostEqual(tip[2], -0.32, delta=0.05)
+            self.assertGreater(result["nose"]["projection"], 0.2)
+            self.assertGreater(result["nose"]["width"], 0.1)
+            self.assertGreater(result["jaw"]["exposed_width"], 1)
+
+    def test_rim_whiskers_and_coat_button(self):
+        x, y, z = self.points.T
+        # A white stripe divides the mask and a separate skin-coloured button sits below the chin.
+        self.colours[(z < -0.5) & (z > -0.84)] = 1
+        self.colours[(np.abs(x) < 0.3) & (z > -0.22)] = 0.08
+        y[z > -0.22] -= 0.6
+        extra = np.tile([0, -0.2, -1.74], (300, 1))
+        result = measure(
+            dict(self.face, toy=True, chin=-0.5),
+            np.vstack([self.points, extra]),
+            np.vstack([self.colours, np.tile(self.skin, (len(extra), 1))]),
+            self.skin,
+            mouth_source="covered",
+        )
+        self.assertEqual(result["mouth"]["source"], "covered")
+        self.assertAlmostEqual(result["jaw"]["chin"], -1.3, delta=0.04)
+        self.assertAlmostEqual(result["nose"]["tip"][2], -0.32, delta=0.05)
+
+    def test_bad_evidence(self):
+        for config in [
+            dict(eyes=[[0, 0], [0, 0]]),
+            dict(eye_size=[0, 0.2]),
+            dict(mouth_width=float("nan")),
+            dict(chin=0.5),
+            dict(half_width=0),
+        ]:
+            with self.assertRaises(ValueError):
+                measure(dict(self.face, **config), self.points, self.colours, self.skin)
+        for colours in [
+            self.colours[:-1],
+            self.colours * np.nan,
+            self.colours * 255,
+            np.ones_like(self.colours),
+        ]:
+            with self.assertRaises(ValueError):
+                measure(self.face, self.points, colours, self.skin)
