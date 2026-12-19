@@ -86,10 +86,16 @@ Follow up on the simulated second creation failure test. Give it a temporary loc
 
 DELIVERED. Follow a shearwater through a continuous 45 second coastal flight. Check the changing height of the bird against the waves, the scale of the cliffs and continuity at render boundaries. Deliver a native UHD master with continuous sound and a Discord copy. Record cost, limits and a review without briefing the reviewer on how the images were made.
 
-[Delivery evidence](../../unreal/discoveries/borrowed-wind.md). The separate visual review remains blocked. Only send private frames to an external reviewer with explicit sharing permission. Reconcile both receipts before releasing the reservations.
+[Delivery evidence](../../unreal/discoveries/borrowed-wind.md). The separate visual review remains blocked. Only send private frames to an external reviewer with explicit sharing permission. Both receipts posted for a combined USD 1.149953.
 
 ## U16  The Living Coast
 
 DELIVERED. Six compositions over sixty seconds, native UHD at 24 fps. Start with a moving wildlife close up. Check continuous sound, real time cost, projection, archive and shutdown. USD 10 ceiling.
 
 See [production evidence](../../unreal/discoveries/living-coast.md) for the clean animation, one minute reveal, process reel and ten second sample. The live action ambition remains open.
+
+## U17  Gannet detail
+
+DELIVERED. Review the eyes, neck, wings and foot contact in the U16 launch against a matched revision. Preserve the edit and check at delivery resolution. USD 10 ceiling.
+
+See [matched results](../../unreal/discoveries/gannet.md). The requested Fable review remains blocked by subscription access.

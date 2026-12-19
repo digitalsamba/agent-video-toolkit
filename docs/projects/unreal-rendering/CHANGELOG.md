@@ -39,3 +39,5 @@
 19 December 2026. U15 delivered [The Borrowed Wind](../../unreal/discoveries/borrowed-wind.md). A second complete render replaced broken water patches. The 45 second flight has nine checked overlaps, a native UHD master, continuous stereo sound and a share copy under 20 MB. U14 billing reconciled.
 
 19 December 2026. U16 produced [The Living Coast](../../unreal/discoveries/living-coast.md) with a moving gannet rig, macro match cut, flight and flock reveal. The supporting edit uses a moving grid and a second score. Preserved ten UHD ranges and verified worker deletion.
+
+19 December 2026. U17 revisited the portrait and takeoff in [The Living Coast](../../unreal/discoveries/gannet.md). Added gaze changes, overlapping wing feathers, webbed feet and a ledge contact check. Reconciled U15 at USD 1.149953.

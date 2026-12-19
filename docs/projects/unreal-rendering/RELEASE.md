@@ -75,7 +75,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] UHD, HD and 720p each decoded to 1350 frames with identical audio. All nine joins checked. Both workers deleted, zero Pods remaining.
 - [x] Verified the private archive and matched 261 U15 files outside Python caches against the inventory.
 - [ ] Obtain an independent visual assessment. Fable contributed the treatment. The separate visual review could not be completed.
-- [ ] Reconcile both posted bills. Keep USD 1.82762 reserved against USD 10. Verify the native map reopens before reuse.
+- [x] U15 posted USD 1.149953 across both workers.
+- [ ] Verify the native map reopens before reuse.
 
 ## U16 The Living Coast
 
@@ -84,3 +85,9 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] Confirmed transfer of all ten production sequences and ten proofs. Confirmed deletion and zero Pods.
 - [ ] Reconcile the posted charge. Estimated USD 0.573845. Hold USD 0.91381. Verify native reopen before reuse.
 - [x] Verified the private archive and matched all 173 production and share files outside Python caches. UHD and share copies decoded. Both one minute edits fit the upload limit in their respective share versions.
+
+## U17 Matched wildlife revision
+
+- [x] [Production checks](../../unreal/discoveries/gannet.md) cover the gaze, neck, wing movement and ledge clearance. Verified UHD frame timing, unchanged picture outside the revision and identical compressed audio.
+- [x] The full film and paired comparison each fit the share limit. UHD QC passed. No cloud worker was required.
+- [ ] Independent visual assessment remains open. The Fable CLI could not access the subscription.
