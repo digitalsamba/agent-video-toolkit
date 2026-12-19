@@ -261,3 +261,12 @@ off-centre glance under the same light.
   These comparisons concern the resting eyes. They do not measure eyelid closure or expression.
 - The saved face records the two shifts in metres under `paint.rest_offsets`. Original measured
   eye positions still describe the source. Existing fits keep their original behaviour.
+
+## Count both high and low weight totals
+
+After fitting, add up the weights from deforming bones only. In twelve generated bodies no vertex
+exceeded 1.0001 but twelve vertices across three bodies fell below 0.9999. The lowest total was
+0.999812. A cutoff applied twice discarded small weights after the head mask blended the neck
+into the collar. Filter noise before normalising. Keep every positive weight in the final blend.
+The three affected fits then summed to one within a millionth. This small loss has a different
+cause from the earlier excess weights on the head.

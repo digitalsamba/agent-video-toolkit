@@ -1003,7 +1003,9 @@ def skin(body, head):
         for index in [g.group for g in v.groups]:
             body.vertex_groups[index].remove([v.index])
         for i, x in w.items():
-            if x > 1e-4:
+            # The input was filtered before normalising. A second cutoff after
+            # blending would lose part of the collar or the neck near either end.
+            if x > 0:
                 body.vertex_groups[i].add([v.index], x, "REPLACE")
     return unweighted
 
