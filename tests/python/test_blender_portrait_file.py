@@ -16,8 +16,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, "lib/blender")
-from portrait_file import save_portrait
+sys.path.insert(0, str(Path.cwd()))
+from lib.blender.portrait_file import save_portrait
 
 case = unittest.TestCase()
 root = Path(sys.argv[-1])

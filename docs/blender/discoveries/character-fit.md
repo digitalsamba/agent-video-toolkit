@@ -416,11 +416,17 @@ after assembling the face and lighting it. Keep the fitted body for the compiler
 Start a disposable still scene in Blender. Use one unparented camera with a fixed
 lens, XYZ rotation and no animation or constraints. Hold the pose throughout the
 views. In the example the face looks along negative Y and the head is centred at
-`(0, 0, 1.5)`. Adjust the distance to frame it. Run from the toolkit root.
+`(0, 0, 1.5)`. Adjust the distance to frame it. Start Blender from the toolkit root.
+If you opened Blender from the desktop, use the full path to the root in place of
+`Path.cwd()` below.
 
 ```python
+import sys
 from math import cos, radians, sin
+from pathlib import Path
 from mathutils import Vector
+
+sys.path.insert(0, str(Path.cwd()))
 from lib.blender.portrait_file import save_portrait
 
 centre = Vector((0, 0, 1.5))
