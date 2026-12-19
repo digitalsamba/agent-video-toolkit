@@ -142,6 +142,14 @@ class RequestTests(unittest.TestCase):
 
     def test_separate_negative_list(self):
         self.assertEqual(
+            request("A man with no hat, brown skin, blue or green eyes", "natural")["traits"]["skin"],
+            "brown",
+        )
+        self.assertTrue(
+            request("A man with no glasses, a short beard, black or brown hair", "natural")["covered_lip"]
+        )
+
+        self.assertEqual(
             request("A man, no hat, wire glasses, no beard or moustache", "natural")["traits"]["glasses"],
             "wire glasses",
         )
@@ -264,6 +272,8 @@ class ProfileTests(unittest.TestCase):
         reference = measure(dict(self.face, half_width=1.0), self.points, self.colours, self.skin)
         self.points[:, 0] *= 2.2
         wide = measure(dict(self.face, half_width=2.2), self.points, self.colours, self.skin)
+        self.assertAlmostEqual(wide["origin"][1], reference["origin"][1], delta=0.015)
+        self.assertAlmostEqual(wide["nose"]["tip"][1], reference["nose"]["tip"][1], delta=0.015)
         self.assertGreater(wide["jaw"]["exposed_width"], 4.0)
         self.assertAlmostEqual(wide["nose"]["projection"], reference["nose"]["projection"], delta=0.035)
         self.assertAlmostEqual(wide["nose"]["width"], 2.2 * reference["nose"]["width"], delta=0.08)
@@ -278,6 +288,11 @@ class ProfileTests(unittest.TestCase):
         face["eyes"] = [[-0.19, 0], [0.19, 0]]
         clipped = measure(face, self.points, self.colours, self.skin)
         self.assertIsNone(clipped["jaw"]["chin"])
+
+    def test_both_cheeks(self):
+        self.colours[self.points[:, 0] < 0] = 0
+        with self.assertRaisesRegex(ValueError, "both cheeks"):
+            measure(self.face, self.points, self.colours, self.skin)
 
     def test_bad_evidence(self):
         for config in [

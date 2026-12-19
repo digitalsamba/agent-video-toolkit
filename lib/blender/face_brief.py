@@ -86,15 +86,27 @@ def _age(text):
     return None, False
 
 
+# Allow comma lists of these complete nouns only. Do not infer negation across
+# unrelated descriptions or alternatives like "blue or green eyes".
+_ACCESSORY = (
+    r"(?:(?:a|an|big|short|long|trimmed|thin|thick|full|wire|round|square|rimless|"
+    r"gold|silver|black|white|grey|gray|brown) ){0,3}"
+    r"(?:beard|mo?ustache|glasses|spectacles|hat|cap|scarf|coat|apron|skirt|dress|robe)"
+)
+_EXCLUDED = re.compile(
+    rf"\b(?:no|without|not|never) {_ACCESSORY}(?:,\s*{_ACCESSORY})*"
+    rf",? (?:or|nor) {_ACCESSORY}\b"
+)
+
+
 def _positive(text, pattern):
-    """Carry a negative through an or-list, stopping at a new phrase."""
-    boundary = r"[.!?\x3b]|(?<!not )\b(?:but|with|in|who|wearing|and|holding)\b"
+    """Treat separate comma phrases independently except explicit lists of accessories."""
+    boundary = r"[,.!?\x3b]|(?<!not )\b(?:but|with|in|who|wearing|and|holding)\b"
+    lists = list(_EXCLUDED.finditer(text))
     for hit in re.finditer(r"\b(?:" + pattern + r")\b", text):
+        if any(m.start() <= hit.start() < m.end() for m in lists):
+            continue
         before = re.split(boundary, text[: hit.start()])[-1]
-        if "," in before:
-            tail = re.split(boundary + r"|\b(?:no|without|not|never)\b", text[hit.end() :], maxsplit=1)[0]
-            if not re.search(r"\b(?:or|nor)\b", before.rsplit(",", 1)[-1] + tail):
-                before = before.rsplit(",", 1)[-1]
         if not re.search(r"\b(?:no|without|not|never)\b", before):
             return hit[0]
     return None
@@ -192,7 +204,7 @@ def model_prompt(spec):
     }[spec["style"]]
     return " ".join(
         (
-            spec["sentence"].strip().rstrip(".") + ".",
+            spec["sentence"].strip().rstrip(".!?") + ".",
             look,
             "One complete standing figure facing forward. Feet apart and arms clear of the body.",
             "Eyes looking ahead. Even colour without cast shadows, highlights or a background.",

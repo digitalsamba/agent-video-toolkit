@@ -50,15 +50,26 @@ def _profile(points, colours, face, skin):
     neutral_distance = np.linalg.norm(chroma(skin) - 1 / 3)
     mask = (distance < min(0.09, 0.6 * neutral_distance)) & (light > 0.57) & (light < 1.53)
     x0, y0, z0 = p.T
-    cheeks = mask & (np.abs(x0) > 0.32) & (np.abs(x0) < 0.85) & (z0 < -0.28) & (z0 > -0.70)
-    if cheeks.sum() < 15:
-        raise ValueError("Too few skin points beside the nose")
+    across = x0 * span / float(face["half_width"])
+    cheeks = mask & (np.abs(across) > 0.38) & (np.abs(across) < 0.66) & (z0 < -0.28) & (z0 > -0.70)
+    if min(np.count_nonzero(cheeks & (x0 < 0)), np.count_nonzero(cheeks & (x0 > 0))) < 5:
+        raise ValueError("Need skin points on both cheeks")
     # Back of the head and neck can share the paint. Only use the near surface on each side.
-    front = np.percentile(y0[cheeks], 12)
+    sides = []
+    for sign in (-1, 1):
+        side = cheeks & (sign * x0 > 0)
+        side &= y0 <= np.percentile(y0[side], 2) + 0.45
+        if side.sum() < 3:
+            raise ValueError("Both cheeks must be visible from the front")
+        sides.append(np.percentile(y0[side], 12))
+        cheeks[(sign * x0 > 0) & ~side] = False
+    if abs(sides[1] - sides[0]) > 0.80:
+        raise ValueError("Check cheek depths and face direction")
+    front = float(np.mean(sides))
     p[:, 1] -= front
     mask &= y0 < 0.82
     centre = np.array([x, front * span, z])
-    return p, c, mask, centre, span
+    return p, c, mask, centre, span, cheeks
 
 
 def _nose(p, mask, toy, half_width):
@@ -97,7 +108,13 @@ def _jaw(p, mask, face, origin, span):
     if face.get("toy"):
         # Keep distinct bands below a moustache. A button can match skin but it
         # seldom spans both sides of the lower face.
-        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -3.2) & (y < 0.56)
+        # On a round head the cheeks sit well behind the chin. Exclude the
+        # neck using the central face just above the jaw as the reference.
+        middle = mask & (np.abs(x) > 0.32) & (np.abs(x) < 0.85) & (z > -0.70) & (z < -0.28)
+        if middle.sum() < 5:
+            return None, None
+        limit = min(0.68, np.percentile(y[middle], 12) + 0.56)
+        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -3.2) & (y < limit)
         indices = np.flatnonzero(lower)
         order = indices[np.argsort(z[indices])]
         bands = np.split(order, np.flatnonzero(np.diff(z[order]) > 0.13) + 1)
@@ -165,7 +182,7 @@ def measure(face, points, colours, skin, *, mouth_source="landmarks"):
     half = float(face["half_width"])
     if not np.isfinite(half) or half <= 0:
         raise ValueError("Check face width")
-    p, c, mask, origin, span = _profile(points, colours, face, skin)
+    p, c, mask, origin, span, cheeks = _profile(points, colours, face, skin)
     nose, width, depth = _nose(p, mask, face.get("toy"), half / span)
     chin, jaw_width = _jaw(p, mask, face, origin, span)
     eye_size = np.asarray(face["eye_size"], float) / span
@@ -177,15 +194,7 @@ def measure(face, points, colours, skin, *, mouth_source="landmarks"):
         raise ValueError("Check mouth dimensions")
     if mouth_source not in ("landmarks", "paint", "covered", "estimate"):
         raise ValueError("Unknown source of the mouth position")
-    cheeks = (
-        mask
-        & (np.abs(p[:, 0]) > 0.39)
-        & (np.abs(p[:, 0]) < 0.80)
-        & (p[:, 2] < -0.29)
-        & (p[:, 2] > -0.67)
-        & (p[:, 1] < 0.28)
-    )
-    swatch = _centre(c[cheeks])
+    swatch = _centre(c[cheeks & (p[:, 1] < 0.28)])
     return dict(
         origin=origin.tolist(),
         spacing=span,

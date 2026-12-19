@@ -185,7 +185,10 @@ fold, but it does not measure age. Keep the whole sentence with the source model
 
 The small English vocabulary in [face_brief.py](../../../lib/blender/face_brief.py) recognises
 age words, several skin tones and common details of the face. Check the returned traits when a
-sentence uses different wording. It does not interpret relationships or complex negation. Its
+sentence uses different wording. After three misses on mixed clauses we limited exclusions to a single
+phrase or a short list of familiar accessories joined by "or", such as "no hat, beard or glasses".
+Write separate phrases for everything else. A later choice between two colours once erased an
+explicit request for a skin tone. The reader cannot interpret relationships or complex negation. Its
 height is a measuring convention. Explicit ages below 13 use a 1.25 m frame. All other
 faces use a 1.70 m frame. Three attempts to infer stature from prose confused the length
 of hair, a beard or a garment with a person's height. Keep stature in the source description
@@ -222,8 +225,10 @@ tip_metres = profile["origin"] + profile["spacing"] * np.asarray(profile["nose"]
 - The midpoint between the eyes fixes X and Z. Nearby cheeks set depth. Express the other
   lengths in units of eye spacing so that a change in the model's height leaves them comparable.
 - On three toy heads the centre between the eyes missed the actual nose. Sample the front of
-  the skin below the eyes. Report width at half the projection from the cheeks. Place the cheek strips by face width. Fixed distances from close-set
-  eyes sampled the sides of a broad nose and understated its projection. Missing support
+  the skin below the eyes. Report width at half the projection from the cheeks. Place the cheek
+  strips by face width for both the origin and the width. Fixed distances from close-set eyes
+  sampled the sides of a broad nose and understated its projection. Measure both cheeks on
+  their near surface. A patch of hair at the back can match the face in colour. Missing support
   leaves width or projection unknown.
 - A painted mask can end at white whiskers. Look below that break for the chin. Taking the
   lowest point of the right colour picked up a coat button on one toy. The lowest continuous
