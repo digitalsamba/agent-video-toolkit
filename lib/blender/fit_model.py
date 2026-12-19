@@ -22,6 +22,8 @@ fit.json (metres, in the model's own space; side joints once, for the character'
      "clothes": {"below": 1.30, "above": 1.45, "sample": [x0, x1, z0, z1], "tolerance": 0.12, "dark": 0.05},
      "face": {"eyes": [[x, z], [x, z]], "eye_size": [w, h], "brows": [[x, z], [x, z]], "brow_size": [w, h],
               "mouth": [x, z], "mouth_width": w, "half_width": w, "moustache": true, "chin": z}}
+The optional "blend_bare_wrist": true in "hands" spreads the turn across each exposed wrist.
+It leaves a hand under a sleeve alone.
 Eyes and brows are the character's right, then left, as seen from the front.
 Optional: "joints_right": {"el": [x, y, z], ...}, a right-side joint where the model is not symmetrical, written
 as the left is (x positive). And "hands": {"model": "open_hands.glb", "scale": 0.7, "smooth": [[along, out_of_palm, across, radius]],
@@ -1278,7 +1280,13 @@ def main():
         for before, after in hand_graft.seal(body, pieces):
             print(f"fit: hands, a bare arm's end drawn in onto the hand: the ring stood {1000 * before:.1f} mm off "
                   f"the hand's skin, now {1000 * after:.1f} mm")
+        # Joining consumes the hand objects. Read the cut type on each side first.
+        bare = [sd for sd, piece in zip("LR", pieces) if "bare_cut" in piece]
         ring = hand_graft.join(body, pieces)
+        if fit["hands"].get("blend_bare_wrist", False):
+            for sd in bare:
+                count = hand_graft.blend_bare_wrist(body, src, sd)
+                print(f"fit: hands, {sd} bare wrist blended over {count} vertices")
         if ring:
             print(f"fit: hands, {ring} vertices on the ring where a bare arm meets its hand share their normals")
         body["hand_material"] = len(body.data.materials) - 1  # (the rig measures a hand's whole skin by it)

@@ -1000,6 +1000,34 @@ def seal(body, pieces) -> list:
     return out
 
 
+def blend_bare_wrist(body, joints, sd):
+    """Spread wrist rotation over the exposed forearm and palm after joining the two meshes.
+    Keep the sum of the two weights at every vertex so the fingers retain their own share.
+    """
+    wrist = Vector(joints["wr" + sd])
+    axis = wrist - Vector(joints["el" + sd])
+    width = 0.20 * axis.length
+    if width < 1e-6:
+        raise ValueError(f"Cannot blend wrist {sd} with a zero length forearm")
+    axis.normalize()
+    fore, hand = (body.vertex_groups[name + "." + sd] for name in ("fore", "hand"))
+    indices = (fore.index, hand.index)
+    count = 0
+    for v in body.data.vertices:
+        d = (v.co - wrist).dot(axis)
+        if abs(d) > width:
+            continue
+        total = sum(g.weight for g in v.groups if g.group in indices)
+        if total < 0.001:
+            continue
+        t = 0.5 + 0.5 * d / width
+        t = t * t * (3 - 2 * t)
+        fore.add([v.index], total * (1 - t), "REPLACE")
+        hand.add([v.index], total * t, "REPLACE")
+        count += 1
+    return count
+
+
 def join(body, pieces) -> int:
     """The hands become part of the body mesh (a second material: their own texture). On a bare arm the two
     meet with nothing over the join, and they are still two surfaces there: each shades by its own normals, so

@@ -70,6 +70,34 @@ All fifteen points cleared on these adults. On two short-armed toys the forearm 
 through clothing by up to 9.8 and 7.3 cm. Inspect sleeve thickness even when the bone clears.
 The checked shirt still reached 4.72 times stretch at the waist and wrists when seated.
 
+### Spread the turn over a bare wrist
+
+When an exposed wrist creases where a fitted hand meets the arm, try
+`"blend_bare_wrist": true` inside the fit file's `hands` object and refit the model.
+The option is off by default. It applies only on a side where the fitter found a bare
+arm to join to the hand. A sleeve keeps its existing treatment.
+
+The fitter measures each forearm from elbow to wrist and uses a fifth of that length
+on either side of the joint. A smooth transition shares the existing forearm and hand
+weight between those two bones. Finger weights stay the same. Both meshes use the same
+distance along the forearm, so two points meeting at the seam get the same share.
+
+In a test we held the other bones at rest and rolled both hands 90 degrees each way.
+The table shows the worse of the two stretch readings on each fit. We measured the
+99.9th percentile of edge length divided by rest length for edges longer than 2 mm.
+
+| Fit | Before | With the wrist blend |
+|---|---:|---:|
+| Checked shirt | 4.69 | 2.14 |
+| Short sleeves | 2.42 | 1.43 |
+| Apron | 4.76 | 2.68 |
+
+Check the actual poses as well. On the checked shirt, stretch in the seated pose went
+from 4.72 to 3.80. On the apron, stretch across the hand views went from 3.45 to 3.55.
+A gesture can turn farther once the skin allows it. Check the point from both sides for
+creases and inspect the palm and thumb. This option cannot correct a misplaced wrist,
+a sleeve that the fit mistook for skin or a fold at the waist.
+
 ## A walk, a turn and a seat
 
 Pin the ball of the foot during stance and ease the correction across neighbouring frames.

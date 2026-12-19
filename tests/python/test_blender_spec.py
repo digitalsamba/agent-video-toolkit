@@ -570,6 +570,42 @@ print('WEIGHTS_OK')
         self.assertIn('WEIGHTS_OK', result.stdout)
 
 
+@unittest.skipUnless(have_blender(), 'Blender required')
+class BareWristTests(unittest.TestCase):
+    def test_bare_wrist_keeps_finger_weights(self):
+        script = """
+import bpy
+import sys
+sys.path.insert(0, 'lib/blender')
+import hands
+
+mesh = bpy.data.meshes.new('wrist')
+mesh.from_pydata([(x, 0, 0) for x in (.7, .9, 1, 1.1, 1.3, 1)], [], [])
+body = bpy.data.objects.new('arm', mesh)
+bpy.context.collection.objects.link(body)
+for name, indices, weight in [('fore.L', [0, 1], 1), ('hand.L', [2, 3, 4], .75),
+                              ('thumb.a.L', [2, 3, 4], .25), ('hand.R', [5], 1)]:
+    body.vertex_groups.new(name=name).add(indices, weight, 'REPLACE')
+joints = {'wrL': (1, 0, 0), 'elL': (0, 0, 0)}
+for repeat in range(2):
+    assert hands.blend_bare_wrist(body, joints, 'L') == 3
+    for v, share in zip(mesh.vertices, [0, .15625, .375, .6328125, .75, 0]):
+        weights = {body.vertex_groups[g.group].name: g.weight for g in v.groups}
+        assert abs(weights.get('hand.L', 0) - share) < 1e-6, weights
+        assert abs(sum(weights.values()) - 1) < 1e-6, weights
+        if v.index in (2, 3, 4):
+            assert weights['thumb.a.L'] == .25, weights
+        if v.index == 5:
+            assert weights == {'hand.R': 1}, weights
+print('WRIST_OK')
+"""
+        result = subprocess.run([blender_render.find_blender(), '-b', '--factory-startup', '--disable-autoexec',
+                                 '--python-exit-code', '1', '--python-expr', script],
+                                cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('WRIST_OK', result.stdout)
+
+
 @unittest.skipUnless(have_blender() and shutil.which('ffmpeg'), 'Blender and FFmpeg required')
 class BlenderCheckTests(unittest.TestCase):
     def test_example_spec_passes_its_checks(self):
