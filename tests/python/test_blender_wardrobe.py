@@ -146,3 +146,20 @@ print("BAG_OK")
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("BAG_OK", result.stdout)
+
+    def test_only_trousers_have_turnups(self):
+        points = np.array([[0.1, 0, 0.13]])
+        for name, items in LOOKS.items():
+            visible = {label for label, field, _ in cuts(points, self.fit, items) if field[0] > 0}
+            if name in {"evening", "knit"}:
+                self.assertEqual(visible, {"tights"})
+            else:
+                self.assertEqual(visible, {"trousers", "turnup"})
+
+    def test_matching_collar_under_hair(self):
+        from wardrobe import protect_head
+
+        points = np.array([[0.11, 0, 1.42], [0.08, 0, 1.42], [0.12, 0, 1.55]])
+        colours = np.array([[0.6, 0.05, 0.09], [0.10, 0.09, 0.11], [0.6, 0.05, 0.09]])
+        kept = protect_head(points, self.joints, np.ones(3), colours, [[0.56, 0.04, 0.08]])
+        self.assertEqual(kept.tolist(), [False, True, True])

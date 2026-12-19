@@ -38,10 +38,10 @@ frame until the block ends. The temporary meshes are static.
 |---|---|
 | everyday | T-shirt over pale sleeves, trousers and shoes |
 | linen | Shirt, trousers and shoes |
-| knit | Jumper, skirt and shoes |
+| knit | Jumper, skirt, tights and shoes |
 | travel | Shirt, jacket, trousers, shoes and a bag on the back |
 | rain | Jumper, long coat, trousers and shoes |
-| evening | Dress and shoes |
+| evening | Dress, tights and shoes |
 | kitchen | T-shirt, trousers, apron and shoes |
 
 ## How to change the pattern
@@ -82,7 +82,9 @@ shared transform. A test must also check where the bag ended up.
 
 The tips of a dark bob picked up the shirt colour. Keep vertices with over
 half their weight on the neck. Also protect dark vertices near the shoulders.
-The second rule can spare a dark collar or miss light hair. It uses the
+The second rule can spare a dark collar or miss light hair. A red collar
+kept its original colour on a blue shirt. Use the coloured cloth samples
+from the fit to exclude a matching collar from the protected area. It uses the
 active UV map and the fitted texture. Check the hair from the back too.
 
 For a remote batch, prepare and hash just the inputs before starting the
@@ -91,3 +93,7 @@ another 274 seconds for this batch at 448 by 720 pixels and ten samples.
 The first run included all three rear views. Retrieve the pictures and the
 per-pose records and check the returned files, even when the renderer exits
 successfully. One timing is a planning example only.
+
+Check the visible layers below the hem. The first patterns for skirts and
+dresses inherited the trouser turn-ups. Use plain dark tights below either
+hem and reserve the turn-ups for trousers. The source leg shape remains.

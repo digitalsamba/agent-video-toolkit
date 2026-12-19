@@ -62,16 +62,24 @@ def hanging(rest, posed, faces, joints, seated):
     return rings
 
 
-def protect_head(rest, joints, neck_weights, colours):
+def protect_head(rest, joints, neck_weights, colours, swatches=()):
     """Protect the head and dark hair extending below a fitted neck."""
     shoulder = joints["sh"]
     x, _, z = rest.T
     near = (z >= shoulder[2] - 0.025) & (abs(x) < shoulder[0] * 1.35)
-    dark = colours.max(1) < 0.27
-    return (neck_weights > 0.50) | (dark & near)
+    dark = (colours.max(1) < 0.27) & (np.ptp(colours, axis=1) < 0.10)
+    protected = (neck_weights > 0.50) | (dark & near)
+    # A saturated collar can lie above the neck seam and move with the head.
+    # Limit the exception to a match with the fitted clothing at shoulder height.
+    collar = near & (z < joints["neckb"][2] + 0.055)
+    for swatch in np.atleast_2d(swatches):
+        if swatch.size == 3 and np.ptp(swatch) > 0.30:
+            match = np.linalg.norm(colours - swatch, axis=1) < 0.18
+            protected[collar & match & ~dark] = False
+    return protected
 
 
-def mask_head(body, rest, joints):
+def mask_head(body, rest, fit):
     from hair import _colours
 
     group = body.vertex_groups.get("neck")
@@ -82,9 +90,11 @@ def mask_head(body, rest, joints):
         for g in v.groups:
             if g.group == group.index:
                 weights[v.index] = g.weight
+    if not body.data.uv_layers.active:
+        raise ValueError("The wardrobe requires the fitted UV map")
     colours, known = _colours(body)
     colours[~known] = 1
-    return protect_head(rest, joints, weights, colours)
+    return protect_head(rest, fit["joints"], weights, colours, fit.get("clothes", {}).get("colours", ()))
 
 
 def cuts(rest, fit, items, protected=None):
@@ -116,9 +126,11 @@ def cuts(rest, fit, items, protected=None):
         return np.minimum.reduce(fields)
 
     ankle = j["an"][2]
-    if set(items).intersection(("trousers", "skirt", "dress")):
-        yield "trousers", 0.20 - h, "#354661" if "skirt" not in items else "#262539"
+    if "trousers" in items:
+        yield "trousers", 0.20 - h, "#354661"
         yield "turnup", 0.025 - abs(z - ankle - 0.035), "#52677D"
+    elif set(items).intersection(("skirt", "dress")):
+        yield "tights", 0.20 - h, "#262539"
     if "shoes" in items:
         yield "shoe", ankle + 0.012 - z, "#8F472C"
         yield "welt", 0.037 - z, "#DA9959"
@@ -320,7 +332,7 @@ def wear(body, fit, items, *, seated=False):
 
         if posed.shape != rest.shape or not np.array_equal(loops(mesh), loops(source)):
             raise ValueError("Need matching rest and posed topology")
-        protected = mask_head(body, rest, fit["joints"])
+        protected = mask_head(body, rest, fit)
         layers = list(cuts(rest, fit, items, protected))
         paint(mesh, layers)
         for name in set(items) & CLOTH.keys():
