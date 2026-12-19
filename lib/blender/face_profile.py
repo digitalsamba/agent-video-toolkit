@@ -39,7 +39,7 @@ def _profile(points, colours, face, skin):
     x, z = origin
     near = (
         (np.abs(points[:, 0] - x) < float(face["half_width"]) + 0.30 * span)
-        & (points[:, 2] > z - 2.55 * span)
+        & (points[:, 2] > z - 3.40 * span)
         & (points[:, 2] < z + 1.5 * span)
     )
     p = (points[near] - [x, 0, z]) / span
@@ -64,7 +64,12 @@ def _profile(points, colours, face, skin):
 def _nose(p, mask, toy, half_width):
     x, y, z = p.T
     # In a toy the nose can be a bump on a round head. Glasses can be nearer than the bump.
-    candidates = mask & (np.abs(x) < 0.28 * half_width) & (z < -0.065) & (z > (-0.62 if toy else -1.05))
+    candidates = (
+        mask
+        & (np.abs(x) < 0.28 * half_width)
+        & (z < -0.065)
+        & (z > (-min(1.05, max(0.62, 0.42 * half_width)) if toy else -1.05))
+    )
     if candidates.sum() < 12:
         raise ValueError("No visible nose surface between the eyes and mouth")
     tail = np.percentile(y[candidates], 3)
@@ -92,13 +97,15 @@ def _jaw(p, mask, face, origin, span):
     if face.get("toy"):
         # Keep distinct bands below a moustache. A button can match skin but it
         # seldom spans both sides of the lower face.
-        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -2.35) & (y < 0.56)
+        lower = mask & (np.abs(x) < 0.55) & (z < -0.62) & (z > -3.2) & (y < 0.56)
         indices = np.flatnonzero(lower)
         order = indices[np.argsort(z[indices])]
         bands = np.split(order, np.flatnonzero(np.diff(z[order]) > 0.13) + 1)
         for band in bands:
             if len(band) < 20 or np.ptp(z[band]) < 0.10 or x[band].min() > -0.25 or x[band].max() < 0.25:
                 continue
+            if z[band].min() <= -3.0:
+                return None, None
             chin = float(np.percentile(z[band], 1))
             end = band[z[band] < chin + 0.07]
             # An opaque strip directly below the last skin can be the start of

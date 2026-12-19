@@ -55,6 +55,8 @@ def _age(text):
     for pattern in (rf"aged? {bounds}", rf"aged? {between}", rf"{between}{stop}", rf"{bounds} years? old"):
         hit = re.search(rf"\b{pattern}\b", text)
         if hit:
+            if re.match(r" (?:months?|weeks?|days?)\b", text[hit.end() :]):
+                return None, False
             lo, hi = _age_value(hit[1]), _age_value(hit[2])
             return ([lo, hi], True) if lo <= hi <= 120 else (None, False)
     for cue, approx in [

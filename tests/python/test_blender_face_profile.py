@@ -129,7 +129,13 @@ class RequestTests(unittest.TestCase):
             self.assertTrue(request(t, "feature")["covered_lip"])
 
     def test_units_and_compound_colour(self):
-        self.assertIsNone(request("A child aged 18 months", "feature")["traits"]["age"])
+        for phrase in (
+            "aged 18 months",
+            "aged 18-24 months",
+            "aged 6 to 9 months",
+            "aged between 5 and 8 weeks",
+        ):
+            self.assertIsNone(request("A child " + phrase, "feature")["traits"]["age"])
         self.assertEqual(
             request("A dancer with light brown skin", "natural")["traits"]["skin"], "light brown"
         )
@@ -263,6 +269,15 @@ class ProfileTests(unittest.TestCase):
         self.assertAlmostEqual(wide["nose"]["width"], 2.2 * reference["nose"]["width"], delta=0.08)
         cropped = measure(self.face, self.points, self.colours, self.skin)
         self.assertIsNone(cropped["jaw"]["exposed_width"])
+
+    def test_toy_chin_below_the_normal_search_area(self):
+        face = dict(self.face, toy=True, eyes=[[-0.25, 0], [0.25, 0]])
+        result = measure(face, self.points, self.colours, self.skin)
+        self.assertAlmostEqual(result["jaw"]["chin"], -2.6, delta=0.055)
+        self.assertAlmostEqual(result["nose"]["tip"][2], -0.64, delta=0.08)
+        face["eyes"] = [[-0.19, 0], [0.19, 0]]
+        clipped = measure(face, self.points, self.colours, self.skin)
+        self.assertIsNone(clipped["jaw"]["chin"])
 
     def test_bad_evidence(self):
         for config in [
