@@ -280,8 +280,9 @@ projection against an independent unlit rasterisation. The measured face origins
 within 1.2 mm. Check positions after every change of axes, scale or UV convention.
 
 A thin smile had a gap in one projection. The reader kept 33 samples of a stroke that
-spanned 70. Erasing and replacing just that part broke the smile. A square closing on the
-mask restored the width to 70, against 71 in the independent view. Two other figures had
+spanned 70. Erasing and replacing just that part broke the smile. Growing the mask one sample in
+each direction before labelling restored the width to 70, against 71 in the independent view.
+Eroding it again before labelling lost a one-pixel line that changed row across the gap. Two other figures had
 no painted line, and neither gained one. Those are negative controls. Check more examples
 before relying on this for a different style.
 

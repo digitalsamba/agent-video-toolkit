@@ -63,24 +63,21 @@ def _erode(m, times=1):
 
 
 def link_thin_paint(mask):
-    """Close breaks one or two samples wide in a mask before labelling thin lines.
+    """Expand ink by one sample for 8-connected labelling of fine strokes.
 
-    Use this only to connect parts of a stroke. Intersect each labelled part
+    This joins gaps of one or two samples, even if the ends are on different
+    rows. It can also join nearby distinct lines. Intersect each labelled part
     with the original mask before measuring its area, position or colour.
-    A square closing can also join distinct strokes that are this close.
     """
     ink = np.asarray(mask)
     if ink.ndim != 2 or ink.dtype.kind != "b":
         raise ValueError("Supply a two-dimensional boolean ink mask")
     if not ink.size:
         return ink.copy()
-    # Leave room for expansion at every edge. Neither edge can borrow from its opposite.
-    line = np.pad(ink, 1)
+    line = ink
     for dz, dx in ((0, 1), (1, 0)):
         line = line | _shift(line, dz, dx) | _shift(line, -dz, -dx)
-    for dz, dx in ((0, 1), (1, 0)):
-        line = line & _shift(line, dz, dx) & _shift(line, -dz, -dx)
-    return line[1:-1, 1:-1]
+    return line
 
 
 def _grow(seed, mask):
