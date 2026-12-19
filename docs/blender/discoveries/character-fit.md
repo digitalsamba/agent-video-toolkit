@@ -270,3 +270,36 @@ exceeded 1.0001 but twelve vertices across three bodies fell below 0.9999. The l
 into the collar. Filter noise before normalising. Keep every positive weight in the final blend.
 The three affected fits then summed to one within a millionth. This small loss has a different
 cause from the earlier excess weights on the head.
+
+## Measure unlit paint before fitting
+
+Use an emission material, a standard colour transform and no bounce lighting to read the
+paint. We used two Cycles samples to run the flat pass without a display. Keep the model's
+colour values in sRGB for comparisons. On twelve upright generated figures we checked that
+projection against an independent unlit rasterisation. The measured face origins agreed
+within 1.2 mm. Check positions after every change of axes, scale or UV convention.
+
+A thin smile had a gap in one projection. The reader kept 33 samples of a stroke that
+spanned 70. Erasing and replacing just that part broke the smile. A square closing on the
+mask restored the width to 70, against 71 in the independent view. Two other figures had
+no painted line, and neither gained one. Those are negative controls. Check more examples
+before relying on this for a different style.
+
+Use [link_thin_paint](../../../lib/blender/facepaint.py) before labelling an isolated line.
+It can link different strokes one or two samples apart. Restrict it to the mouth region,
+keep the original mask, and leave the eye and brow masks alone. With SciPy installed the
+measurement looks like this.
+
+```python
+import numpy as np
+from scipy import ndimage
+from lib.blender.facepaint import link_thin_paint
+
+labels, count = ndimage.label(link_thin_paint(ink), structure=np.ones((3, 3), bool))
+for index in range(1, count + 1):
+    samples = ink & (labels == index)
+    if samples.any():
+        colour = np.median(pixels[samples], axis=0)
+        rows, columns = np.nonzero(samples)
+        width = np.ptp(columns) + 1
+```
