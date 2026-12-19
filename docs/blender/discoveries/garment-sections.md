@@ -1,7 +1,7 @@
 # Fit a hem around both legs in a review pose
 
-On three fitted adults in Blender 5.3, a garment fused to each leg pulled apart
-when seated. A separate panel needs one outline around both legs. Fit it to
+In the first clothing trials, pulling a fused garment with both legs stretched
+the cloth when seated. A separate panel needs one outline around both legs. Fit it to
 the evaluated pose. Keep hands and sleeves out of the outline and include
 them in the collision check.
 
