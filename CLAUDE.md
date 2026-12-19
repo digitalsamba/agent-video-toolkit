@@ -15,14 +15,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 ## Bring project lessons back to the toolkit
 
-For every project in this workspace, bring all reusable lessons and useful discoveries back to the
-shared toolkit. Include failed approaches that another project could repeat. Write down what you tried,
+This workflow applies to every project the maintainers work on in the toolkit itself.
+Other users can opt in with the owner's permission.
+
+Bring all reusable lessons and useful discoveries back to the shared toolkit. Include failed approaches that another project could repeat. Write down what you tried,
 what you measured and where the result stops working. Put the finding beside the relevant tool or in
 its discovery notes and link it from the guide people use to start. When a fix applies across projects,
-include the change and a regression check. Keep private assets, briefs, logs and session links out of Git.
+include the change and a regression check. Generalise the example before committing
+or sharing it for review. Remove personal and client names, unreleased product details, credentials,
+voice and likeness data and identifying details from the text and examples. Keep private assets, briefs,
+logs and session links out of Git.
 
 Use focused pull requests. Start from current upstream, separate unrelated changes and test each one.
-Get an Opus review of each PR, address the findings and have Opus review any revisions. Merge only
+Maintainers get an Opus review of each PR, address the findings and have Opus review any revisions.
+Other contributors can request independent review and leave merging to the maintainers. Maintainers merge only
 when review findings are resolved and the checks pass on the final revision. Confirm the merge and
 record the PR in the project handoff. If blocked, record what remains open.
 

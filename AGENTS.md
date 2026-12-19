@@ -10,7 +10,7 @@ source, a data chart, a sprint review or a marketing demo as a working `session`
 `uv run tools/video_job.py catalog` lists every template, example build, brand and design source from the registry
 with demo links.
 
-Every project contributes reusable findings to the toolkit. Follow the
+For every maintainer project, return reusable findings to the toolkit with the owner’s permission. Follow the
 [project review and merge workflow](CLAUDE.md#bring-project-lessons-back-to-the-toolkit).
 
 For Unreal work start with [the studio specification](docs/unreal-cloud-studio.md). Record reusable observations and failed attempts in docs/unreal/discoveries/ in the same change. Keep private assets and logs out of Git.
