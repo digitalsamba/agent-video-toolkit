@@ -89,7 +89,8 @@ body. Move towards that first surface when it lies outward from the point. Sprea
 in time, turn the wrist again and recheck. Test crossed arms separately.
 
 In six 213-frame trials, the largest joint miss against the revised targets was under 0.07 mm.
-With mirrored measurements the largest was 70 mm. One wrist moved up to 117 mm between trials.
+When both sides used the left arm’s measurements, the largest miss was 70 mm.
+One wrist moved up to 117 mm between trials.
 Such a change can miss a fixed prop. Five bodies had no measured hand penetration. One fingertip
 still entered a raincoat by 2.4 mm. Check the pictures and the intended contact as well as the
 distance to the revised target.
