@@ -72,6 +72,32 @@ All fifteen points cleared on these adults. On two short-armed toys the forearm 
 through clothing by up to 9.8 and 7.3 cm. Inspect sleeve thickness even when the bone clears.
 The checked shirt still reached 4.72 times stretch at the waist and wrists when seated.
 
+### Check a wrist limit by turning the hand
+
+A fixed limit of 130 degrees rejected a fitted lecture scene even though the cuff
+passed its stretch check. After a refit the left hand could roll to −131.5 degrees.
+The stretch there was 2.996 times the rest length. One degree further it was 3.016.
+The solver stops at three. The separate limit of four for the posed body still applies.
+
+Check the sums of bone weights first. An earlier fit of the same model had 5,621
+vertices over 1.0001 and a lower wrist limit. The skin check uses a percentile of
+edges across the body and excludes those touching the head. Changes to the fit can
+move the measured limit even with the same hand model.
+
+Hold every other joint still, mute the constraints and roll one hand at a time about
+its local Y axis. Measure the 99.9th percentile of posed length divided by rest length
+on edges longer than 2 mm. Leave the head and its join to the collar out of the sample.
+Allow for rounding by checking a tenth of a degree inside the reported angle. Step
+one degree out to check that the stretch passes three. Stop at the search cap of 170
+degrees. At the cap there is only an inside reading.
+
+We checked four bodies in Blender 5.3.0. All sixteen directions stayed within the
+limit on the inside. Ten crossed it on the outside and six reached the cap. A test
+with a stale limit of −120.9 degrees and another with −135 degrees both failed on
+the refitted lecture model. The first would restrict a safe turn. The second would
+let the cuff stretch too far. Keep checks for finger spikes and bent wrists in the
+actual poses as well.
+
 ### Spread the turn over a bare wrist
 
 When an exposed wrist creases where a fitted hand meets the arm, try

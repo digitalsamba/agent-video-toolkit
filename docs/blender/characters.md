@@ -74,6 +74,7 @@ For a costume comparison on a fitted person, [change clothes in a still](discove
 
 If a cheek follows an arm, check for weights above a total of one. Refit the original model to
 replace stale weights in a saved fit. See [check the fit and movement](discoveries/character-fit.md).
+If a refit changes the range of a gesture, [check the wrist limit on the fitted body](discoveries/character-fit.md#check-a-wrist-limit-by-turning-the-hand).
 
 
 The clay cast is built from a description. A fitted model is a 3D character made elsewhere, put on the same

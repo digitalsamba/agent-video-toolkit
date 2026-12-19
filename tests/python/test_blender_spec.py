@@ -1013,8 +1013,13 @@ class BlenderCheckTests(unittest.TestCase):
         self.assertFalse(before['passed'])
         self.assertTrue(any('hides' in p for p in before['body_problems']))
         self.assertLessEqual(checks['skin']['stretch'], 4.0)
-        for lo, hi in checks['skin']['wrist_twist'].values():                  # measured on this body, each hand
-            self.assertTrue(-130 < lo < -40 and 40 < hi < 130, (lo, hi))
+        probe = ROOT / 'tests/fixtures/blender-contacts/wrist_turn.py'
+        result = subprocess.run([blender_render.find_blender(), '-b', '--factory-startup', '--disable-autoexec',
+                                 '--python-exit-code', '1', '-P', str(probe), '--', spec['cast'][0]['from'],
+                                 json.dumps(checks['skin']['wrist_twist'])],
+                                cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('WRIST_TURN_OK', result.stdout)
         self.assertGreater(sum(checks['skin']['twist_held'].values()), 0)     # and the points did want more
         with self.assertRaises(RuntimeError) as ctx:
             self.compile({'shots': [{'id': 'A', 'dur': 2, 'type': 'fixed', 'cam': 'board'}], 'beats': []})
