@@ -24,7 +24,7 @@ A low camera follows reflections on wet paving. A sideways move reveals a vendin
 
 Wall times start at 10.21 UTC and include concurrent work. The HD movie finished while the UHD pass ran. Archive, PR review and subsequent checks are outside production time. The estimate includes rejected previews, rebuilding, transfer time and idle time. It excludes existing private engine storage, any separate traffic charges, local work and review services. The one hour deadline, 900 second idle timeout and explicit deletion all remained in place. Direct lookup returned 404 and the inventory was empty.
 
-One RunPod Secure RTX 4090 in EUR-IS-2, driver 595.112.07, Linux Vulkan and UE 5.9 build 61469031. A private copy of the blank stage worker carried the project editor hook. No change to the shared worker contract. The set used 5,497 actors after dressing, original procedural geometry, custom materials, locally rasterised lettering and native Cine Camera and Level Sequence tracks. Movie Render Queue used eight spatial samples per frame, one temporal sample and manual focus. Each shot was encoded privately from PNGs to H.264 before verified transfer. The two resolutions used the same camera keys and independent native renders. No UHD upscale.
+One RunPod Secure RTX 4090 in EUR-IS-2, driver 595.112.07, Linux Vulkan and UE 5.9 build 61469031. A private copy of the blank stage worker carried the project editor hook. No change to the shared worker contract. The set used 5,497 actors after dressing, original procedural geometry, custom materials, locally rasterised lettering and native Cine Camera and Level Sequence tracks. Movie Render Queue used eight spatial samples per frame, one temporal sample and manual focus. Each shot was encoded privately from PNGs to H.264 before verified transfer. The two resolutions used the same camera keys and independent native renders. The UHD render and local finish ran at 3840 by 2160, including rain and grain.
 
 ## What changed after review
 
@@ -34,11 +34,13 @@ Wet reflections combine surface highlights with approximate projected light from
 
 ## Checks
 
+Before adding rain, grain and grading, decode the six HD camera clips and the UHD take. Each contained 150 frames. At 256 by 144 the smallest mean absolute change between adjacent grayscale frames was 1.556 on the byte scale across all seven clips. No duplicate frames detected. Compression and lighting can also change pixels. Assess the move visually alongside this check.
+
 All 900 decoded HD frames differed from their neighbours. The five largest changes in reduced grayscale frames occurred at frames 150, 300, 450, 600 and 750. Reviewed the start, middle and end of all six moves and listened across edits. The film fades in and out. Integrated loudness was minus 14.6 LUFS with true peak minus 2.7 dBTP. Both five second clips measured minus 13.8 LUFS and minus 2.8 dBTP. FFprobe confirmed H.264, stereo AAC at 48 kHz and matching stream durations. All three standalone render checks passed. Template, caption and narration checks do not apply.
 
 Across all 150 comparison frames, mean absolute channel difference after reduction to 480 by 270 was 1.46 on the byte scale. The full size comparison at frame 75 shows finer edges on the ink and paper ribs. It compares final encodes including grading, grain and rain. No fresh restore of the native map was tested.
 
-From the private project directory run review.py with Rain-Check.mp4, Rain-Check-HD.mp4 and Rain-Check-4K.mp4 as three arguments. From the repository root repeat the following for each file.
+These checks need the private archive. The private project.json records SHA-256 digests. From the project directory run review.py with Rain-Check.mp4, Rain-Check-HD.mp4 and Rain-Check-4K.mp4 as three arguments. From the repository root repeat the following for each file.
 
 ```bash
 u=projects/unreal-studio/u10

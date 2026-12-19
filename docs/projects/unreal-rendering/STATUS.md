@@ -12,4 +12,4 @@ U0 through U6 DONE. [U6 assessment](../../unreal/discoveries/provider-eligibilit
 
 One lost assignment recovered. All 300 frames, three seams, audio cues and cancellation verified. Both IDs absent. U2 and U4 posted USD 0.305750 and 0.516493. U5 posted USD 0.604575. Preserve five full RunPod holds and USD 0.50 ancillary allowance against the revised USD 10 ceiling. Retain three USD 0.35 Salad holds. About USD 3.88 remained unreserved through U9. No outstanding workers or grants.
 
-241 Unreal tests passed, local editor and GNU tar checks skipped on Mac. 73 affected Blender tests passed. Private archive verified. See [handoff](HANDOFF.md).
+U10 reran the Unreal suite. 241 tests passed, local editor and GNU tar checks skipped on Mac. U9 passed 73 affected Blender tests. Private archive verified. See [handoff](HANDOFF.md).
