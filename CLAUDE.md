@@ -13,6 +13,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 - Browser demo recording with Playwright
 - Asset processing with FFmpeg
 
+## Bring project lessons back to the toolkit
+
+For every project in this workspace, bring all reusable lessons and useful discoveries back to the
+shared toolkit. Include failed approaches that another project could repeat. Write down what you tried,
+what you measured and where the result stops working. Put the finding beside the relevant tool or in
+its discovery notes and link it from the guide people use to start. When a fix applies across projects,
+include the change and a regression check. Keep private assets, briefs, logs and session links out of Git.
+
+Use focused pull requests. Start from current upstream, separate unrelated changes and test each one.
+Get an Opus review of each PR, address the findings and have Opus review any revisions. Merge only
+when review findings are resolved and the checks pass on the final revision. Confirm the merge and
+record the PR in the project handoff. If blocked, record what remains open.
+
+Follow the owner's permissions for pushing, sharing changes with a reviewer and merging. If permission
+is missing, prepare the change locally and ask. Keep private project deliverables local unless the owner
+authorises their release separately.
+
 ## Registry
 
 `_internal/toolkit-registry.json` is the canonical source for all skills, commands, tools, templates, components, transitions, and cloud endpoints — including their paths, status, options, presets, and env vars. Consult it for structured data. This file focuses on **workflow guidance, patterns, and knowledge** that the registry can't capture.
