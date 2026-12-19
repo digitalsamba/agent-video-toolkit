@@ -186,8 +186,10 @@ fold, but it does not measure age. Keep the whole sentence with the source model
 The small English vocabulary in [face_brief.py](../../../lib/blender/face_brief.py) recognises
 age words, several skin tones and common details of the face. Check the returned traits when a
 sentence uses different wording. It does not interpret relationships or complex negation. Its
-height is a measuring convention. Young children use a child frame even when described as tall.
-The report names the source of that frame. The model maker supplies the geometry. The reader
+height is a measuring convention. Explicit ages below 13 use a 1.25 m frame. All other
+faces use a 1.70 m frame. Three attempts to infer stature from prose confused the length
+of hair, a beard or a garment with a person's height. Keep stature in the source description
+and choose a world scale separately when staging a scene. The model maker supplies the geometry. The reader
 expects one subject. For age use "aged 42", "in their forties", "aged 40 to 49" or "about 42".
 Use "or" between several excluded accessories. Mention each trait once, separated by commas.
 Use a single explicit age phrase and avoid descriptions of the age of possessions or other
@@ -220,7 +222,8 @@ tip_metres = profile["origin"] + profile["spacing"] * np.asarray(profile["nose"]
 - The midpoint between the eyes fixes X and Z. Nearby cheeks set depth. Express the other
   lengths in units of eye spacing so that a change in the model's height leaves them comparable.
 - On three toy heads the centre between the eyes missed the actual nose. Sample the front of
-  the skin below the eyes. Report width at half the projection from the cheeks. Missing support
+  the skin below the eyes. Report width at half the projection from the cheeks. Place the cheek strips by face width. Fixed distances from close-set
+  eyes sampled the sides of a broad nose and understated its projection. Missing support
   leaves width or projection unknown.
 - A painted mask can end at white whiskers. Look below that break for the chin. Taking the
   lowest point of the right colour picked up a coat button on one toy. The lowest continuous

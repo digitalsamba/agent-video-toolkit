@@ -106,15 +106,18 @@ class RequestTests(unittest.TestCase):
             self.assertFalse(spec["covered_lip"])
             self.assertIsNone(spec["traits"]["glasses"])
 
-    def test_height_context(self):
-        for text, which in [
-            ("A short woman", 1.55),
-            ("An adult who is tall", 1.83),
-            ("A person, tall and thin", 1.83),
-            ("A woman with hair cut short and curly", 1.70),
-            ("A man in a tall hat", 1.70),
-        ]:
-            self.assertEqual(request(text, "feature")["height_m"], which)
+    def test_measuring_frame_is_independent_of_stature_and_outfit(self):
+        for text in (
+            "A tall bearded man",
+            "A painter, short grey beard, wire glasses",
+            "A short woman",
+            "A woman about five feet tall",
+            "A man with a tall hat",
+            "A boy with no age given",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(request(text, "feature")["height_source"], "standard frame")
+        self.assertEqual(request("A seven-year-old with a tall hat", "toy")["height_source"], "child frame")
 
     def test_age_and_weather_belong_to_the_person(self):
         for text in ("A boy in a weathered coat", "A woman aged 25 in a sixties dress"):
@@ -125,14 +128,20 @@ class RequestTests(unittest.TestCase):
         for t in ("a thick mustache", "a big moustache"):
             self.assertTrue(request(t, "feature")["covered_lip"])
 
-    def test_person_or_hat(self):
-        for text in ("A tall painter", "A tall old woman", "A tall, thin man"):
-            self.assertEqual(request(text, "feature")["height_source"], "tall")
-        spec = request("A young girl in a tall hat", "feature")
-        self.assertEqual(spec["height_source"], "child noun")
-        self.assertEqual(request("A child who is tall", "toy")["height_m"], 1.25)
-        self.assertEqual(spec["height_m"], 1.25)
-        self.assertEqual(request("A man in a tall hat", "toy")["height_source"], "default")
+    def test_units_and_compound_colour(self):
+        self.assertIsNone(request("A child aged 18 months", "feature")["traits"]["age"])
+        self.assertEqual(
+            request("A dancer with light brown skin", "natural")["traits"]["skin"], "light brown"
+        )
+
+    def test_separate_negative_list(self):
+        self.assertEqual(
+            request("A man, no hat, wire glasses, no beard or moustache", "natural")["traits"]["glasses"],
+            "wire glasses",
+        )
+        self.assertEqual(
+            request("A man, no hat, brown skin, no glasses or beard", "natural")["traits"]["skin"], "brown"
+        )
 
     def test_new_positive_trait(self):
         traits = request("A man with no hair and brown skin", "feature")["traits"]
@@ -160,11 +169,9 @@ class RequestTests(unittest.TestCase):
             self.assertIsNone(spec["traits"]["glasses"])
         self.assertTrue(request("A woman with no glasses in a long coat", "toy")["long_garment"])
         self.assertFalse(request("A woman not in a long coat", "toy")["long_garment"])
-        self.assertEqual(request("A person without a hat who is tall", "toy")["height_source"], "tall")
-
-    def test_short_hair_or_sleeves(self):
-        for s in ("A short-haired woman", "A short-sleeved painter"):
-            self.assertEqual(request(s, "natural")["height_source"], "default")
+        self.assertEqual(
+            request("A person without a hat who has a beard", "toy")["traits"]["beard"], "beard"
+        )
 
 
 class ProfileTests(unittest.TestCase):
@@ -248,9 +255,12 @@ class ProfileTests(unittest.TestCase):
         self.assertAlmostEqual(exposed["jaw"]["chin"], -1.3, delta=0.03)
 
     def test_close_set_eyes(self):
+        reference = measure(dict(self.face, half_width=1.0), self.points, self.colours, self.skin)
         self.points[:, 0] *= 2.2
         wide = measure(dict(self.face, half_width=2.2), self.points, self.colours, self.skin)
         self.assertGreater(wide["jaw"]["exposed_width"], 4.0)
+        self.assertAlmostEqual(wide["nose"]["projection"], reference["nose"]["projection"], delta=0.035)
+        self.assertAlmostEqual(wide["nose"]["width"], 2.2 * reference["nose"]["width"], delta=0.08)
         cropped = measure(self.face, self.points, self.colours, self.skin)
         self.assertIsNone(cropped["jaw"]["exposed_width"])
 

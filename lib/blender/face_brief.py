@@ -13,6 +13,7 @@ TONES = {
     # Reference colours are unlit sRGB paint. Keep local shading and hue variation.
     "deep brown": "#633c30",
     "dark brown": "#76452d",
+    "light brown": "#cb895e",
     "medium brown": "#ae6844",
     "brown": "#b86b42",
     "tan": "#d68d5e",
@@ -63,6 +64,8 @@ def _age(text):
     ]:
         hit = re.search(rf"\b{cue} ({number})" + (r"\b" if cue == "aged?" else stop), text)
         if hit:
+            if re.match(r" (?:months?|weeks?|days?)\b", text[hit.end() :]):
+                return None, False
             age = _age_value(hit[1])
             return ([age, age], approx) if age <= 120 else (None, False)
     decades = "|".join(DECADES)
@@ -87,32 +90,12 @@ def _positive(text, pattern):
     for hit in re.finditer(r"\b(?:" + pattern + r")\b", text):
         before = re.split(boundary, text[: hit.start()])[-1]
         if "," in before:
-            tail = re.split(boundary, text[hit.end() :], maxsplit=1)[0]
+            tail = re.split(boundary + r"|\b(?:no|without|not|never)\b", text[hit.end() :], maxsplit=1)[0]
             if not re.search(r"\b(?:or|nor)\b", before.rsplit(",", 1)[-1] + tail):
                 before = before.rsplit(",", 1)[-1]
         if not re.search(r"\b(?:no|without|not|never)\b", before):
             return hit[0]
     return None
-
-
-def _height(text, age):
-    """Choose one of four measuring frames and name the evidence for that choice."""
-    subject = re.split(r"\b(?:with|in|wearing|under|holding|of)\b", text)[0]
-    if age and age[1] < 13:
-        return 1.25, "age"
-    if not age and re.search(r"\b(boy|girl|child|toddler)\b", subject):
-        return 1.25, "child noun"
-    for word, size in (("tall", 1.83), ("lanky", 1.83), ("short", 1.55), ("tiny", 1.55)):
-        if _positive(text, rf"{word} in stature|is {word}(?=$| and\b|[,.])"):
-            return size, word
-        if _positive(
-            subject,
-            rf"{word}(?! (?:hair(?:ed)?|bob|hat|beard(?:ed)?|coat|skirt|boots?|sleeve[sd]?|dress|nose|ponytail|curls)\b)",
-        ):
-            return size, word
-        if re.search(rf", {word}(?=$|[,.]| and (?:thin|round|stooped|slim|broad|stocky|lanky)\b)", text):
-            return size, word
-    return 1.70, "default"
 
 
 def _weathered(text):
@@ -141,7 +124,8 @@ def request(sentence: str, style: str) -> dict:
     age, approximate = _age(text)
     beard = _positive(text, r"(?:(?:full|short|trimmed|long|white|grey|gray|black|brown) )?beard(?:ed)?")
     moustache = _positive(text, r"(?:(?:big|white|grey|gray|black|brown|thin|thick) ){0,2}mo?ustache")
-    height, scale_source = _height(text, age)
+    # This is a jig for face measurements. Leave stature to the supplied model.
+    child = bool(age and age[1] < 13)
     traits = {
         "eyes": match(
             ("large", "small", "round", "narrow", "wide", "big", "close set", "wide set"), r"eyes"
@@ -173,8 +157,8 @@ def request(sentence: str, style: str) -> dict:
         traits=traits,
         approximate_age=approximate,
         from_model=[k for k, v in traits.items() if v is None],
-        height_m=height,
-        height_source=scale_source,
+        height_m=1.25 if child else 1.70,
+        height_source="child frame" if child else "standard frame",
         toy=style == "toy",
         covered_lip=bool(beard or moustache),
         long_garment=bool(_positive(text, r"dress|apron|long coat|skirt|robe")),

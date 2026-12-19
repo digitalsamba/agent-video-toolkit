@@ -61,21 +61,26 @@ def _profile(points, colours, face, skin):
     return p, c, mask, centre, span
 
 
-def _nose(p, mask, toy):
+def _nose(p, mask, toy, half_width):
     x, y, z = p.T
     # In a toy the nose can be a bump on a round head. Glasses can be nearer than the bump.
-    candidates = mask & (np.abs(x) < 0.31) & (z < -0.065) & (z > (-0.62 if toy else -1.05))
+    candidates = mask & (np.abs(x) < 0.28 * half_width) & (z < -0.065) & (z > (-0.62 if toy else -1.05))
     if candidates.sum() < 12:
         raise ValueError("No visible nose surface between the eyes and mouth")
     tail = np.percentile(y[candidates], 3)
     tip = _centre(p[candidates & (y <= tail + 0.012)])
     # Full width at half the height above the cheek on the same row.
     row = mask & (np.abs(z - tip[2]) < 0.055)
-    side = row & (np.abs(x) > 0.39) & (np.abs(x) < 0.70)
-    if not side.any():
+    # Close-set eyes change the ratio of nose width to eye spacing. Locate the
+    # cheek strips as fractions of the face instead, requiring both cheeks.
+    across = (x - tip[0]) / half_width
+    side = row & (np.abs(across) > 0.38) & (np.abs(across) < 0.66)
+    if min(np.count_nonzero(side & (across > 0)), np.count_nonzero(side & (across < 0))) < 3:
         return tip, None, None
     depth = float(np.percentile(y[side], 20) - tip[1])
-    ridge = row & (np.abs(x - tip[0]) < 0.45) & (y <= tip[1] + 0.5 * depth)
+    ridge = row & (np.abs(across) < 0.66) & (y <= tip[1] + 0.5 * depth)
+    if np.any(np.abs(across[ridge]) > 0.59):
+        return tip, None, None
     if depth <= 0 or ridge.sum() < 3 or np.ptp(x[ridge]) <= 0:
         return tip, None, None
     width = float(np.ptp(x[ridge]))
@@ -154,7 +159,7 @@ def measure(face, points, colours, skin, *, mouth_source="landmarks"):
     if not np.isfinite(half) or half <= 0:
         raise ValueError("Check face width")
     p, c, mask, origin, span = _profile(points, colours, face, skin)
-    nose, width, depth = _nose(p, mask, face.get("toy"))
+    nose, width, depth = _nose(p, mask, face.get("toy"), half / span)
     chin, jaw_width = _jaw(p, mask, face, origin, span)
     eye_size = np.asarray(face["eye_size"], float) / span
     if eye_size.shape != (2,) or not np.isfinite(eye_size).all() or not (eye_size > 0).all():
