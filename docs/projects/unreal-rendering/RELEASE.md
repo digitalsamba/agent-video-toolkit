@@ -92,3 +92,4 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] The full film and paired comparison each fit the share limit. UHD QC passed. No cloud worker was required.
 - [x] Fable reviewed selected stills from the original and revised shots, then compared two further variants against the first revision. No full playback assessment.
 - [x] Verified the private archive. All 68 files under the revision and share directories outside Python caches matched its inventory.
+- [ ] Review the wing beat and foot retraction at playback speed.
