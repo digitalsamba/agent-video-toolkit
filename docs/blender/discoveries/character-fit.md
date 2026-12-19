@@ -238,3 +238,26 @@ tip_metres = profile["origin"] + profile["spacing"] * np.asarray(profile["nose"]
 - Mark a mouth as `paint`, `landmarks`, `estimate` or `covered`. An estimated centre can guide a
   rig while the real mouth stays hidden. An exposed width under a beard measures the visible
   patch alone. Compare both profiles and the front before trusting the measurements.
+
+## A forward gaze on painted eyes
+
+A generated head facing forward can look at its own nose. To ease this at fit time, use
+`"paint": "keep"` and `"centre_gaze": true` together in the fit's `face`. Leave the second
+setting out for a deliberate near focus. Check the original image, the fitted face and an
+off-centre glance under the same light.
+
+- Read each iris from the middle of its own opening. Where both sit towards the nose, slide
+  them apart equally in fractions of the opening. This keeps the mean direction across eyes
+  of different sizes. Stop at a slight convergence, the nearer centre or half an iris radius.
+  Missing measurements
+  and pairs looking to the same side receive no correction.
+- The eye material needs a clean white behind the moving iris. An edge read from the dark
+  centre left a second rim behind. Fill a wider area in the white's own shade. When white
+  shows on only one side, a lid curve through it can cut off the foot of the iris. Use the
+  full dark outline only when compact and separate. A joined lash would widen the opening.
+- In blind comparisons of six unlit eye crops the forward gaze won all six. The wider fill
+  helped five and tied one. The separate outline helped one further pair and tied five.
+  Thin arcs remained visible in close views after three trials. Check the edges at full size.
+  These comparisons concern the resting eyes. They do not measure eyelid closure or expression.
+- The saved face records the two shifts in metres under `paint.rest_offsets`. Original measured
+  eye positions still describe the source. Existing fits keep their original behaviour.

@@ -59,6 +59,8 @@ the sleeve at the shoulder, which reads as a ball with a corner over it.
 limits how far a kept painted iris slides toward the nose at a full glance (0.85 of its radius by default);
 "face", "paint": "keep" leaves the painted face on the model and cuts the eyes that move from it (facepaint.py):
 for a face painted nearer to life than a cartoon, where the rig's own eyes would be twice the size and stare.
+With that option, "centre_gaze": true eases an inward stare on a painted pair that should look ahead.
+Omit it for an intentional close focus.
 """
 from __future__ import annotations
 
@@ -1347,7 +1349,8 @@ def main():
         # the chin's underside (the jaw key moves what is between it and the lips): given, or a mouth's width down
         "chin": placed((0, 0, face["chin"])).z if "chin" in face
         else on_head(marks["mouth"])[2] - 1.2 * face["mouth_width"] * scale,
-        **facepaint.store(seen, placed, scale, fit.get("gamma"), keep=face.get("paint") == "keep")})
+        **facepaint.store(seen, placed, scale, fit.get("gamma"), keep=face.get("paint") == "keep",
+                           centre_gaze=face.get("centre_gaze") is True)})
     if args.preview:
         preview(body, Path(args.preview))
     bpy.ops.file.pack_all()
