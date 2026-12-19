@@ -75,6 +75,7 @@ For a costume comparison on a fitted person, [change clothes in a still](discove
 If a cheek follows an arm, check for weights above a total of one. Refit the original model to
 replace stale weights in a saved fit. See [check the fit and movement](discoveries/character-fit.md).
 To change a hairstyle on a textured model, [inspect the scalp under fused hair](discoveries/painted-scalp.md).
+If the collar tears, [test the join during a turn](discoveries/character-fit.md#check-the-seam-when-the-head-turns).
 If a refit changes the range of a gesture, [check the wrist limit on the fitted body](discoveries/character-fit.md#check-a-wrist-limit-by-turning-the-hand).
 
 

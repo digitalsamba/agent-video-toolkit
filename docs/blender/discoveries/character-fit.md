@@ -601,3 +601,43 @@ print(len(scenes), "scenes,", len(destinations), "distinct output files")
 This checks the main output for each frame. Check any compositor file outputs
 separately. On a case-insensitive disk keep folder names distinct even when
 folded to lower case.
+
+## Check the seam when the head turns
+
+A passing weight total can hide a sharp join. On one high coat, one end of a 2.3 mm edge was
+entirely on the neck. Its neighbour was on the spine and shoulder. At a 32 degree turn, edges
+on the coat reached 86 times their rest length. Making a smoother transition between copied
+weights at the shoulder still leaves this problem if the top of the sleeve is later pinned to
+the neck by height.
+
+Try [collar_turn.py](../../../lib/blender/collar_turn.py) on a copy of the fitted body.
+`repair(points, edges, weights, neck, width, protected)` takes rest positions in metres, pairs of
+vertex indices, one column per deform bone, the neck column index, a distance and a Boolean
+mask of vertices to keep fixed. It returns new weights and a mask of the strip it solved.
+Use a welded mesh. Separate copies of an edge at a texture seam may move apart.
+
+For a fitted Blender person in Object Mode, call `collar_turn.adjust(person, protected, width=0.062)`
+once before posing. Keep the face and any rigid hair attachments fixed in `protected`. The
+helper finds large changes in neck weight and measures out from them along the surface. It
+spreads the weights of all affected bones inside that strip, giving shorter edges more influence.
+A narrow gap between a sleeve and the body cannot carry a weight across it. Non-bone masks
+keep their values. Use the existing fit for comparison and inspect the arms and face again.
+
+We tested a 62 mm strip each side of the change, pinning the rigid front of the face.
+The table reports the worse of turns 32 degrees each way at a pitch of seven degrees.
+For both ends of each edge we required a vertex colour within 0.16 of a clothing sample in
+sRGB space and a height up to 425 mm below the eyes. We took the 99.9th percentile of
+posed length divided by rest length for edges longer than 2 mm at rest.
+
+| Fit | Before | After | Most edges over four in one turn, before and after |
+| --- | ---: | ---: | ---: |
+| A | 6.66 | 2.13 | 98 to 2 |
+| B | 20.96 | 2.58 | 530 to 0 |
+| C | 11.12 | 2.25 | 241 to 0 |
+| D | 19.42 | 1.73 | 1,387 to 0 |
+| E | 5.68 | 2.06 | 108 to 0 |
+
+All five fits still had weights within 0.0001 of one. The two remaining long edges on A
+also stretched with the head straight ahead. A colour test can include hair of the same
+shade as a coat. Look at the pictures as well as the numbers. This experiment covers a
+standing turn. Test other poses separately. The default fitter is unchanged.
