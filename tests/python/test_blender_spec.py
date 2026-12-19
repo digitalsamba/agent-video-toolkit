@@ -606,6 +606,36 @@ print('WRIST_OK')
         self.assertIn('WRIST_OK', result.stdout)
 
 
+@unittest.skipUnless(have_blender(), 'Blender required')
+class TemplePoseTests(unittest.TestCase):
+    def test_temple_gap_uses_the_outside_on_each_side(self):
+        script = """
+import sys
+sys.path.insert(0, 'lib/blender')
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from temple_pose import side_gap
+
+# Two sides of a head. The nearer surface for a buried point can be on the wrong side.
+verts = [(x, y, z) for x in (-.1, .1) for y in (-.2, .2) for z in (-.2, .2)]
+surface = BVHTree.FromPolygons(verts, [(0, 1, 3, 2), (4, 6, 7, 5)])
+for side in (-1, 1):
+    out = Vector((side, 0, 0))
+    for distance, expected in ((.13, .01), (.12, 0), (.11, -.01), (-.04, -.16)):
+        gap = side_gap(surface, out * distance, out, .02)
+        assert abs(gap - expected) < 1e-6, gap
+    # A fingertip just above the top edge misses the side ray.
+    tip = Vector((.1 * side, 0, .23))
+    assert abs(side_gap(surface, tip, out, .02) - .01) < 1e-6
+print('TEMPLE_OK')
+"""
+        result = subprocess.run([blender_render.find_blender(), '-b', '--factory-startup', '--disable-autoexec',
+                                 '--python-exit-code', '1', '--python-expr', script],
+                                cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('TEMPLE_OK', result.stdout)
+
+
 @unittest.skipUnless(have_blender() and shutil.which('ffmpeg'), 'Blender and FFmpeg required')
 class BlenderCheckTests(unittest.TestCase):
     def test_example_spec_passes_its_checks(self):

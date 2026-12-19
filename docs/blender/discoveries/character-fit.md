@@ -98,6 +98,38 @@ A gesture can turn farther once the skin allows it. Check the point from both si
 creases and inspect the palm and thumb. This option cannot correct a misplaced wrist,
 a sleeve that the fit mistook for skin or a fold at the waist.
 
+### Check that hands on the head reach the head
+
+A wrist can reach its target under the chin and pass the skin checks. In a separate
+Blender review scene with `lib/blender` on the Python path, start with a fitted
+`ClayPerson` called `p` standing upright, facing forward, with the head at rest.
+Use a fit with face landmarks and articulated fingers on both hands.
+
+```python
+from temple_pose import fit_temples
+
+p.pose(10, 22, "hands_on_head")
+gaps = fit_temples(p, 22)
+if gaps is None:
+    raise ValueError("No fit for both hands")
+print(gaps, p.contacts([22])["hand_in_body"])
+```
+
+The helper writes keys even on failure. Use a disposable scene. It covers the end
+pose only. Inspect the path separately before using a pose in motion.
+
+Use the eyes to locate the temples and aim the open fingers upwards. A ray from
+each side finds the skin or hair near the wrist. Just adding the hand thickness
+left a palm sample 54 mm inside one head. After each turn, check two points on
+the palm and the five fingertips and adjust the wrist sideways. The helper
+returns the smallest sample gap in metres for each hand. Both must be between
+zero and 2 mm. Inspect the result from the front and side because the samples
+can miss a fold or leave some fingers clear of the hair.
+
+On three adult fits the original pose put a hand sample 3, 31 and 47 mm inside
+the body. The revised pose cleared the contact check on all three. Check the
+hand position against the picture as well as the distance to the wrist target.
+
 ## A walk, a turn and a seat
 
 Pin the ball of the foot during stance and ease the correction across neighbouring frames.
