@@ -41,7 +41,7 @@ brow controls for the new surface. Give the patch full weight on the neck and re
 bone weights. Keep non-bone masks. Mix the body colour towards `result.tint` by `result.opacity`
 at each vertex. Convert the tint from sRGB to linear colour first. Keep the texture underneath.
 The result includes a skull estimate in eye spacings. Its angles start at the front and increase
-towards positive X. Measure the actual surface before placing roots.
+towards positive X. [Measure the actual surface](hairline.md) before placing roots.
 
 ## What failed and what held
 
