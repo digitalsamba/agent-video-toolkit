@@ -585,6 +585,13 @@ def measure(ob, face: dict, centre_x: float = 0.0, step=STEP):
         if len(corrected) == 2 and any(rest_offsets(corrected)):
             seen["eyes"] = corrected
             seen["rest_offsets"] = rest_offsets(corrected)
+    if face.get("paint") == "keep" and face.get("lid_colour") is not None:
+        lid = np.asarray(face["lid_colour"], dtype=float)
+        if lid.shape != (3,) or not np.isfinite(lid).all() or lid.min() < 0 or lid.max() > 1:
+            raise ValueError("lid_colour must contain three sRGB values from zero to one")
+        for eye in seen["eyes"]:
+            if eye:
+                eye["lid_colour"] = lid.tolist()
     if not face.get("moustache"):
         mw = face["mouth_width"]
         mx, mz = face["mouth"]

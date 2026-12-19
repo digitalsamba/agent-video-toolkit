@@ -74,6 +74,23 @@ class PaintedOpeningTests(unittest.TestCase):
         self.assertGreater(cleaned["plates"]["fill"][mask].min(), 0.85)
         np.testing.assert_array_equal(default["iris"], cleaned["iris"])
 
+    def test_shut_lids_follow_the_new_swatch_after_recentering(self):
+        image, _ = painted_eye()
+        args = dict(eyes=[[-0.04, 0.0], [0.04, 0.0]], eye_size=[0.04, 0.0256], moustache=True)
+        for swatch in [[0.35, 0.17, 0.10], [0.7, 0.42, 0.29], [0.87, 0.71, 0.55]]:
+            face = dict(args, centre_gaze=True, paint="keep", lid_colour=swatch)
+            with patch.object(
+                facepaint, "sample_front", side_effect=[(image, None), (image[:, ::-1], None)]
+            ):
+                seen = facepaint.measure(None, face, step=0.0004)
+            self.assertIn("rest_offsets", seen)
+            for eye in seen["eyes"]:
+                self.assertEqual(eye["lid_colour"], swatch)
+        for invalid in [[0.1, 0.2], [1.01, 0, 0], [0, -0.02, 0.2], [0.3, np.nan, 0.4]]:
+            with patch.object(facepaint, "sample_front", return_value=(image, None)):
+                with self.assertRaisesRegex(ValueError, "lid_colour"):
+                    facepaint.measure(None, dict(args, paint="keep", lid_colour=invalid), step=0.0004)
+
     def test_attached_lash_does_not_extend_opening(self):
         image, _ = painted_eye(lash=True)
         original = facepaint.measure_eye(image, step=0.0004)

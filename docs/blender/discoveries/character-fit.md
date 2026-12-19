@@ -304,3 +304,70 @@ for index in range(1, count + 1):
         rows, columns = np.nonzero(samples)
         width = np.ptp(columns) + 1
 ```
+
+## Colour and age on an existing texture
+
+[portrait_paint.py](../../../lib/blender/portrait_paint.py) works on invented, painted figures.
+It accepts a model in the same standing pose and coordinate system as the face measurements.
+The age comes from the description. It controls the strength of painted folds. It says
+nothing about the age of a person in an image.
+
+1. Read the original colour without scene lighting. Use one RGB image in sRGB, with eight bits
+   per channel. Supply a UV pair per vertex, split at every seam, with V increasing upwards.
+   Supply the uncentred Blender coordinates in metres and the same face and joints used by
+   the fitter. A glTF reader with Y up needs its positions converted first.
+2. Sample the model position at the centre of each texel. Keep the tests for skin and the
+   marks in model space. They then meet at the edges of texture islands. In the margin outside
+   each island, extend the colour difference by three texels to avoid a seam under filtering.
+   A texel shared by distinct surfaces is ambiguous. Leave isolated conflicts alone and
+   reject extensive overlap. An atlas tiled outside the unit square needs its own pass.
+3. Match skin by relative colour and brightness within the head and the two forearms.
+   Keep the variation in the original paint. A broad colour match when darkening can avoid
+   a pale rim at a hairline. The same match when lightening washed out a blond beard.
+   Tighten it for lightening and protect neutral whites. Hair, sleeves and glasses close
+   to the colour of the skin can still change. Check those edges at full size.
+4. Work in units of eye spacing for the folds. A mouth hidden by hair or positioned by
+   estimate supplies no evidence for a smile line. Keep the paint independent of the blink,
+   mouth and brow controls. This is a surface treatment. The generator supplies the shape.
+
+```python
+from lib.blender.face_brief import finish_settings
+from lib.blender.portrait_paint import paint
+
+finish = finish_settings(brief, skin)
+new_rgb, coverage = paint(rgb, uv, points, triangles, fit, profile, **finish)
+```
+
+The example continues the face measurement above. Keep the same vertex and triangle order
+when replacing the image. Compare the UV coordinates as well as the positions. On twelve
+models the same index and position buffers came back after export. We checked UVs to
+two millionths of a tile. None of the twelve needed an individual numeric override.
+A working model with a suitable pose and clear landmarks is still required.
+
+### Check the description independently
+
+Keep a front, three-quarter and profile view under one lens and one set of lights, then
+render the opposite side and the back. Shuffle pairs of heads of the same style and angle
+beside a short description. Hide their names and labels. Ask which is the weaker match and
+which cue made the difference. Decode the answers after review. One independent comparison
+preferred the requested head in all 36 pairs but still found weak age and weather cues.
+Hair or a hat can give the answer away. Recognition against one alternative cannot establish
+a precise age or certify that every part of the description is present.
+
+### Let the colour reach the collar
+
+A fixed cutoff below the jaw left a horizontal line in three open collars. Extend the
+match towards the shoulder height in `fit["clothes"]["below"]`. Narrow the mask across
+the upper chest and taper it at the bottom. In the unlit views a straight edge across
+each neck disappeared, while two closed collars stayed the same in the sample strip.
+
+A soft edge of painted eyeliner can tint a colour sampled immediately above an eye.
+For a kept painted face, set `fit["face"]["lid_colour"] = finish["target"]` before
+fitting the new texture. The lid colour follows the new swatch on both sides,
+including after a gaze correction. Omit the field for the original sampling behaviour.
+
+We compared two levels of age marks on eight heads. In the blind comparison, stronger
+folds and weathering won seven times and tied once. A long line on a short cheek and a
+hook at the inner eye were too strong. Taper both ends of a smile line and fade out the
+lower fold before the bridge of the nose. A threshold on a wave pattern left scratches
+where small freckles were intended. Use soft, separate dots in face coordinates.

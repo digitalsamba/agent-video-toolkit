@@ -61,6 +61,8 @@ limits how far a kept painted iris slides toward the nose at a full glance (0.85
 for a face painted nearer to life than a cartoon, where the rig's own eyes would be twice the size and stare.
 With that option, "centre_gaze": true eases an inward stare on a painted pair that should look ahead.
 Omit it for an intentional close focus.
+On a kept face, "lid_colour": [r, g, b] uses this unlit skin colour for the shut lids. Use sRGB values
+between zero and one. Omit it to sample the skin above each eye.
 """
 from __future__ import annotations
 
