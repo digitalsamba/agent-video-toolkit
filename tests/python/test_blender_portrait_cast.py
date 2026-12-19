@@ -118,6 +118,81 @@ for (handle,pivot,body),delay in zip(names,[0.,2.5]):
         case.assertAlmostEqual(objs[body].data.shape_keys.key_blocks["Tip"].value,amount,places=5)
 """)
 
+    def test_retime_curves_in_a_reopened_shot(self):
+        self.run_blender("""
+src = bpy.context.scene
+body = bpy.data.objects["Cube"]
+body.shape_key_add(name="Basis")
+tip = body.shape_key_add(name="Tip")
+tip.data[0].co.x += .4
+for f,value in [(12,0),(15,.9),(24,.32),(37,1),(50,.74)]:
+    body.location = (value, .5-value, value+.9)
+    body.keyframe_insert(data_path="location", frame=f)
+    tip.value = value
+    tip.keyframe_insert(data_path="value", frame=f)
+curves=body.animation_data.action.layers[0].strips[0].channelbags[0].fcurves
+for p in curves[0].keyframe_points:
+    p.handle_left_type = p.handle_right_type = 'FREE'
+    p.handle_left = (p.co.x-.65, p.co.y-.18)
+    p.handle_right = (p.co.x+1.6, p.co.y+.31)
+for p in curves[1].keyframe_points:
+    p.interpolation = 'LINEAR'
+for p in curves[2].keyframe_points:
+    p.interpolation = 'CONSTANT'
+for c in curves:
+    c.update()
+# The shape key retains automatic handles. Include fractional input
+# times, cuts that start inside a curve and a hold past the last key.
+rates=[(13.75,.4,2.25),(18.,1.25,0.),(31.,.8,1.)]
+truth=[]
+for start,step,delay in rates:
+    points=[]
+    for i in range(52):
+        t=start+i*step-delay
+        src.frame_set(int(t),subframe=t-int(t))
+        points.append((*body.location,tip.value))
+    truth.append(points)
+bpy.ops.wm.save_as_mainfile(filepath=str(source))
+bpy.ops.wm.read_factory_settings(use_empty=True)
+names=[]
+for i,(start,step,delay) in enumerate(rates):
+    p=append_portrait(source,f"Player{i}",source_start=start,source_step=step,delay=delay)
+    names.append((p.handle.name,p.objects["Cube"].name))
+saved=root/"timeline.blend"
+bpy.ops.wm.save_as_mainfile(filepath=str(saved))
+source.rename(root/"moved.blend")
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.open_mainfile(filepath=str(saved),load_ui=False,use_scripts=False)
+sc=bpy.context.scene
+for (handle,cube),expected in zip(names,truth):
+    obj=sc.objects[handle].instance_collection.objects[cube]
+    tip=obj.data.shape_keys.key_blocks["Tip"]
+    for i,target in enumerate(expected,1):
+        sc.frame_set(i)
+        for actual,want in zip((*obj.location,tip.value),target):
+            case.assertAlmostEqual(actual,want,delta=2e-5,msg=str((handle,i,actual,want)))
+""")
+
+    def test_invalid_clocks_and_curve_types(self):
+        self.run_blender("""
+body=bpy.data.objects["Cube"]
+for k in (3,4):
+    body.keyframe_insert(data_path="location",frame=k)
+bpy.ops.wm.save_as_mainfile(filepath=str(source))
+unsupported=root/"elastic.blend"
+c=body.animation_data.action.layers[0].strips[0].channelbags[0].fcurves[0]
+c.keyframe_points[0].interpolation='ELASTIC'
+bpy.ops.wm.save_as_mainfile(filepath=str(unsupported))
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for args in (dict(source_start=float("nan")),dict(source_step=float("inf")),dict(source_step=0),
+             dict(source_step=-1),dict(source_step=1.e-50),dict(source_start=1.e14)):
+    with case.assertRaises(ValueError):
+        append_portrait(source,"No",**args)
+with case.assertRaisesRegex(ValueError,"Bezier"):
+    append_portrait(unsupported,"No",source_step=.5)
+case.assertEqual(len(bpy.context.scene.objects),0)
+""")
+
     def test_reject_unsupported_sources_and_transform(self):
         self.run_blender("""
 for args in ({"scale":0}, {"scale":float('nan')}, {"yaw":float('inf')}):
