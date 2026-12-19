@@ -61,3 +61,7 @@ DONE after U9. [Rain Check](../../unreal/discoveries/rain-check.md) completed on
 ## U11  Rain Check provider qualification
 
 [U11 provider review](../../unreal/discoveries/rain-providers.md) DONE after U10 with documented exclusions. Matched alternative rendering remains blocked. Recheck Vast Secure, SaladCloud and RunPod Community. Verify the private cinematic reference and compare end to end costs. Require bounded spending, private placement, licence and graphics evidence before any matched trial. Record exclusions, reopening conditions and actual spend.
+
+## U12  Rain Check realism
+
+DONE after U11. [After the Storm](../../unreal/discoveries/after-the-storm.md) records the results and limits. Rebuild Rain Check with detailed environmental assets, physically based surfaces and lighting, improved wet reflections and simulated weather. Compare the same camera moves and edit with U10. Record visual limitations, timing, validation and costs.

@@ -27,3 +27,5 @@
 19 December 2026. U10 delivered [Rain Check](../../unreal/discoveries/rain-check.md), a six shot cinematic study on a single Secure editor. U9 billing reconciled.
 
 19 December 2026. [U11 provider review](../../unreal/discoveries/rain-providers.md) verified the private Rain Check comparison package, screened three alternatives and modelled Vast cache economics. No paid trial.
+
+19 December 2026. U12 delivered [After the Storm](../../unreal/discoveries/after-the-storm.md) with a restored private map, revised lighting and weather, six matched moves and a native UHD comparison. Confirmed worker deletion and U10 posting.

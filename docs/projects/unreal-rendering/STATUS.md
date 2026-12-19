@@ -1,8 +1,10 @@
 # Unreal offline rendering, 19 December 2026
 
-[U11 provider review](../../unreal/discoveries/rain-providers.md) DONE. Rain Check source and delivery files verified against the private archive. No eligible alternative or new spend. Keep RunPod Secure. U10 billing pending.
+U12 DONE. [After the Storm](../../unreal/discoveries/after-the-storm.md) delivered a matched six shot HD film, native UHD lantern move and synchronised comparison. Estimated USD 0.38239. Hold USD 0.91381 against the separate USD 5 ceiling pending billing. Worker deleted. Photographic realism remains unproven.
 
-U10 DONE. [Rain Check](../../unreal/discoveries/rain-check.md) delivered a 30 second HD short and matched five second HD and native UHD clips. One Secure worker deleted. Estimated USD 0.62022. Hold USD 0.91381 against the separate USD 10 U10 ceiling until billing posts. Local archive verified. Storage audit flagged scratch usage and low free space.
+[U11 provider review](../../unreal/discoveries/rain-providers.md) DONE. Rain Check source and delivery files verified against the private archive. No eligible alternative or new spend. Keep RunPod Secure.
+
+U10 DONE. [Rain Check](../../unreal/discoveries/rain-check.md) delivered a 30 second HD short and matched five second HD and native UHD clips. One Secure worker deleted. Estimated USD 0.62022. Posted USD 0.618280 over 2440.983 seconds. Local archive verified. Storage audit flagged scratch usage and low free space.
 
 [U9 warm series](../../unreal/discoveries/warm-series.md) DONE. One minute of cached rerenders in 43.10 minutes through local checks. Estimated USD 0.65017 including one rejected attempt. Worker deleted. Posted USD 0.647507 for 2559.205 seconds.
 

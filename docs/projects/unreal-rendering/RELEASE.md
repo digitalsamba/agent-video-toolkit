@@ -35,9 +35,15 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 ## U10 cinematic production
 
 - [x] [Rain Check](../../unreal/discoveries/rain-check.md) delivered six HD shots, continuous original sound and music, and the matched native UHD comparison. Render checks, private archive verification, deletion and cost estimate complete.
-- [ ] Final U10 billing reconciliation.
+- [x] U10 posted USD 0.618280 for 2440.983 seconds.
 
 ## U11 alternative providers
 
 - [x] [U11 provider review](../../unreal/discoveries/rain-providers.md) completed. Rechecked provider inventories, asset integrity, seven source clips, price sensitivity and transfer costs.
 - [ ] Qualify another provider with matched cold and warm runs. No new route passed the prerequisites. Secure remains the only qualified private rendering route.
+
+## U12 realism study
+
+- [x] [After the Storm](../../unreal/discoveries/after-the-storm.md) records the restored map, additional geometry, Lumen settings, rain model and limitations.
+- [x] Six matched HD moves, native UHD comparison, continuous audio, standalone QC, private archive and deletion checks complete.
+- [ ] Reconcile final U12 charges. Estimated USD 0.38239 with USD 0.91381 reserved pending posting.

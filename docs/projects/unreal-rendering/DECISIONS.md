@@ -26,3 +26,5 @@
 17. **Preserve the camera lead-in.** The short handle in [U9](../../unreal/discoveries/warm-series.md) failed the visual gate. Replay from frame zero for this benchmark. Include discarded frames in the workload and charge the failed request.
 
 18. **Retain Secure for cinematic work.** [U11 provider review](../../unreal/discoveries/rain-providers.md) found that the lowest hourly rate and the lowest first fill belonged to different Vast offers. Compare an actual production schedule including retention before changing providers.
+
+19. **Match the edit for lighting comparisons.** [After the Storm](../../unreal/discoveries/after-the-storm.md) preserved camera keys, focus, timing and the original mix. Keep the local path traced opening separate. Treat camera settings as configuration evidence and compare visible results before making realism claims.
