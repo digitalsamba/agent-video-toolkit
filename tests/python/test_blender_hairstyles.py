@@ -1,0 +1,111 @@
+"""Build swept hair on synthetic fitted heads in Blender. No textures or models on disk."""
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def exercise():
+    sys.path[:0] = [str(ROOT / "lib/blender"), str(ROOT / "tests/python")]
+    import bpy
+    import numpy as np
+    from hairstyles import fit, STYLES
+    from hair_base import coords
+    from test_blender_hair_beard import synthetic
+
+    p = synthetic()
+    before = coords(p.body.data.vertices)
+    for args in (
+        dict(style="missing"),
+        dict(style="coils", seed=True),
+        dict(style="short", first=2),
+        dict(style="buzz", first=-3000000, last=-3000000),
+        dict(style="none", first=15, last=12),
+        dict(style="beard", facial="moustache"),
+        dict(style="short", colour=(1, 1, -1)),
+    ):
+        with np.testing.assert_raises(ValueError):
+            fit(p, **args)
+    np.testing.assert_array_equal(coords(p.body.data.vertices), before)
+    for style in STYLES:
+        p = synthetic()
+        scene = bpy.context.scene
+        scene.frame_set(9, subframe=0.375)
+        for i, yaw in enumerate([0.0, 0.04, 0.16, 0.28, 0.36, 0.33], 1):
+            p.head.rotation_euler.z = yaw
+            p.head.keyframe_insert("rotation_euler", frame=i)
+        result = fit(
+            p,
+            style,
+            first=1,
+            last=6,
+            fine=style in ("brows", "short"),
+            facial="beard" if style == "short" else None,
+        )
+        assert scene.frame_current == 9 and scene.frame_subframe == 0.375
+        assert p.body.vertex_groups["guide"].weight(len(result.v) - 1) > 0.379
+        assert p.body.data.color_attributes.get("Scalp colour") is not None
+        assert result.anchors
+        for obj, indices, weights in result.anchors:
+            np.testing.assert_allclose(weights.sum(1), 1.0, atol=1e-6)
+            assert all(
+                p.body.vertex_groups["neck"].weight(i) > 0.99999 for i in np.unique(indices).tolist()
+            )
+        for obj in result.objects:
+            assert obj.parent == p.head
+            assert np.isfinite(coords(obj.data.vertices)).all()
+            assert len(obj.data.polygons) > 0
+        expected = {"buzz": "Short fibres", "short": "Side part", "curly": "Ringlets", "coils": "Coils"}
+        names = {obj.name.split("_", 1)[-1] for obj in result.objects}
+        if style in expected:
+            assert expected[style] in names
+            if style != "buzz":
+                assert "Hairline" in names and expected[style] + " strands" in names
+        if style == "short":
+            assert "Moustache" in names
+        with np.testing.assert_raises(ValueError):
+            fit(p, "short")
+        print("OK", style, flush=True)
+    p = synthetic()
+    scene = bpy.context.scene
+    scene.frame_set(3, subframe=0.5)
+    fit(p, "curly", colour=(0.2, 0.35, 0.1))
+    assert scene.frame_current == 3 and scene.frame_subframe == 0.5
+
+
+class HairStyles(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("blender"), "Blender required")
+    def test_build_on_a_fitted_mesh(self):
+        result = subprocess.run(
+            [
+                shutil.which("blender"),
+                "-b",
+                "--factory-startup",
+                "--disable-autoexec",
+                "--python-exit-code",
+                "1",
+                "-t",
+                "4",
+                "-P",
+                str(Path(__file__).resolve()),
+                "--",
+                "exercise",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK moustache", result.stdout)
+
+
+if __name__ == "__main__":
+    if "--" in sys.argv and sys.argv[-1] == "exercise":
+        exercise()
+    else:
+        unittest.main()

@@ -71,6 +71,7 @@ fault at once (below, the shadow pool).
 ## A character from a generated 3D model (experimental)
 
 For a costume comparison on a fitted person, [change clothes in a still](discoveries/fitted-wardrobe.md).
+To try several looks, [fit a short cut to a painted head](discoveries/fitted-hairstyles.md).
 For loose hair, [allow for the shoulders throughout a turn](discoveries/hair-drape.md).
 
 If a cheek follows an arm, check for weights above a total of one. Refit the original model to

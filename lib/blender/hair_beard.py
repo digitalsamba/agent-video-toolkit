@@ -182,6 +182,14 @@ def fit_bare_head(person, facial=None, *, fine=False, bold=False, colour=None, s
     The mesh, skin materials and facial keys change in memory. Discard the copy
     on a failed fit. The colour override is an sRGB triple for the new hair.
     """
+    g = _prepare(person, facial, colour, seed)
+    g.reshape()
+    guide = SimpleNamespace(g=g, colour=g.hair, rng=np.random.default_rng(seed))
+    _finish(guide, facial, bold, fine)
+    return g
+
+
+def _prepare(person, facial, colour, seed):
     if facial not in (None, "beard", "moustache", "stubble"):
         raise ValueError("Choose beard, stubble, moustache or None")
     if type(seed) is not int or seed < 0:
@@ -195,13 +203,15 @@ def fit_bare_head(person, facial=None, *, fine=False, bold=False, colour=None, s
         raise ValueError("Expected jaw, smile and frown keys")
     if colour is not None:
         g.hair = colour
-    g.reshape()
+    return g
+
+
+def _finish(guide, facial, bold, fine):
+    g = guide.g
     skin = Skin(g)
     if facial:
-        guide = SimpleNamespace(g=g, colour=g.hair, rng=np.random.default_rng(seed))
         if facial != "moustache":
             beard(guide, skin, stubble=facial == "stubble")
         moustache(guide, skin, stubble=facial == "stubble", curled=facial == "moustache")
     g.apply()
     eyebrows(g, skin, bold=bold, fine=fine)
-    return g

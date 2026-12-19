@@ -228,6 +228,11 @@ def _guides(s, path, radii, colour):
 
 def crop(s, n=11600):
     """Four stations for each hair of a buzz cut. Shorter hairs near the boundary."""
+    return _guides(s, *_crop(s, n)[:3])
+
+
+def _crop(s, n):
+    """Keep the local frame as well as the guides for a mesh sweep."""
     a, b, dist = s.roots(n)
     scale = s.metres
     d = compass(a, b)
@@ -245,11 +250,15 @@ def crop(s, n=11600):
     )
     width = spread.uniform(0.0038, 0.0073, (len(a), 1)) * (1.0 - 0.945 * u**1.75)
     colour = s.colour * spread.uniform(0.75, 1.25, (len(a), 1, 1, 1)) * (0.84 + 0.23 * u)[:, :, None, None]
-    return _guides(s, path, width, colour[:, :, 0])
+    return path, width, colour[:, :, 0], along[:, None, :]
 
 
 def wisps(s, n=540, *, temples=False, fine=False):
     """Eight stations on each short edge hair. A scarf limits them to the exposed temples."""
+    return _guides(s, *_wisps(s, n, temples, fine)[:3])
+
+
+def _wisps(s, n, temples, fine):
     a, b = s.edge_roots(n)
     if temples:
         keep = np.abs(a) < 1.31
@@ -269,4 +278,4 @@ def wisps(s, n=540, *, temples=False, fine=False):
     t = s.rng.uniform(0.0018, 0.0048, (count, 1)) * (1.07 - 0.98 * u)
     variation = s.rng.uniform(0.85, 1.12, (count, 1, 1))
     colour = np.clip(s.colour * variation + np.array([0.037, 0.018, 0.009]) * (1 - s.colour), 0.015, 0.995)
-    return _guides(s, path, t, colour * 1.12)
+    return path, t, colour * 1.12, unit(s.s.expand(root) - s.center)[:, None, :]
