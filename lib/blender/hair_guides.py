@@ -203,3 +203,35 @@ def side_part(s):
     width = broad * shape
     path = s.at(ray, lift)
     bundle(s, "Side part", path, unit(path - s.center), width, width * 0.724, detail=7)
+
+
+def comb(s):
+    """Comb from the hairline over the forehead to the crown or tie."""
+    rng = s.rng
+    n = 72
+    u = np.linspace(0, 1, 29)[None, :]
+    a = (np.arange(n) + rng.uniform(-0.2, 0.2, n)) * (2 * np.pi / n) - np.pi
+    b = s.line(a) + rng.uniform(-0.01, 0.026, n)
+    start = compass(a, b)[:, None, :]
+    focus = unit(np.array([0.0, 0.825, 0.566]))
+    end = np.broadcast_to(focus, start.shape)
+    front = ((1 + np.cos(a)) * 0.5)[:, None]
+    t = u
+    ray = slerp(start, end, t)
+    sway = 0.055 * np.sin(2 * a[:, None] + 0.2) + 0.048
+    ray = unit(
+        ray
+        + np.sin(np.pi * t)[:, :, None]
+        * (sway[:, :, None] * np.cross(ray, [0, 0, 1]) + 0.026 * np.cross(start, ray))
+    )
+    start_height = -0.036
+    surge = ease(u / 0.225)
+    lift = 0.046 + 0.036 * np.sin(np.pi * u) + 0.056 * front**3 * np.sin(np.pi * u) ** 2
+    breadth = rng.uniform(0.076, 0.101, (n, 1))
+    lift = (lift * rng.uniform(0.84, 1.18, (n, 1))) * surge + start_height * (1 - surge)
+    shape = (0.36 + 0.64 * ease(u / 0.16)) * (0.11 + 0.89 * (1 - ease((u - 0.38) / 0.67)))
+    width = breadth * shape
+    thick = width * 0.69
+    path = s.at(ray, lift)
+    obj = bundle(s, "Combed lengths", path, unit(path - s.center), width, thick, detail=6)
+    return obj

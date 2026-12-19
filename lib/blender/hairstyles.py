@@ -8,9 +8,24 @@ import numpy as np
 from hair_beard import _prepare, _finish
 from hair_drape import hem
 from hair_guides import Scalp, crop, edges, curls, side_part
-from hair_motion import cloud
+from hair_lengths import down, tied
+from hair_motion import cloud, sway
+from hair_wrap import wrapped
 
-CUTS = ("short", "curly", "coils", "buzz", "none")
+CUTS = (
+    "short",
+    "long",
+    "curly",
+    "coils",
+    "buzz",
+    "bob",
+    "fringe",
+    "ponytail",
+    "bun",
+    "braid",
+    "covered",
+    "none",
+)
 FACIAL = ("beard", "stubble", "moustache")
 STYLES = (*CUTS, *FACIAL, "brows")
 
@@ -40,6 +55,10 @@ def fit(
     The colour override is an sRGB triple in [0,1]. Facial styles alone use a
     bare head. Add facial hair to a cut with facial= or request heavier brows
     with bold=True. Fine mode adds more strands and uses curved brow cards.
+
+    The result lists objects with secondary motion in loose and the estimated
+    tip displacement per frame in swing (metres). Inspect the whole motion.
+    Collisions with cloth, props and other hair still need a separate check.
     """
     if style not in STYLES:
         raise ValueError(f"Unknown hairstyle {style!r}")
@@ -71,6 +90,8 @@ def fit(
         s = Scalp(g, seed=seed, fine=fine)
         g.reshape()
         g.softened = 0
+        g.draped = []
+        g.loose = []
         if soften:
             # Protect the face in eye spacings about the bridge. Only the
             # later clearance sweep uses skull half widths about the crown.
@@ -90,7 +111,14 @@ def fit(
             s.stain()
             side_part(s)
             edges(s)
+        elif style in ("ponytail", "bun", "braid"):
+            tied(s, style)
+        elif style in ("long", "bob", "fringe"):
+            down(s, style, cloud(g, frames))
+        elif style == "covered":
+            wrapped(s)
         _finish(s, facial, bold, fine)
+        g.swing = sway(g, first, last) if len(frames) > 1 else []
         return g
     finally:
         scene.frame_set(current, subframe=sub)

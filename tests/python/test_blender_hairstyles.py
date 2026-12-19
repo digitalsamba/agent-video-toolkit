@@ -75,6 +75,27 @@ def exercise():
                 assert "Hairline" in names and expected[style] + " strands" in names
         if style == "short":
             assert "Moustache" in names
+        if style in ("long", "ponytail", "braid"):
+            assert len(result.swing) == 6 and max(map(abs, result.swing)) > 0.0
+            assert len(result.loose) >= 2
+            assert not result.draped
+            for obj in result.loose:
+                keys = obj.data.shape_keys.key_blocks
+                assert "Follow through" in keys
+                for frame, expected in enumerate(result.swing, 1):
+                    scene.frame_set(frame)
+                    actual = keys["Follow through"].value * 0.28 * result.width * result.frame.scale
+                    np.testing.assert_allclose(actual, expected, atol=1e-6)
+                    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                    assert np.isfinite(coords(ev.data.vertices)).all()
+            if style == "braid":
+                assert any("Band" in obj.name or "tie" in obj.name.lower() for obj in result.loose)
+        else:
+            assert not result.swing and not result.loose
+        if style in ("bob", "fringe", "covered"):
+            assert result.draped
+        if style == "fringe":
+            assert "Fringe" in names
         with np.testing.assert_raises(ValueError):
             fit(p, "short")
         print("OK", style, flush=True)
@@ -83,6 +104,10 @@ def exercise():
     scene.frame_set(3, subframe=0.5)
     fit(p, "curly", colour=(0.2, 0.35, 0.1))
     assert scene.frame_current == 3 and scene.frame_subframe == 0.5
+    p = synthetic()
+    result = fit(p, "long", first=3, last=3, fine=True)
+    assert result.loose and not result.swing
+    assert all(obj.data.shape_keys is None for obj in result.loose)
 
 
 class HairStyles(unittest.TestCase):

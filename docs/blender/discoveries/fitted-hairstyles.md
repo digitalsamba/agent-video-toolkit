@@ -1,4 +1,4 @@
-# Try a short cut on a fitted character
+# Try hairstyles on a fitted character
 
 A short cut can still catch a collar. One ringlet cleared at the root and crossed
 the cloth farther along the curve for an entire turn. Measure the shoulder at
@@ -55,6 +55,46 @@ too. The collar measurement covers the fitted body on the sampled poses. It
 does not check a separate garment, loose accessories or contact between hairs.
 Redo the fit if the motion, frame rate or clothes change.
 
+## Add length, a tie or a headscarf
+
+Keep the same function and the same face controls. The long cut, ponytail and
+braid move after the turn. Use a finished action and set the scene's frame rate
+before fitting them. This example uses a fresh copy with a two second turn at 24 fps.
+
+```python
+from hairstyles import fit
+
+result = fit(person, "braid", first=31, last=78, soften=True)
+print([piece.name for piece in result.loose])
+print(max(map(abs, result.swing)) * 1000, "mm of lateral travel")
+```
+
+| Style | How the cut works | Where to look |
+| --- | --- | --- |
+| `bob` | Bring the tips in just over the highest part of the collar. | The nape in profile. A low undercolour can show below the tips. |
+| `fringe` | Start the part farther back to make room for a separate sweep over the forehead. | A narrow gap between the sides can make the fringe look rectangular. |
+| `long` | Carry the same locks over the crown and down the back, with an inner layer behind them. | A short section beside the jaw can still look separate from the long waves. Some profiles show daylight over one shoulder. |
+| `ponytail` | Comb towards one band, then let the tail fall beyond the back. | Keep the tie still on the head as the tips catch up. |
+| `braid` | Wind three sections over and under. Move the lower band with them. | Watch both ties when the head reverses. |
+| `bun` | Wind a knot over the fastening. | Check the highest point in a three-quarter view. Leave headroom for it. |
+| `covered` | Wrap the crown, show hair in the opening and join the knot to a fold in the cloth. | A knot attached to a smooth cap looked detached in profile. The scarf leaves both ears out. |
+
+The [lengths](../../../lib/blender/hair_lengths.py) and [wrap](../../../lib/blender/hair_wrap.py)
+are swept mesh pieces. The tied styles use room behind the rest pose. The bob,
+fringe and loose waves sample the upper body on each frame. The scarf and the bun
+move rigidly with the head. This experiment fits a head turn. It does not simulate
+cloth or falling hair. Check each style against the full body again after changing
+the action. Add a separate check for any clothing outside the fitted mesh.
+
+The [motion helper](../../../lib/blender/hair_motion.py) keys `Follow through`
+on the free lengths. A damped spring follows a reference point near the tip.
+Project its lag along the line between the ears. Limit the displacement to
+0.28 skull half widths and ease it out towards the tie or crown. The numbers
+in `result.swing` are these signed offsets in metres, one per frame. A still or
+a rigid cut returns an empty list. Loose waves also get up to four keyed shapes
+to let the ends settle as a shoulder moves away. See the [clearance measurements](hair-drape.md)
+for how to check the approximation between the highest shoulder and the tips.
+
 ## Measure against the moving face
 
 Four cuts on three fitted characters gave 12 turns at 24 frames per second.
@@ -71,3 +111,11 @@ buzz cut by up to 0.10 pixel at 640 pixels across. The hair count and weight
 totals stayed the same. Repeating the test with just the old brow direction
 restored the earlier measurements on all three. Check the brows before tracing
 a change in framing to the fibres.
+
+A separate check covered these seven additional styles on three heads. The
+21 turns ran through 1,008 poses in Blender 5.3. The lower ends of the long cut,
+ponytail and braid reached lateral offsets of 12.5 to 22.5 mm. Tests found no
+intersection with the body outside the fitted scalp for loose lengths, the
+hanging bob and fringe sections or the scarf. The other pieces were checked
+against the detected rear collar only. These tests cover the geometry at
+integer frames. Inspect intermediate poses when slowing down a shot.
