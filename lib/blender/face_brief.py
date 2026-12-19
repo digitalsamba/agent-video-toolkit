@@ -34,51 +34,60 @@ SMALL = dict(
 )
 
 
-def _age(text):
-    """Bounds keep the original precision. The midpoint is only a rendering convention."""
-    stop = r"(?=$|[.,!?)\x3b]| (?:with|in|wearing|and|who|years? old)\b)"
-    bounds = r"([0-9]{1,3}) (?:to|and) ([0-9]{1,3})"
-    hit = re.search(rf"\b(?:aged?|between) (?:between )?{bounds}{stop}", text) or re.search(
-        rf"\b{bounds} years? old\b", text
+def _age_value(text):
+    return sum(
+        int(word) if word.isdecimal() else TENS[word] if word in TENS else SMALL[word]
+        for word in text.split()
     )
-    if hit:
-        lo, hi = int(hit[1]), int(hit[2])
-        return ([lo, hi], True) if lo <= hi <= 120 else (None, False)
+
+
+def _age(text):
+    """Read one explicit age phrase. Keep the precision declared by the writer."""
     units = "|".join(list(SMALL)[1:10])
-    decades = "|".join(TENS)
-    number = rf"(?:[0-9]{{1,3}}|(?:{decades})(?: (?:{units}))?|" + "|".join(SMALL) + ")"
-    hit = re.search(rf"\b(about|around) ({number}){stop}", text)
-    approx = bool(hit)
-    if hit:
-        token = hit[2]
-    else:
-        hit = (
-            re.search(rf"\b({number}) years? old\b", text)
-            or re.search(rf"\baged? ({number})\b", text)
-            or re.search(rf"\b(?:woman|man|girl|boy|child|person) of ({number}){stop}", text)
-        )
-        token = hit[1] if hit else None
-    if token:
-        age = sum(int(w) if w.isdecimal() else TENS[w] if w in TENS else SMALL[w] for w in token.split())
-        if 0 <= age <= 120:
-            return [age, age], approx
+    tens = "|".join(TENS)
+    number = rf"(?:[0-9]{{1,3}}|(?:{tens})(?: (?:{units}))?|" + "|".join(SMALL) + ")"
+    stop = r"(?=$|[.,!?)\x3b]| (?:with|in|wearing|holding|and|who|standing|years? old)\b)"
+    # A number after "aged" belongs to the subject. Prioritise it over age adjectives
+    # later in the sentence, which can describe an accessory.
+    bounds = rf"({number}) to ({number})"
+    between = rf"between ({number}) and ({number})"
+    for pattern in (rf"aged? {bounds}", rf"aged? {between}", rf"{between}{stop}", rf"{bounds} years? old"):
+        hit = re.search(rf"\b{pattern}\b", text)
+        if hit:
+            lo, hi = _age_value(hit[1]), _age_value(hit[2])
+            return ([lo, hi], True) if lo <= hi <= 120 else (None, False)
+    for cue, approx in [
+        (r"aged?", False),
+        (r"(?:about|around)", True),
+        (r"(?:woman|man|girl|boy|child|person) of", False),
+    ]:
+        hit = re.search(rf"\b{cue} ({number})" + (r"\b" if cue == "aged?" else stop), text)
+        if hit:
+            age = _age_value(hit[1])
+            return ([age, age], approx) if age <= 120 else (None, False)
     decades = "|".join(DECADES)
     hit = re.search(rf"\bin (?:his|her|their) (?:(?:early|mid|late) )?({decades}|[2-9]0s)\b", text)
     if hit:
         word = hit[1]
         lo = DECADES[word] if word in DECADES else int(word[:-1])
         return [lo, lo + 9], True
-    if re.search(r"\bteen(?:age|ager)?\b", text):
+    subject = re.split(r"\b(?:with|in|wearing|holding|under)\b", text)[0]
+    hit = re.search(rf"\b({number}) years? old\b", subject)
+    if hit:
+        age = _age_value(hit[1])
+        return ([age, age], False) if age <= 120 else (None, False)
+    if re.search(r"\bteen(?:age|ager)?\b", subject):
         return [13, 19], True
     return None, False
 
 
 def _positive(text, pattern):
-    """Carry a negative through a list, stopping at a new phrase."""
+    """Carry a negative through an or-list, stopping at a new phrase."""
+    boundary = r"[.!?\x3b]|(?<!not )\b(?:but|with|in|who|wearing|and|holding)\b"
     for hit in re.finditer(r"\b(?:" + pattern + r")\b", text):
-        before = re.split(r"[.!?]|\b(?:but|with|wearing|and)\b", text[: hit.start()])[-1]
+        before = re.split(boundary, text[: hit.start()])[-1]
         if "," in before:
-            tail = text[hit.end() :].lstrip(",").split(",", 1)[0]
+            tail = re.split(boundary, text[hit.end() :], maxsplit=1)[0]
             if not re.search(r"\b(?:or|nor)\b", before.rsplit(",", 1)[-1] + tail):
                 before = before.rsplit(",", 1)[-1]
         if not re.search(r"\b(?:no|without|not|never)\b", before):
@@ -98,7 +107,7 @@ def _height(text, age):
             return size, word
         if _positive(
             subject,
-            rf"{word}(?! (?:hair|bob|hat|beard|coat|skirt|boots|sleeves|dress|nose|ponytail|curls)\b)",
+            rf"{word}(?! (?:hair(?:ed)?|bob|hat|beard(?:ed)?|coat|skirt|boots?|sleeve[sd]?|dress|nose|ponytail|curls)\b)",
         ):
             return size, word
         if re.search(rf", {word}(?=$|[,.]| and (?:thin|round|stooped|slim|broad|stocky|lanky)\b)", text):

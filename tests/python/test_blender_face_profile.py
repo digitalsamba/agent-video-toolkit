@@ -139,6 +139,33 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(traits["skin"], "brown")
         self.assertEqual(request("No hair and thick brows", "natural")["traits"]["brows"], "thick")
 
+    def test_explicit_ranges_with_a_following_phrase(self):
+        for phrase in (
+            "aged 40 to 49 holding a brush",
+            "aged forty to forty-nine",
+            "aged between forty and forty nine",
+        ):
+            age = request("A singer " + phrase, "feature")
+            self.assertEqual(age["traits"]["age"], [40, 49])
+            self.assertTrue(age["approximate_age"])
+        self.assertEqual(
+            request("A woman aged 42 in a 10-year-old coat", "natural")["traits"]["age"], [42, 42]
+        )
+        self.assertIsNone(request("A woman in a 10-year-old coat", "natural")["traits"]["age"])
+
+    def test_long_exclusions_and_new_clause(self):
+        for end in ("glasses or scarf", "glasses, or scarf"):
+            spec = request("A singer with no hat, beard, " + end, "toy")
+            self.assertFalse(spec["covered_lip"])
+            self.assertIsNone(spec["traits"]["glasses"])
+        self.assertTrue(request("A woman with no glasses in a long coat", "toy")["long_garment"])
+        self.assertFalse(request("A woman not in a long coat", "toy")["long_garment"])
+        self.assertEqual(request("A person without a hat who is tall", "toy")["height_source"], "tall")
+
+    def test_short_hair_or_sleeves(self):
+        for s in ("A short-haired woman", "A short-sleeved painter"):
+            self.assertEqual(request(s, "natural")["height_source"], "default")
+
 
 class ProfileTests(unittest.TestCase):
     def setUp(self):

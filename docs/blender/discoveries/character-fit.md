@@ -189,8 +189,10 @@ sentence uses different wording. It does not interpret relationships or complex 
 height is a measuring convention. Young children use a child frame even when described as tall.
 The report names the source of that frame. The model maker supplies the geometry. The reader
 expects one subject. For age use "aged 42", "in their forties", "aged 40 to 49" or "about 42".
-Use "or" between several excluded accessories. Check longer clauses and words with several
-meanings in the returned request.
+Use "or" between several excluded accessories. Mention each trait once, separated by commas.
+Use a single explicit age phrase and avoid descriptions of the age of possessions or other
+people. A bare "about" followed by a number can be ambiguous. Check longer clauses and words
+with several meanings in the returned request.
 
 ```python
 from lib.blender.face_brief import model_prompt, request
