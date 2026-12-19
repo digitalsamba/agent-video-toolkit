@@ -81,7 +81,7 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 ## U16 The Living Coast
 
 - [x] [Production evidence](../../unreal/discoveries/living-coast.md) records the source licences, optical treatment, flight tests, timing and failed attempts.
-- [ ] Independent visual assessment remains open. Use the share copies for owner feedback. Fable was unavailable for a paired comparison.
+- [ ] Independent visual assessment remains open. Use the share copies for owner feedback. U17 subsequently compared selected portrait and launch frames.
 - [x] Confirmed transfer of all ten production sequences and ten proofs. Confirmed deletion and zero Pods.
 - [ ] Reconcile the posted charge. Estimated USD 0.573845. Hold USD 0.91381. Verify native reopen before reuse.
 - [x] Verified the private archive and matched all 173 production and share files outside Python caches. UHD and share copies decoded. Both one minute edits fit the upload limit in their respective share versions.
@@ -90,4 +90,5 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 
 - [x] [Production checks](../../unreal/discoveries/gannet.md) cover the gaze, neck, wing movement and ledge clearance. Verified UHD frame timing, unchanged picture outside the revision and identical compressed audio.
 - [x] The full film and paired comparison each fit the share limit. UHD QC passed. No cloud worker was required.
-- [ ] Independent visual assessment remains open. The Fable CLI could not access the subscription.
+- [x] Fable reviewed selected stills from the original and revised shots, then compared two further variants against the first revision. No full playback assessment.
+- [x] Verified the private archive. All 68 files under the revision and share directories outside Python caches matched its inventory.

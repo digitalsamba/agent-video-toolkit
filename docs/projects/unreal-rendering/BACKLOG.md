@@ -98,4 +98,4 @@ See [production evidence](../../unreal/discoveries/living-coast.md) for the clea
 
 DELIVERED. Review the eyes, neck, wings and foot contact in the U16 launch against a matched revision. Preserve the edit and check at delivery resolution. USD 10 ceiling.
 
-See [matched results](../../unreal/discoveries/gannet.md). The requested Fable review remains blocked by subscription access.
+See [matched results](../../unreal/discoveries/gannet.md). Fable preferred the revised takeoff in the final still comparison. The bird remains stylised.

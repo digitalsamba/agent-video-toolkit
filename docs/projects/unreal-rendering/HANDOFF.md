@@ -20,6 +20,6 @@ Run commands from the root with .venv/bin/python. Use tools/unreal_pair.py proje
 
 [The Living Coast](../../unreal/discoveries/living-coast.md) delivered U16 in [PR 500](https://github.com/digitalsamba/agent-video-toolkit/pull/500). See projects/unreal-studio/U16-HANDOFF.md privately. The clean movie and companion showcase each run sixty seconds. Confirm U16 billing before releasing its reservation. The worker is gone. U16 authority ends with delivery. No blind assessment of realism has been completed.
 
-[The gannet revision](../../unreal/discoveries/gannet.md) delivered U17. See projects/unreal-studio/U17-HANDOFF.md privately. Preserve the U16 plates and original film. The companion reveal remains a U16 piece. No U17 cloud worker or new charge. The independent visual assessment remains open.
+[The gannet revision](../../unreal/discoveries/gannet.md) delivered U17 in [PR 502](https://github.com/digitalsamba/agent-video-toolkit/pull/502). See projects/unreal-studio/U17-HANDOFF.md privately. Preserve the U16 plates and original film. The companion reveal remains a U16 piece. No U17 cloud worker or new charge. Fable selected the final exposure after comparing stills. Check the wing beat at playback speed before claiming motion approval.
 
 For future work use one phase per goal. Mark IN_PROGRESS. Run the [offline suite](../../unreal/discoveries/offline-rendering.md) and copy lint. Update tracking, evidence and discoveries. Use Opus for PR review and merge after checks. No local Unreal installation. Follow the [phase prompts](ROADMAP.md).

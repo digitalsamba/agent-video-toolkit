@@ -1,8 +1,8 @@
 # Unreal offline rendering, 19 December 2026
 
-U17 DELIVERED. [Gannet revision](../../unreal/discoveries/gannet.md) replaced 18 seconds of U16. All other UHD frames and the original audio matched. No new cloud spend. Independent visual review remains open.
+U17 DELIVERED. [Gannet revision](../../unreal/discoveries/gannet.md) replaced 18 seconds of U16. All other UHD frames and the original audio matched. No new cloud spend. Fable reviewed selected frames in three rounds. Full playback review remains open.
 
-U16 DELIVERED. [The Living Coast](../../unreal/discoveries/living-coast.md) has a native UHD master and a separate showcase. One Secure worker deleted. Estimated USD 0.573845. Hold USD 0.91381 against USD 10 until billing posts.
+U16 DELIVERED. [The Living Coast](../../unreal/discoveries/living-coast.md) has a native UHD master and a separate showcase. One Secure worker deleted. Estimated USD 0.573845. Partial billing reached USD 0.284508. Keep USD 0.91381 reserved against USD 10 until billing is complete.
 
 U15 DELIVERED. [The Borrowed Wind](../../unreal/discoveries/borrowed-wind.md) follows a shearwater for 45 seconds. UHD, HD and share copies passed QC. Both workers deleted. Posted USD 1.149953 across both workers. Independent visual review remains open.
 
