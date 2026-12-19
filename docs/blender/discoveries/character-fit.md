@@ -1,0 +1,114 @@
+# Inspect a generated character before filming
+
+These experiments used standing, front-facing models with the arms held away from the body.
+The tests describe how to diagnose a fit. The experimental readers and motion solver used here
+are separate from the [standard character commands](../characters.md).
+
+## Start with the picture and the weights
+
+Keep the original model and compare the same poses under the same lights. Render the walk from
+straight ahead as well as the film camera. A three-quarter view hid crossed knees. Ask separately
+about the character's appearance and movement. In a blind comparison the preferred model changed
+between the two questions.
+
+Inspect the head and body from six angles. For hands, compare rest, point, hold, open and typing
+from both sides. Raise both arms, put both hands on the head, reach across the chest and sit.
+Check each body part on a crop beside a known failure. Save failed views as well as successes.
+A static pose and a movement clip can fail in different ways on the same fit.
+
+If a cheek, ear or curl follows an arm, count vertices whose weights total more than 1.0001 first.
+Inspect the individual groups too. Normalised weights can still point at the wrong bone.
+When replacing groups, save their integer indices before removing any. Blender can shift live
+entries as groups are removed. A copied list of those entries left arm weights on the head.
+Across nine fits the count went from 891 to 9,448 per body before the change to zero afterwards.
+
+For each pose record the frame and the 99.9th percentile of posed edge length divided by rest
+length. In these tests we excluded the head and its collar join and edges up to 2 mm long.
+We investigated ratios above four. Report hand views and body poses separately. A good number
+can hide a finger spike or a whole arm passing through a shirt.
+
+## Read the outline with care
+
+- A wrist can lie inside the torso and still pass a test for joints outside the mesh. Compare with
+  the outline. A difference over 12 percent of body height revealed a bad fit. A wide cuff makes
+  the narrowest part of the arm an unreliable wrist marker.
+- At shoulder height a horizontal arm can be mistaken for part of the head. Trace the arm to the
+  elbow. Compare the height above its centre with the thickness below it. On a toy, check for hair
+  above bare skin and an ear above a sleeve. Compare colour proportions so shadows on an arm still
+  read as skin. Inspect the result with arms up. Leave room beside the widest part of the head,
+  including a hat, and take that extra width out of the height of the reach.
+- On an apron, coat and dress the first solid row above the shoes was the hem. A starting estimate
+  for hidden hips was at least 56 percent of the distance from ankle to shoulder, with knees halfway
+  from ankle to hip. A cut just above the last gap split the apron. Cutting only below the gap with
+  two percent of body height to spare left it intact. All six thighs ended within 8.2 degrees of
+  level facing forward. The coat still went through the seat. A grey board makes that fault easy to see.
+
+## Hands, wrists and elbows
+
+For a flat hand with four joined but distinct fingertips and a separate thumb, three narrow cuts
+between the tips let five models use their own fingers. Check the finger count on both hands
+after cutting. On a four-digit reading, tracing again from inside the palm can find the fifth.
+Reject a broken side before mirroring. This approach assumes visible tips and gaps to cut towards.
+For a hand taken from a different model, compare the colour at the cuff in the same light.
+
+A free gesture can use the wrist's measured twist limits. A hand on a handle has to meet the
+handle. In a reach across a shirt, limiting roll alone reduced stretch from 6.27 to 3.76 while
+the elbow remained 9.9 cm behind the front of the shirt.
+
+For a front-facing reach, exclude the arms from the body surface and cast rays from the front
+through five points from elbow to wrist. Record signed depth ahead of the first hit. A missed ray
+gives no reading. Bring the elbow forward and out. Try aiming the wrist forward by 60 percent of
+arm length and down by 17 percent, with at most 65 percent across. Leave room for the elbow to bend.
+
+| Adult fit | Elbow depth before | After | Reach stretch before | After |
+|---|---:|---:|---:|---:|
+| Waistcoat | −4.8 cm | 10.9 cm | 4.04 | 2.71 |
+| Short sleeves | −7.4 cm | 9.7 cm | 3.25 | 2.43 |
+| Checked shirt | −9.9 cm | 6.5 cm | 6.27 | 3.25 |
+
+All fifteen points cleared on these adults. On two short-armed toys the forearm still passed
+through clothing by up to 9.8 and 7.3 cm. Inspect sleeve thickness even when the bone clears.
+The checked shirt still reached 4.72 times stretch at the waist and wrists when seated.
+
+## A walk, a turn and a seat
+
+Pin the ball of the foot during stance and ease the correction across neighbouring frames.
+Measure movement on the bones after solving. For crossed knees, project the resting knee into
+the forward plane through hip and ankle. Give it at least two percent of the leg length forward
+of the line. Set the pole angle with the foot raised by 30 percent of leg length. With the leg
+nearly straight, the first attempt selected a backwards bend. Ankle spacing alone missed it.
+
+Measure both shoulder positions and each upper arm and forearm in the rest pose. Scale each
+side from the corresponding source limb. After moving a hanging wrist clear of the hip, limit
+the distance from its own shoulder to 99.2 percent of that arm's length. Repeat after each
+contact correction. Move the elbow target by half the actual wrist displacement.
+
+A buried fingertip may be nearest the inner thigh. Pushing it there can bury the palm. Sample
+the palm and fingertips. For a point inside, cast from outside on that hand's side towards the
+body. Move towards that first surface when it lies outward from the point. Spread the correction
+in time, turn the wrist again and recheck. Test crossed arms separately.
+
+In six 213-frame trials, the largest joint miss against the revised targets was under 0.07 mm.
+With mirrored measurements the largest was 70 mm. One wrist moved up to 117 mm between trials.
+Such a change can miss a fixed prop. Five bodies had no measured hand penetration. One fingertip
+still entered a raincoat by 2.4 mm. Check the pictures and the intended contact as well as the
+distance to the revised target.
+
+## Face, hair and clothes
+
+- Compare keeping the original painted face with replacing its features. Remove baked lighting
+  where possible. On three toys, sampling skin from the hands located the face above the shoulders.
+  Look for two matching dark, round marks level with each other. Remove their old paint before
+  projecting the moving marks onto the head. Glasses can hide brows, sculpted brows stay visible
+  after repainting and a moustache can hide speech.
+- After enlarging eyes, rebuild the lids around the finished eyeballs. Use a closed shape and an
+  intermediate arc to keep the lids off the eye. Inspect the whole blink. On nine enlarged eyes
+  eight closed completely and one showed 0.4 square millimetres of white. Check for bulging in profile.
+- Pose a known mesh before wrapping it to a new shape. Expressions and teeth survived a wrap onto
+  stylised bases, but folds remained at toes and thumbnails. Swapping in a face and hands left
+  problems in the original clothing. Compare with building from a parametric body before committing.
+- Follow the scalp with locks and fade a broken edge of hair colour into the skin. An 11 mm fade
+  worked on three heads. Uneven rows alone did little. Root curls and beard hairs on moving skin.
+- When growing clothes from a body shell, smooth before cutting and restore sleeve length afterwards.
+  Remove buried inner cloth away from exposed edges. Inspect cuffs, collars and hems after bending.
+  A solid sheet from wrist to wrist in the source model may need a new model.

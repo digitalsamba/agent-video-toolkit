@@ -33,6 +33,7 @@ its own page, so read the one the job needs.
 
 | For | Read |
 |-----|------|
+| A generated character folds, clips or walks with crossed knees | [Check the fit and movement](blender/discoveries/character-fit.md) |
 | Resumable Cycles frames, offline provider plans and film assembly | [Batch quickstart](projects/cloud-rendering/QUICKSTART.md) and [operator guide](projects/cloud-rendering/OPERATIONS.md) |
 | Timing repeated object creation before rendering | [Sphere build benchmark](blender/benchmarks/spheres.md) |
 | Local Blender exits before an Eevee still | [Mac graphics and startup checks](blender/discoveries/local-checks.md) |
