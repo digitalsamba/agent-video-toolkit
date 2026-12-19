@@ -1,6 +1,7 @@
 """Recompute the Blender workload tables from local CSVs without contacting a provider."""
 
 import csv
+import math
 from pathlib import Path
 
 
@@ -81,9 +82,70 @@ def portrait(folder):
     }
 
 
+def head_views(folder):
+    """Compare complete jobs on the same inputs. Count every lease in the spend estimate."""
+    samples = rows(folder, "head-views.csv")
+    runs = rows(folder, "head-runs.csv")
+    expected = {"No transfer": 0, "Cloud A": 8, "Cloud B": 6, "Local A": 8}
+    if [r["batch"] for r in runs] != list(expected):
+        raise ValueError("Check head runs, including the lease without a transfer")
+    if len(samples) != sum(expected.values()):
+        raise ValueError("Incomplete head comparison")
+    result = {}
+    estimate = 0.0
+    delivered = 0
+    for run in runs:
+        label = run["batch"]
+        group = [s for s in samples if s["batch"] == label]
+        n = expected[label]
+        images = int(run["images"])
+        if ([int(s["item"]) for s in group] != list(range(1, n + 1))
+                or any(int(s["images"]) != 6 for s in group) or images != n * 6):
+            raise ValueError(f"Check all six views per model for {label}")
+        for sample in group:
+            fit, sheet, elapsed = (float(sample[k]) for k in ("fit_s", "sheet_s", "total_s"))
+            if not (fit > 0 and sheet > 0 and fit + sheet <= elapsed):
+                raise ValueError(f"Stages exceed or contradict model clock for {label}")
+        duration = float(run["seconds"])
+        work = total(group, "total_s")
+        if not math.isfinite(duration) or not (duration > 0 and work <= duration):
+            raise ValueError(f"Check run clock for {label}")
+        local = label == "Local A"
+        if run["clock"] != ("process" if local else "lease"):
+            raise ValueError(f"Check clock type for {label}")
+        if local:
+            errors = [float(s["max_pair_mae"]) for s in group]
+            if not all(0 <= error <= 255 for error in errors):
+                raise ValueError("Check differences between matched RGB views")
+            result["max_pair_mae"] = max(errors)
+            if run["hourly_usd"]:
+                raise ValueError("Unexpected local rate")
+        else:
+            if any(s["max_pair_mae"] for s in group):
+                raise ValueError("Only the local replay records differences")
+            rate = float(run["hourly_usd"])
+            if not (math.isfinite(rate) and rate > 0):
+                raise ValueError(f"Check lease rate for {label}")
+            estimate += rate * duration / 3600
+            delivered += images
+        if n:
+            key = label.lower().replace(" ", "_")
+            result.update({
+                key + "_fit_s": total(group, "fit_s"),
+                key + "_sheet_s": total(group, "sheet_s"),
+                key + "_outside_items_s": duration - work,
+                key + "_elapsed_s": duration,
+            })
+    result["cloud_extra_s_matched"] = result["cloud_a_elapsed_s"] - result["local_a_elapsed_s"]
+    result["all_leases_estimated_usd"] = estimate
+    result["estimated_usd_per_cloud_image"] = estimate / delivered
+    return result
+
+
 if __name__ == "__main__":
     folder = Path(__file__).resolve().parent
-    for label, metrics in {**landscape(folder), "Portrait": portrait(folder)}.items():
+    runs = {**landscape(folder), "Portrait": portrait(folder), "Head views": head_views(folder)}
+    for label, metrics in runs.items():
         print(label)
         for key, value in metrics.items():
             if value is not None:

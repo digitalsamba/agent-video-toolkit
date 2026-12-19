@@ -37,3 +37,36 @@ class BlenderCostTests(unittest.TestCase):
             (root / "cycles-1080.csv").write_text("\n".join(rows[:-1]))
             with self.assertRaisesRegex(ValueError, "sequence"):
                 costs.landscape(root)
+
+    def test_compare_eight_fits_and_include_the_unproductive_lease(self):
+        data = costs.head_views(folder)
+        self.assertAlmostEqual(data["max_pair_mae"], .033395182)
+        self.assertAlmostEqual(data["cloud_a_fit_s"], 446.352, places=3)
+        self.assertAlmostEqual(data["cloud_a_sheet_s"], 137.959, places=3)
+        self.assertAlmostEqual(data["cloud_b_fit_s"], 403.630, places=3)
+        self.assertAlmostEqual(data["cloud_extra_s_matched"], 686.932 - data["local_a_elapsed_s"])
+        self.assertAlmostEqual(data["local_a_elapsed_s"], 315.366024, places=3)
+        estimate = (66.110 + 686.932 + 588.514) * .894464286 / 3600
+        self.assertAlmostEqual(data["all_leases_estimated_usd"], estimate)
+        self.assertAlmostEqual(data["estimated_usd_per_cloud_image"] * 84, estimate)
+
+    def test_head_counts_and_stage_clocks_have_to_agree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("head-runs.csv", "head-views.csv"):
+                (root / name).write_bytes((folder / name).read_bytes())
+            text = (root / "head-views.csv").read_text()
+            for old, new, why in [
+                ("Cloud A,1,6,", "Cloud A,1,5,", "six views"),
+                ("Cloud A,1,6,", "Cloud A,2,6,", "six views"),
+                ("Cloud B,1,6,", "Cloud B,1,6,999", "Stages exceed"),
+                ("Local A,1,6,28.784406,", "Local A,1,6,nan,", "Stages exceed"),
+            ]:
+                with self.subTest(case=new), self.assertRaisesRegex(ValueError, why):
+                    (root / "head-views.csv").write_text(text.replace(old, new, 1))
+                    costs.head_views(root)
+            (root / "head-views.csv").write_text(text)
+            runs = (root / "head-runs.csv").read_text()
+            (root / "head-runs.csv").write_text(runs.replace("Cloud A,lease,", "Cloud A,process,"))
+            with self.assertRaisesRegex(ValueError, "clock type"):
+                costs.head_views(root)
