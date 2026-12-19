@@ -995,8 +995,9 @@ def skin(body, head):
         w = {i: x / total * (1 - t) for i, x in w.items()}
         if t:
             w[neck_i] = t
-        for g in list(v.groups):
-            body.vertex_groups[g.group].remove([v.index])
+        # Blender shifts the live entries on removal. Snapshot their indices first.
+        for index in [g.group for g in v.groups]:
+            body.vertex_groups[index].remove([v.index])
         for i, x in w.items():
             if x > 1e-4:
                 body.vertex_groups[i].add([v.index], x, "REPLACE")
@@ -1347,4 +1348,5 @@ def main():
     print(f"FIT scale {scale:.3f}, {len(body.data.polygons)} faces, {unweighted} vertices had no weight -> {out}")
 
 
-main()
+if __name__ == "__main__":
+    main()

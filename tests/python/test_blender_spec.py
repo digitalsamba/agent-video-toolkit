@@ -536,6 +536,40 @@ class HostSideTests(unittest.TestCase):
         self.assertEqual(got['new']['fps'], 24)
 
 
+@unittest.skipUnless(have_blender(), 'Blender required')
+class FitWeightTests(unittest.TestCase):
+    def test_head_drops_all_copied_weights(self):
+        script = """
+import bpy
+import sys
+sys.path.insert(0, 'lib/blender')
+import fit_model
+
+mesh = bpy.data.meshes.new('sample')
+mesh.from_pydata([(0, 0, z) for z in range(3)], [], [])
+body = bpy.data.objects.new('body', mesh)
+bpy.context.collection.objects.link(body)
+for name, weight in [('spine', .2), ('upper.L', .3), ('fore.L', .5), ('neck', .1)]:
+    group = body.vertex_groups.new(name=name)
+    group.add([0, 1], weight, 'REPLACE')
+assert fit_model.skin(body, [1, .5, 0]) == 1
+for vertex, expected in zip(mesh.vertices, [
+    {'neck': 1},
+    {'spine': .1, 'upper.L': .15, 'fore.L': .25, 'neck': .5},
+    {'spine': 1},
+]):
+    actual = {body.vertex_groups[g.group].name: g.weight for g in vertex.groups}
+    assert actual.keys() == expected.keys(), actual
+    assert all(abs(actual[k] - v) < 1e-6 for k, v in expected.items()), actual
+print('WEIGHTS_OK')
+"""
+        result = subprocess.run([blender_render.find_blender(), '-b', '--factory-startup', '--disable-autoexec',
+                                 '--python-exit-code', '1', '--python-expr', script],
+                                cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('WEIGHTS_OK', result.stdout)
+
+
 @unittest.skipUnless(have_blender() and shutil.which('ffmpeg'), 'Blender and FFmpeg required')
 class BlenderCheckTests(unittest.TestCase):
     def test_example_spec_passes_its_checks(self):

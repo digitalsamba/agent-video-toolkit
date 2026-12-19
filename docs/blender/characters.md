@@ -70,6 +70,10 @@ fault at once (below, the shadow pool).
 
 ## A character from a generated 3D model (experimental)
 
+If a cheek follows an arm, check for weights above a total of one. Refit the original model to
+replace stale weights in a saved fit. See [check the fit and movement](discoveries/character-fit.md).
+
+
 The clay cast is built from a description. A fitted model is a 3D character made elsewhere, put on the same
 rig, so the same verbs and shots work on it. The pattern, one step each:
 
