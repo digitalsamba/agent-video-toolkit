@@ -40,32 +40,66 @@ def _age(text):
     if hit:
         word = hit[0]
         lo = DECADES[word] if word in DECADES else int(word[:-1])
-        return [lo, lo + 9]
+        return [lo, lo + 9], True
+    stop = r"(?=$|[.,!?)\x3b]| (?:with|in|wearing|and|who|years? old)\b)"
+    bounds = r"([0-9]{1,3}) (?:to|and) ([0-9]{1,3})"
+    hit = re.search(rf"\b(?:aged?|between) (?:between )?{bounds}{stop}", text) or re.search(
+        rf"\b{bounds} years? old\b", text
+    )
+    if hit:
+        lo, hi = int(hit[1]), int(hit[2])
+        return ([lo, hi], True) if lo <= hi <= 120 else (None, False)
     units = "|".join(list(SMALL)[1:10])
     decades = "|".join(TENS)
     number = rf"(?:[0-9]{{1,3}}|(?:{decades})(?: (?:{units}))?|" + "|".join(SMALL) + ")"
-    hit = re.search(rf"\b({number}) years? old\b", text) or re.search(
-        rf"\b(?:aged?|about|around) ({number})\b", text
-    )
+    hit = re.search(rf"\b(about|around) ({number}){stop}", text)
+    approx = bool(hit)
     if hit:
-        words = hit[1].split()
-        age = sum(int(w) if w.isdecimal() else TENS[w] if w in TENS else SMALL[w] for w in words)
+        token = hit[2]
+    else:
+        hit = (
+            re.search(rf"\b({number}) years? old\b", text)
+            or re.search(rf"\baged? ({number})\b", text)
+            or re.search(rf"\b(?:woman|man|girl|boy|child|person) of ({number}){stop}", text)
+        )
+        token = hit[1] if hit else None
+    if token:
+        age = sum(int(w) if w.isdecimal() else TENS[w] if w in TENS else SMALL[w] for w in token.split())
         if 0 <= age <= 120:
-            return [age, age]
-    exact = re.search(r"\b(?:woman|man|girl|boy|child|person) of ([0-9]{1,3})\b", text)
-    if exact and int(exact[1]) <= 120:
-        return [int(exact[1])] * 2
+            return [age, age], approx
     if re.search(r"\bteen(?:age|ager)?\b", text):
-        return [13, 19]
-    return None
+        return [13, 19], True
+    return None, False
 
 
 def _positive(text, pattern):
+    """Carry a negative through a list, stopping at a new phrase."""
     for hit in re.finditer(r"\b(?:" + pattern + r")\b", text):
-        before = text[: hit.start()].rsplit(",", 1)[-1]
-        if not re.search(r"\b(no|without|not|never)\b(?:\s+\w+){0,3}\s*$", before):
+        before = re.split(
+            r"[.!?]|\b(?:but|with|wearing|and (?:a|an|the|his|her|their))\b", text[: hit.start()]
+        )[-1]
+        if "," in before:
+            tail = text[hit.end() :].lstrip(",").split(",", 1)[0]
+            if not re.search(r"\b(?:or|nor)\b", before.rsplit(",", 1)[-1] + tail):
+                before = before.rsplit(",", 1)[-1]
+        if not re.search(r"\b(?:no|without|not|never)\b", before):
             return hit[0]
     return None
+
+
+def _height(text, age):
+    # Height here is only a measuring frame for the rig.
+    if age and age[1] < 13:
+        return 1.25
+    person = r"(?:woman|man|girl|boy|person|child|adult|teenager|figure)"
+    for word, size in (("tall", 1.83), ("short", 1.55), ("tiny", 1.55)):
+        if _positive(text, rf"{word} (?:{person}|in stature)|is {word}(?=$| and\b|[,.])"):
+            return size
+        if re.search(
+            rf"(?:^|, )({word})(?=$|[,.]| and (?:thin|round|stooped|slim|broad|stocky|lanky)\b)", text
+        ):
+            return size
+    return 1.83 if _positive(text, r"lanky") else 1.70
 
 
 def request(sentence: str, style: str) -> dict:
@@ -74,7 +108,8 @@ def request(sentence: str, style: str) -> dict:
     style = style.strip().lower()
     if style not in STYLES:
         raise ValueError(f"Unknown style {style!r}")
-    text = " ".join(re.sub("[-‑–]", " ", sentence.lower()).split())
+    text = re.sub(r"(?<=[0-9])\s*[-‑–]\s*(?=[0-9])", " to ", sentence.lower())
+    text = " ".join(re.sub("[-‑–]", " ", text).split())
 
     def match(words, what):
         term = _positive(
@@ -82,7 +117,7 @@ def request(sentence: str, style: str) -> dict:
         )
         return term.rsplit(" ", 1)[0] if term else None
 
-    age = _age(text)
+    age, approximate = _age(text)
     beard = _positive(text, r"(?:(?:full|short|trimmed|long|white|grey|gray|black|brown) )?beard(?:ed)?")
     moustache = _positive(text, r"(?:(?:big|white|grey|gray|black|brown|thin|thick) ){0,2}mou?stache")
     traits = {
@@ -110,22 +145,13 @@ def request(sentence: str, style: str) -> dict:
         "moustache": moustache,
         "beard": beard,
     }
-    # The scale defines a measuring frame for the rig, never someone's measured height.
-    if age and age[1] < 13:
-        height = 1.25
-    elif _positive(text, r"tall|lanky"):
-        height = 1.83
-    elif _positive(text, r"tiny|short (?:and|in stature)"):
-        height = 1.55
-    else:
-        height = 1.70
     return dict(
         sentence=sentence,
         style=style,
         traits=traits,
-        approximate_age=bool(age and (age[0] != age[1] or re.search(r"\b(?:about|around)\b", text))),
+        approximate_age=approximate,
         from_model=[k for k, v in traits.items() if v is None],
-        height_m=height,
+        height_m=_height(text, age),
         toy=style == "toy",
         covered_lip=bool(beard or moustache),
         long_garment=bool(_positive(text, r"dress|apron|long coat|skirt|robe")),

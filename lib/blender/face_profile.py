@@ -47,7 +47,8 @@ def _profile(points, colours, face, skin):
     # Match the skin by chromaticity and exposure together. White whiskers and dark rims can be in front of it.
     distance = np.linalg.norm(chroma(c) - chroma(skin), axis=1)
     light = c.sum(axis=1) / skin.sum()
-    mask = (distance < 0.09) & (light > 0.57) & (light < 1.53)
+    neutral_distance = np.linalg.norm(chroma(skin) - 1 / 3)
+    mask = (distance < min(0.09, 0.6 * neutral_distance)) & (light > 0.57) & (light < 1.53)
     x0, y0, z0 = p.T
     cheeks = mask & (np.abs(x0) > 0.32) & (np.abs(x0) < 0.85) & (z0 < -0.28) & (z0 > -0.70)
     if cheeks.sum() < 15:

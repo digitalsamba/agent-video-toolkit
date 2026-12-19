@@ -70,6 +70,52 @@ class RequestTests(unittest.TestCase):
         self.assertTrue(spec["long_garment"])
         self.assertEqual(request("A tan-skinned dancer", "feature")["traits"]["skin"], "tan")
 
+    def test_age_or_count(self):
+        for text in (
+            "A scarf around one shoulder",
+            "A man about six feet tall",
+            "A trail of about ten footprints",
+        ):
+            spec = request(text, "natural")
+            self.assertIsNone(spec["traits"]["age"])
+            self.assertFalse(spec["approximate_age"])
+            self.assertGreater(spec["height_m"], 1.25)
+        self.assertFalse(
+            request("A person aged 60 with a scarf around one shoulder", "toy")["approximate_age"]
+        )
+
+    def test_ranges(self):
+        for text in (
+            "aged 50 to 59",
+            "aged 50-59",
+            "between 50 and 59",
+            "50 to 59 years old",
+            "50–59-year-old",
+        ):
+            with self.subTest(text=text):
+                spec = request(text, "toy")
+                self.assertEqual(spec["traits"]["age"], [50, 59])
+                self.assertTrue(spec["approximate_age"])
+        self.assertIsNone(request("aged 59-50", "toy")["traits"]["age"])
+
+    def test_exclusions_and_list(self):
+        for text in ["A man with no hair and a full beard", "A singer without a cap but with a beard"]:
+            self.assertTrue(request(text, "feature")["covered_lip"])
+        for text in ["A man with no glasses, beard or moustache", "No glasses, beard, or moustache"]:
+            spec = request(text, "toy")
+            self.assertFalse(spec["covered_lip"])
+            self.assertIsNone(spec["traits"]["glasses"])
+
+    def test_height_context(self):
+        for text, which in [
+            ("A short woman", 1.55),
+            ("A child who is tall", 1.83),
+            ("A person, tall and thin", 1.83),
+            ("A woman with hair cut short and curly", 1.70),
+            ("A man in a tall hat", 1.70),
+        ]:
+            self.assertEqual(request(text, "feature")["height_m"], which)
+
 
 class ProfileTests(unittest.TestCase):
     def setUp(self):
@@ -125,6 +171,20 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(result["mouth"]["source"], "covered")
         self.assertAlmostEqual(result["jaw"]["chin"], -1.3, delta=0.04)
         self.assertAlmostEqual(result["nose"]["tip"][2], -0.32, delta=0.05)
+
+    def test_white_rim_on_pale_face(self):
+        self.skin = np.array([240, 196, 170]) / 255
+        self.colours[:] = self.skin
+        x, y, z = self.points.T
+        rim = (np.abs(x) < 0.31) & (z > -0.22)
+        self.colours[rim] = 1
+        y[rim] -= 0.8
+        self.colours[(z < -0.5) & (z > -0.84)] = 1
+        result = measure(
+            dict(self.face, toy=True), self.points, self.colours, self.skin, mouth_source="covered"
+        )
+        self.assertAlmostEqual(result["nose"]["tip"][2], -0.32, delta=0.05)
+        self.assertAlmostEqual(result["jaw"]["chin"], -1.3, delta=0.04)
 
     def test_bad_evidence(self):
         for config in [
