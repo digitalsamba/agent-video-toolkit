@@ -82,14 +82,14 @@ def exercise():
             for obj in result.loose:
                 keys = obj.data.shape_keys.key_blocks
                 assert "Follow through" in keys
-                for frame, expected in enumerate(result.swing, 1):
+                for frame, offset in enumerate(result.swing, 1):
                     scene.frame_set(frame)
                     actual = keys["Follow through"].value * 0.28 * result.width * result.frame.scale
-                    np.testing.assert_allclose(actual, expected, atol=1e-6)
+                    np.testing.assert_allclose(actual, offset, atol=1e-6)
                     ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
                     assert np.isfinite(coords(ev.data.vertices)).all()
             if style == "braid":
-                assert any("Band" in obj.name or "tie" in obj.name.lower() for obj in result.loose)
+                assert any("Copper tie" in obj.name for obj in result.loose)
         else:
             assert not result.swing and not result.loose
         if style in ("bob", "fringe", "covered"):
