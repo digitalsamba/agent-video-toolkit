@@ -77,3 +77,25 @@ class Warm(unittest.TestCase):
         self.assertEqual(result["estimated_seconds"], 11800)
         with self.assertRaises(ValueError):
             projection(1, 3090, 30, 1)
+
+    def test_unpack_rejects_mismatched_metadata_and_pixels(self):
+        original = w.px.Image.new("RGBA", (1920, 1080))
+        changed = original.copy()
+        changed.putpixel((0, 0), (129, 0, 0, 0))
+        data = w.zlib.compress(w.encode(changed, w.px.tiles(original)))
+        header = dict(token="a", index=0, arc="wide", label="wide", bounds=w.bounds(0),
+                      begin=0, end=1, packed=2,
+                      frames=[[j, len(data), w.px.fingerprint(changed)] for j in range(30)])
+        for override in (dict(token="b"), dict(bounds=[0, 33]), {}):
+            packet = w.json.dumps(dict(header, **override)).encode() + b"\n" + data * 30
+            message = "Unexpected result" if override else "Outside U2 tolerance"
+            with patch.object(w.px, "load", return_value=original), self.assertRaisesRegex(
+                ValueError, message
+            ):
+                client.unpack(packet, "a", 0, "wide", Path("."))
+
+    def test_preserve_delivery(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(delivery, "ROOT", Path(work)):
+            (Path(work) / "series-10.json").touch()
+            with self.assertRaises(FileExistsError):
+                delivery.deliver(10)

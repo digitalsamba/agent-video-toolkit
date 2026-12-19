@@ -10,7 +10,7 @@ The initial bundle carried the private restore and a 4,320,000 byte CRC table. F
 
 ## Starting mid-arc failed
 
-Shot three began at frame 27 for a selection starting at 33. Six prior frames were insufficient. The first selected frame had mean error 0.020235 and peak 60. The rejected packet was 61,866,380 bytes. Retain the failed token separately. After inspecting the completed attempt, install the corrected helper in the same private worker and verify its digest. Start playback at frame zero and end two frames after selection where possible. Shot three then returned 1,855,154 bytes. Shots one and two already began at zero. The lead-in adds work but preserves the reference comparison. The initial result does not establish a cause for the difference.
+Shot three began at frame 27 for a selection starting at 33. Six prior frames were insufficient. The first selected frame had mean error 0.020235 and peak 60. The rejected packet was 61,866,380 bytes. Mean error alone failed the gate. Both thresholds come from verify_reference.py. The operator recorded rejected.json separately using the worker header including index, pid and bounds, claim time as started, packet_bytes, mae and peak. The full failed claim stayed private. After inspecting the completed attempt, install the corrected helper in the same private worker and verify its digest. Start playback at frame zero and end two frames after selection where possible. Shot three then returned 1,855,154 bytes. Shots one and two already began at zero. The lead-in adds work but preserves the reference comparison. The initial result does not establish a cause for the difference.
 
 ## Delivery and recovery
 

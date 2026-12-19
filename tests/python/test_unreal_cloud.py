@@ -56,6 +56,26 @@ class Lifecycle(unittest.TestCase):
             return {"id": "pod"}
         return self.pod
 
+    def test_warm_bundle_requires_restore_and_table(self):
+        import io
+        import zipfile
+        self.args.warm_tiles = bytes(300 * 3600 * 4)
+        with self.assertRaisesRegex(ValueError, "Warm series"):
+            cloud.allocate(self.args, [])
+        self.args.local_store = self.root
+        self.args.allow_upload = True
+        self.args.warm_tiles = b"short"
+        with self.assertRaisesRegex(ValueError, "Warm series"):
+            cloud.allocate(self.args, [])
+        self.boot.assert_not_called()
+        self.args.warm_tiles = bytes(300 * 3600 * 4)
+        with patch.object(cloud, "add_take", side_effect=lambda path, *_: cloud.digest(path)):
+            cloud.allocate(self.args, self.entries)
+        with zipfile.ZipFile(io.BytesIO(self.boot.call_args.args[1])) as archive:
+            for name in ("pair_pixels.py", "warm_series.py"):
+                self.assertEqual(archive.read("tools/" + name), (cloud.EXAMPLE / name).read_bytes())
+            self.assertEqual(archive.read("tools/warm.tiles"), self.args.warm_tiles)
+
     def test_start_requires_exactly_one_source_before_provider(self):
         for blank, take in ((True, "a" * 64), (False, None), (False, "bad")):
             self.args.blank, self.args.take = blank, take

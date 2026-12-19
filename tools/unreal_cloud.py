@@ -1106,7 +1106,7 @@ def allocate(args, entries, *, pair=None):
                     if worker.is_symlink() or not worker.is_file():
                         raise ValueError("Missing or linked series worker")
                     archive.writestr(zipfile.ZipInfo("tools/warm_series.py"), worker.read_bytes())
-                    archive.writestr("tools/warm.tiles", tiles, zipfile.ZIP_DEFLATED)
+                    archive.writestr(zipfile.ZipInfo("tools/warm.tiles"), tiles, zipfile.ZIP_DEFLATED)
             sha = digest(target)
         if store is not None:
             sha = add_take(target, store, args.take)

@@ -70,6 +70,8 @@ def receipts(count):
 
 
 def deliver(count):
+    if any((ROOT / f"series-{count}.{ext}").exists() for ext in ("mp4", "json")):
+        raise FileExistsError("Preserve existing delivery evidence")
     start = time.time()
     receipts(count)
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:

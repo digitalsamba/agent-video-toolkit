@@ -6,7 +6,7 @@ Use the repository root and the [supervised studio rules](../../unreal-cloud-stu
 
 Run tools/unreal_cloud.py with reconcile, pods and quote in turn. Use a 3600 second limit and repeat --data-center for EUR-IS-1 and EUR-IS-2. Recheck account usage, other providers, storage costs, approved placement, asset rights and spending authority. The U9 ledger cap of USD 8.45 sets aside USD 1.05 for prior Salad attempts and USD 0.50 for ancillary costs. Do not reuse the original approval. Require an empty active inventory, ample private local space and an unused projects/unreal-studio/u9 directory name. Preserve prior evidence.
 
-Only after approval, with the correct private volume selected in the operator shell, run the following commands individually. Stop on any error. The restore grant includes the verified snapshot and a table of tile checksums. No new public service or storage credential is needed.
+Only after approval, with the correct private volume selected in the operator shell, run the following commands individually. On error stop the Pod with warm_client.py stop immediately. If job.json is missing use the receipt recovery procedure below. The restore grant includes the verified snapshot and a table of tile checksums. No new public service or storage credential is needed.
 
 ```bash
 client=examples/unreal-studio/warm_client.py
