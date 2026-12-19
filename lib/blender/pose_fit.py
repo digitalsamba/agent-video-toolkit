@@ -14,15 +14,18 @@ def _point(value):
 
 def _rigid(matrix):
     if (len(matrix) != 4 or len(matrix[0]) != 4
-            or tuple(matrix[3]) != (0, 0, 0, 1)
+            or any(abs(a - b) > 1e-6 for a, b in zip(matrix[3], (0, 0, 0, 1)))
             or not all(math.isfinite(x) for row in matrix for x in row)):
         raise ValueError("Expected a finite affine 4x4 matrix")
+    matrix = matrix.copy()
+    matrix[3] = (0, 0, 0, 1)
     basis = matrix.to_3x3()
     gram = basis.transposed() @ basis
     if (basis.determinant() <= 0 or any(
             abs(gram[i][j] - int(i == j)) > 1e-5
             for i in range(3) for j in range(3))):
         raise ValueError("Use a rigid frame without scale or reflection")
+    return matrix
 
 
 def contact_matrix(target_world, local_socket):
@@ -31,9 +34,7 @@ def contact_matrix(target_world, local_socket):
     Use rigid frames for both inputs. Apply to an unparented control without
     constraints, then update the view layer before measuring the resulting pose.
     """
-    _rigid(target_world)
-    _rigid(local_socket)
-    return target_world @ local_socket.inverted()
+    return _rigid(target_world) @ _rigid(local_socket).inverted()
 
 
 def lift_needed(base_points, moving_points, axis=(0, 0, 1), gap=0.0):
@@ -58,9 +59,12 @@ def fit_elbow(shoulder, wrist, pole, upper, lower):
     origin = _point(shoulder)
     delta = _point(wrist) - origin
     distance = delta.length
-    if distance < 1e-8 or not abs(upper - lower) <= distance <= upper + lower:
+    near, far = abs(upper - lower), upper + lower
+    tolerance = 1e-6 * min(upper, lower)
+    if distance < 1e-8 or not near - tolerance <= distance <= far + tolerance:
         raise ValueError("Wrist is unreachable or coincident with shoulder")
     axis = delta / distance
+    distance = min(far, max(near, distance))
     hint = _point(pole) - origin
     bend = hint - axis * hint.dot(axis)
     if bend.length < 1e-6 * max(1.0, hint.length):
@@ -79,8 +83,7 @@ def floor_hits(camera, scene, z=0.0):
     data = camera.data
     if data.type not in ('PERSP', 'ORTHO') or scene.render.use_border or not math.isfinite(z):
         raise ValueError("Need a full perspective or orthographic frame and finite floor")
-    world = camera.matrix_world
-    _rigid(world)
+    world = _rigid(camera.matrix_world)
     corners = sorted(data.view_frame(scene=scene), key=lambda p: p.y)[:2]
     hits = []
     for corner in sorted(corners, key=lambda p: p.x):

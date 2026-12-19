@@ -15,6 +15,7 @@ offset as soon as the prop rotates.
 from lib.blender.pose_fit import contact_matrix, fit_elbow
 
 socket = hand.matrix_world.inverted() @ fingertip.matrix_world.copy()
+previous = None
 for frame in frames:
     scene.frame_set(frame)
     goal = contact_matrix(grip.matrix_world, socket)
@@ -22,6 +23,10 @@ for frame in frames:
     elbow = fit_elbow(shoulder.matrix_world.translation, wrist,
                       pole.matrix_world.translation, upper, lower)
     hand.matrix_world = goal
+    q = hand.rotation_quaternion.copy()
+    if previous is not None and q.dot(previous) < 0:
+        q.negate()
+    hand.rotation_quaternion = previous = q
     elbow_control.location = elbow
     for control in (hand, elbow_control):
         control.keyframe_insert("location", frame=frame)
@@ -31,7 +36,7 @@ for frame in frames:
 This example assumes unparented, unconstrained controls, a hand in quaternion
 mode, a local wrist point and rigid transforms. Use a separate pole on each
 side of the body. The solver rejects unreachable targets and ambiguous pole
-directions. Adjust the shoulder or staging before trying again. A point fit
+directions. At the reach limits it accepts rounding up to a millionth of the shorter link. Adjust the shoulder or staging before trying again. A point fit
 can still leave a sleeve gap. Inspect the bent elbow, cuff and fingers from
 the shot camera. Use [surface checks](grasp-contact.md) on evaluated meshes.
 
