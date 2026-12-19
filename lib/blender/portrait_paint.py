@@ -110,7 +110,8 @@ def _arm_mask(xyz, fit):
     """Follow both arms in the rest pose, including the upper arm when fitted."""
     covered = np.zeros(len(xyz))
     for key, sign in (("joints", 1), ("joints_right", -1)):
-        j = fit.get(key, fit.get("joints", {}))
+        # joints_right can override just one joint. Mirror the others as the fitter does.
+        j = {**fit.get("joints", {}), **fit.get(key, {})}
         if not all(name in j for name in ("el", "wr", "tip")):
             continue
         names = (["sh"] if "sh" in j else []) + ["el", "wr", "tip"]

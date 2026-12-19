@@ -364,6 +364,9 @@ each neck disappeared, while two closed collars stayed the same in the sample st
 Check the sides of a wide neckline as well as the centre. Extending just the middle
 of the neck left a step at the sides. Blend the full head width into the narrower
 neck from the jaw down. Follow the arms up to the shoulder where that joint is known.
+The side joints use distances from `centre_x`. Apply each `joints_right` override to
+a copy of the left joints before mirroring. Replacing the complete set of joints with
+a single wrist measurement skipped the right arm entirely.
 Fade the colour with distance from the bones. In a test on exposed arms, stopping at
 the elbow left a step of 70 in one eight-bit colour channel. We checked both transitions
 on three scales. With no shoulder joint, only the lower arm and hand are covered.

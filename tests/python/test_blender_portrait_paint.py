@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
+from face_brief import finish_settings, request
 from portrait_paint import paint, _surface
 
 
@@ -41,6 +42,31 @@ class PortraitPaintTests(unittest.TestCase):
         )
         opts.update(kw)
         return paint(**opts)
+
+    def test_brief_to_painted_surface(self):
+        for style in ("toy", "painterly", "feature", "natural"):
+            brief = request("A painter in her sixties, olive skin", style)
+            finish = finish_settings(brief, self.skin)
+            image, counts = paint(self.input, self.uv, self.p, self.t, self.fit, self.profile, **finish)
+            self.assertGreater(counts["age_texels"], 0)
+            np.testing.assert_array_equal(image[0, 0], [199, 151, 101])
+        plain = finish_settings(request("A drummer", "feature"), self.skin)
+        unchanged, _ = paint(self.input, self.uv, self.p, self.t, self.fit, self.profile, **plain)
+        np.testing.assert_array_equal(unchanged, self.input)
+
+    def test_partial_right_arm_override_with_offset_origin(self):
+        # The right wrist has its own measurement. The other joints mirror the left.
+        self.p[:, 1] = 0
+        self.p[:, 2] -= 1
+        self.p[:, 0] += 0.21
+        joints = dict(el=[0.06, 0, -1], wr=[0.18, 0, -1], tip=[0.29, 0, -1])
+        for name in joints:
+            opts = dict(self.fit, centre_x=0.21, joints=joints)
+            expected, _ = self.apply(fit=opts)
+            opts["joints_right"] = {name: joints[name]}
+            actual, _ = self.apply(fit=opts)
+            np.testing.assert_array_equal(actual, expected)
+            np.testing.assert_array_equal(actual[48, 15], [140, 90, 60])
 
     def test_scale_invariance_whites_dark_lines_and_shading(self):
         self.input[:10] = 255
