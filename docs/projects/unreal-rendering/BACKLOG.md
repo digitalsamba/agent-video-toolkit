@@ -77,3 +77,7 @@ DONE. [Shelter](../../unreal/discoveries/shelter.md) records the Fable review, i
 ## U14  The Atlantic Coast
 
 DONE. [Súil](../../unreal/discoveries/atlantic.md) delivered the fictional headland in six moves at HD and native UHD with an original sound mix and paired comparison. Fable reviewed three rounds of frames. The live action target remains open.
+
+Accept delivery when the HD film decodes to six 150 frame moves at 30 fps with continuous sound, the paired native UHD reveal matches the timing, the private archive verifies and the worker is gone. The additional full UHD master also matched the HD audio. Track photographic realism separately.
+
+Follow up on the simulated second creation failure test. Give it a temporary lock and isolated state so it cannot collide with real provisioning. Check that the real ledger and lock are unchanged during the test.

@@ -1,6 +1,6 @@
 # Súil
 
-19 December 2026. U14, The Atlantic Coast. Toolkit base e516d5d. The question was whether an original exterior could sustain six views after [Shelter](shelter.md). A hollow in a fictional Irish headland catches the sky. The camera leaves the pool for the breakers and the grass, returns to its rim, rises above the ledge and finally looks straight down. Fable 5.2 proposed the eye motif and the change from slate to gold. The owner authorised private frame review through Claude CLI.
+19 December 2026. U14, The Atlantic Coast. Production used toolkit base e516d5d. The documentation branch advanced to 0eb23d9 before the final offline test run. The question was whether an original exterior could sustain six views after [Shelter](shelter.md). A hollow in a fictional Irish headland catches the sky. The camera leaves the pool for the breakers and the grass, returns to its rim, rises above the ledge and finally looks straight down. Fable 5.2 proposed the eye motif and the change from slate to gold. The owner authorised private frame review through Claude CLI.
 
 ## Preparing the coast
 
@@ -29,7 +29,7 @@ RunPod Secure, RTX 4090, Linux Vulkan and the private 5.9.0 editor build 6146903
 
 The first shoreline correction failed when the new action was missing from the private dispatcher. Check the log for rejection before resubmitting. The corrected request returned 1,577 actors. Save the map and transfer a checked private archive before committing to the long takes. Use bounded retries for read operations only. Verify each encoded take against its remote length and SHA-256. A transport digest alone says nothing about the framing.
 
-Run the [offline suite](offline-rendering.md) after startup releases the provisioning lock. Running it during provisioning produced a busy error in the simulated second creation failure. After startup, 246 of 248 tests passed. Two skipped cases need a separate disposable editor and GNU tar respectively. These tests cover the existing tools. They do not execute the private editor hook or finish.
+Run the [offline suite](offline-rendering.md) before rental. Avoid sharing the provisioning lock with live work. Running it during provisioning produced a busy error in the simulated second creation failure. The rerun after startup and the final run after worker deletion each passed 246 of 248 tests. Two skipped cases need a separate disposable editor and GNU tar respectively. These tests cover the existing tools. They do not execute the private editor hook or finish.
 
 ## Delivery checks
 
@@ -41,10 +41,12 @@ From the start of asset research, the HD master took 38 minutes 21 seconds. The 
 
 ## Cost boundary
 
-One Secure RTX 4090 worker reported 3,241.632 seconds from the local lease clock. At USD 0.89 per hour plus approximately USD 0.02381 per hour for temporary disk, estimated incremental cost was USD 0.822843. The independent shutdown limit was one hour. Retain the full USD 0.91381 reservation against the owner's USD 10 cap until billing posts. This excludes ongoing shared cache storage, local work, subscriptions and creative review. The delete check returned 404 and the account reported zero Pods. This run supplies no qualification evidence for any other provider.
+One Secure RTX 4090 worker reported 3,241.632 seconds from the local lease clock. At USD 0.89 per hour plus approximately USD 0.02381 per hour for temporary disk, estimated incremental cost was USD 0.822843. The independent shutdown limit was one hour. The reservation covers that hour at the quoted rate. Keep additional budget available for any provider delay in deletion. Here the worker was removed around six minutes early. Retain the full USD 0.91381 reservation against the owner's USD 10 cap until billing posts. This excludes ongoing shared cache storage, local work, subscriptions and creative review. The delete check returned 404 and the account reported zero Pods. This run supplies no qualification evidence for any other provider.
 
 ## Full native master
 
 The first UHD timing left room for the other five moves on the same lease. Through retrieval, the six separate UHD clips took between 177 and 245 seconds each. The private finish applied the same edit, projection and grade at native size. The HD intermediate used x264 CRF 13. UHD used 16 except for the final overhead at 18 to limit transfer size. The full UHD movie finished 1 hour 1 minute 53 seconds after research began. The two masters have identical AAC payload hashes. Both decoded to 900 frames. Both placed their five largest changes at frames 150, 300, 450, 600 and 750. Across the complete edit the median reduced frame difference was 1.15 and the maximum was 2.11.
 
 All twelve production takes map to sequences in the private 100 file native archive. The archive includes preview sequences. Its inventory and member reads were checked. Reopening this final map in a fresh licensed editor remains untested. The largest limits to realism are periodic ripples, repeated rock profiles and foam that follows a mask rather than a fluid simulation. Treat this as a cinematic study. A blind photographic acceptance test remains open.
+
+The private handoff retains the SHA-256 inventories for sources, staged assets and masters. The local snapshot verified 6,584 files across the studio. A separate inventory comparison checked 232 files for this production. The snapshot shares its host with the originals. The audit flagged scratch usage and low free space.
