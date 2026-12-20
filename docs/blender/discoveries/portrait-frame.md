@@ -273,7 +273,9 @@ pose four times with different offsets inside one pixel. Add twice the
 offset in pixels divided by the image dimensions to the camera offset.
 In clip space that translation scales with the fourth coordinate. A
 fixed translation before perspective division would shift the near
-side more than the far side.
+side more than the far side. For a viewer that can identify the
+materials, [inspect individual strands](inspect-strands.md) with
+separate control over the normals and the sampling positions.
 
 Read the pixels immediately after each draw and restore the centre
 view. WebGL starts at the bottom left. Flip the rows for the PNG. The

@@ -283,3 +283,10 @@ The Blender regression in
 [`test_blender_tied_wall.py`](../../../tests/python/test_blender_tied_wall.py)
 builds both finishes, keys a turn and tests the evaluated triangles.
 Run the same test command as for the shoulder bend.
+
+## Inspect a highlight
+
+At a distance a narrow strand can catch the light for a single pixel.
+Turn the lamp before editing the mesh. In a WebGL viewer with separate
+materials, try [grouping the normals](inspect-strands.md) and drawing
+extra samples when the viewer pauses.
