@@ -99,8 +99,10 @@ metadata and snapshots can change the result.
   mismatched ownership, permissions or extended attributes. Keep a record
   of the original hashes, paths and timestamps. Replacement changes the inode
   and can invalidate tools that track file identity.
-- On a disposable pair, edit one copy and verify the other stays intact.
-  A hard link would pass a byte comparison and fail this edit test.
+- Check that the two files have distinct inodes on the same volume.
+  On a disposable pair, overwrite a few bytes of one file in place and
+  verify the other stays intact. A hard link would fail this test.
+  A save that replaces the entire file can hide a hard link.
 - For an approved replacement, recheck both inputs, verify a staged clone
   and keep the original available until the installed path passes the same
   checks. Verify content, permissions, extended attributes and creation
