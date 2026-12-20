@@ -82,6 +82,55 @@ points near the eyes and mouth kept their world positions across versions at
 the reference pose. To exercise the geometry without a Blender installation,
 run `python -m unittest discover -s tests/python -p test_blender_portrait_frame.py`.
 
+## Restore a saved camera from rows
+
+Store which matrix you measured. A world transform puts the camera in
+the scene. A view matrix goes the other way and needs inverting before
+placement. A projection matrix also depends on the lens, sensor, shift,
+clipping and output settings. Check it separately.
+
+For a free camera, save the rows from its evaluated world transform.
+Here `source` is the camera to copy. Use an unparented destination
+`camera` without animation, constraints or a parent inverse.
+
+Construct a `mathutils.Matrix` when reading those rows back. Passing
+a nested list straight to `camera.matrix_world` in Blender 5.3.0
+transposed the rotation and lost the translation in all nine trials
+across three cameras and three figures. The lens still matched. Wrapping the same rows in a matrix
+restored all nine world transforms within 0.00000013 per entry.
+
+```python
+import bpy
+import numpy as np
+from mathutils import Matrix
+
+graph = bpy.context.evaluated_depsgraph_get()
+rows = [list(row) for row in source.evaluated_get(graph).matrix_world]
+
+# On the destination camera, before setting keys
+camera.matrix_world = Matrix(rows)
+bpy.context.view_layer.update()
+graph = bpy.context.evaluated_depsgraph_get()
+actual = camera.evaluated_get(graph).matrix_world
+np.testing.assert_allclose(np.asarray(actual), rows, rtol=0, atol=2e-6)
+```
+
+For a camera that tracks a moving target at a constant offset,
+key the location each frame and keep the rotation fixed.
+Choose how the location changes between keys. Save, reopen and
+check every frame again. Include the first
+and last frames, the current playhead and the active camera. Markers
+bound to cameras can change the active view during playback.
+
+On three 213-frame walks, each scene had two fixed views and one that
+followed the hair. Reopening all three scenes gave 1,917 checks of
+the world and projection matrices. The largest absolute difference
+in any entry was below 0.00000012. Rendering frames 1, 92 and 213
+again gave 27 pictures. Compared with the original 480 pixel
+square renders, the largest mean absolute RGB difference was 0.451 on
+the 0 to 255 scale. Projections can still match while materials
+or lights change. Check the pictures too.
+
 ## Measure both versions before rendering either
 
 In a comparison of 48 pairs, 47 gave the same camera distance when
