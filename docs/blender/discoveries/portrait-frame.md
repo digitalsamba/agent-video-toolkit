@@ -257,3 +257,32 @@ pointer on both axes. With pan selected, the angles should stay fixed.
 
 Run `uv run python -m unittest discover -s tests/python -p test_blender_portrait_orbit.py -v`.
 The evaluated pose test needs Blender on the path.
+
+### Repeat both browser checks
+
+The [inspection tests](../../../tests/python/test_blender_viewers.py)
+use a five frame action and two short sequences of flat colours. They
+run offline after setup. From the repository root, install the locked
+Playwright client and its browser together. These tests also use FFmpeg
+with H.264 support and ffprobe. They do not need Blender.
+
+```bash
+npm ci --prefix playwright
+(cd playwright && npx playwright install chromium)
+BLENDER_BROWSER=chromium uv run python -m unittest discover -s tests/python -p test_blender_viewers.py -v
+```
+
+For another browser, replace `chromium` in the install and test commands
+with `webkit` or `firefox`. The browser must support WebGL 2 and H.264.
+Without `BLENDER_BROWSER` the two tests are skipped.
+
+A mismatched Playwright client and WebKit build failed at
+`Console.enable` before the page opened. Check the browser that belongs
+to the installed client before changing the viewer.
+
+In the 3D test, check all three WebGL buffers after seeks in both
+directions. Include a changed diagonal, a return to the original
+triangles and a second play from the end. In the split test, inspect
+the actual screen at both extremes of the divider and in the middle.
+A local video can make the canvas unreadable from page JavaScript.
+The browser can still capture the picture for comparison.
