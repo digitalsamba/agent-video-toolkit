@@ -66,6 +66,12 @@ async function orbit(page) {
   assert.equal(await page.locator('output').innerText(), angle);
   assert.deepEqual(await buffers(page), expected[3]);
   await page.locator('canvas').screenshot({path: path.join(folder, 'live.png')});
+  await page.locator('#still').focus();
+  const again = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  const copy = await again;
+  assert.equal(copy.suggestedFilename(), 'pose-50.png');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'still');
   await setValue(page, '#frame', 0);
   await page.click('#slow');
   assert.equal(await page.locator('#slow').getAttribute('aria-pressed'), 'true');
@@ -83,6 +89,13 @@ async function orbit(page) {
     await page.waitForFunction(() => document.querySelector('#play').textContent === 'Replay');
     assert.deepEqual(await buffers(page), expected[4]);
   }
+  // Even a queued or synthetic click after context loss must preserve the error.
+  const failed = await page.evaluate(() => {
+    document.querySelector('canvas').dispatchEvent(new Event('webglcontextlost'));
+    document.querySelector('#still').click();
+    return !document.querySelector('#message').hidden && document.querySelector('canvas').hidden;
+  });
+  assert(failed);
 }
 
 async function split(page) {

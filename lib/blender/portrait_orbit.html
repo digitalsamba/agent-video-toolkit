@@ -298,13 +298,16 @@ async function openModel() {
         return new Promise(resolve=>output.toBlob(resolve,'image/png'));
     }
     const save=$('#still');
+    let saving=false;
     save.onclick=async()=>{
-        save.disabled=true;
-        message.hidden=true;
-        freeze();
-        cancelAnimationFrame(queued);
-        draw();
+        if(saving || canvas.hidden) return;
+        saving=true;
+        save.setAttribute('aria-disabled','true');
         try{
+            message.hidden=true;
+            freeze();
+            cancelAnimationFrame(queued);
+            draw();
             if(canvas.hidden) return;
             const number=frames>1?'-'+(first+Number($('#frame').value)):'';
             const name=['pose','base','detail'][which]+number+'.png';
@@ -324,7 +327,8 @@ async function openModel() {
                 message.hidden=false;
             }
         }finally{
-            save.disabled=false;
+            saving=false;
+            save.removeAttribute('aria-disabled');
         }
     };
     function update(){
