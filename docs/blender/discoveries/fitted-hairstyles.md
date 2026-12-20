@@ -40,7 +40,7 @@ The options below share the [same hairline](hairline.md).
 | `short` | One side part. Look for slits where the sweep turns at the crown. |
 | `curly` | Loose ringlets. Check the lowest curl in both profiles as the head turns. |
 | `coils` | Denser spirals with varied tilt and phase. Check for rows of open rings. |
-| `buzz` | 11,600 short tapered hairs. The base length ranges from 3 to 8 mm and falls towards the edge. |
+| `buzz` | 11,600 short tapered hairs. Base lengths range from 3 to 8 mm. Both length and [radius](hairline.md#soften-the-buzz-cut) fall towards the edge. |
 | `none` | Bare scalp with new brows. The original model still needs distinct hair to remove. |
 
 Use `facial="beard"`, `"moustache"` or `"stubble"` with a cut. As a style by

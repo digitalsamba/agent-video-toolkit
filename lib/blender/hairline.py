@@ -168,8 +168,8 @@ class Hairline:
     def tint(self, *, shade=0.86, amount=1.0, draped=False, temples=False, inset_pale=False):
         """Return a new fit with root colour.
 
-        For a short sweep use inset_pale to keep light root colour
-        under the locks. The growing edge and the guides stay fixed.
+        For a short sweep or buzz cut use inset_pale to keep light root colour
+        under the tips. The growing edge and the guides stay fixed.
         """
         if not (0 <= shade <= 1 and 0 <= amount <= 1):
             raise ValueError("Use shade and amount between zero and one")
@@ -236,7 +236,7 @@ def _guides(s, path, radii, colour):
 
 
 def crop(s, n=11600):
-    """Four stations for each hair of a buzz cut. Shorter hairs near the boundary."""
+    """Four stations for each hair of a buzz cut. Shorter, finer hairs near the boundary."""
     return _guides(s, *_crop(s, n)[:3])
 
 
@@ -258,6 +258,9 @@ def _crop(s, n):
         + along[:, None, :] * ((u * 0.42 + u**2 * 0.42) * length)[:, :, None]
     )
     width = spread.uniform(0.0038, 0.0073, (len(a), 1)) * (1.0 - 0.945 * u**1.75)
+    # Fade over a wider angle at the temples and nape than at the forehead.
+    extent = 0.12 + 0.16 * ease((np.abs(a) - 0.49) / 0.72)
+    width *= (0.22 + 0.78 * ease((dist + 0.018) / extent))[:, None]
     colour = s.colour * spread.uniform(0.75, 1.25, (len(a), 1, 1, 1)) * (0.84 + 0.23 * u)[:, :, None, None]
     return path, width, colour[:, :, 0], along[:, None, :]
 

@@ -22,19 +22,20 @@ def exercise():
     from hair_guides import Scalp
     from hair_fit import blend, ease
 
-    for delta, shift in ((-0.1, 0.0), (0.1, 0.5), (0.3, 1.0)):
-        p = synthetic()
-        base = Bare(p)
-        colour = base.skin + delta
-        guide = Scalp(base, seed=27, fine=False)
-        a, b = base.skull.angles(base.v)
-        depth = (b - guide.line(a)) * 1.18 * base.frame.scale * base.width
-        weight = ease(depth / 0.011 + 0.23 - shift) * base.mask
-        assert np.any((weight > 0) & (weight < 1))
-        expected = colour * (0.86 + 0.04 * np.sin(33 * a)[:, None])
-        cut = fit(p, "short", colour=colour)
-        np.testing.assert_allclose(cut.tint, blend(base.tint, expected, weight), atol=1e-10)
-        np.testing.assert_allclose(cut.paint, np.maximum(base.paint, weight), atol=1e-10)
+    for style, shade, amount in (("short", 0.86, 1.0), ("buzz", 0.89, 0.94)):
+        for delta, shift in ((-0.1, 0.0), (0.1, 0.5), (0.3, 1.0)):
+            p = synthetic()
+            base = Bare(p)
+            colour = base.skin + delta
+            guide = Scalp(base, seed=27, fine=False)
+            a, b = base.skull.angles(base.v)
+            depth = (b - guide.line(a)) * 1.18 * base.frame.scale * base.width
+            weight = ease(depth / 0.011 + 0.23 - shift) * base.mask * amount
+            assert np.any((weight > 0) & (weight < 1))
+            expected = colour * (shade + 0.04 * np.sin(33 * a)[:, None])
+            cut = fit(p, style, colour=colour)
+            np.testing.assert_allclose(cut.tint, blend(base.tint, expected, weight), atol=1e-10)
+            np.testing.assert_allclose(cut.paint, np.maximum(base.paint, weight), atol=1e-10)
 
     p = synthetic()
     before = coords(p.body.data.vertices)

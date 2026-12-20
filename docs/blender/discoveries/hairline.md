@@ -41,7 +41,8 @@ If a high obstruction covers the scalp, stop and inspect the fit.
   a pale line can show below the cut. For a scarf use `temples=True` in both
   `tint` and `wisps`.
 - `wisps(line)` returns staggered, tapered guides for the edge. For a buzz cut
-  use `crop(line)` with `line.tint(shade=0.89, amount=0.94)`. Each set contains
+  use `crop(line)` with `line.tint(shade=0.89, amount=0.94, inset_pale=True)`.
+  Each set contains
   `points` and `colours` of shape (hairs, points, 3) and `radii` of shape
   (hairs, points). Rest positions and radii are in metres. Colours are sRGB
   fractions. Use the body's rest transform to move the guides into head space.
@@ -51,8 +52,8 @@ If a high obstruction covers the scalp, stop and inspect the fit.
 
 Inspect the part, both temples and the nape. Removing root colour can
 clear the temple and open a dark channel along the part. For a short
-sweep, use `line.tint(inset_pale=True)`. The short style in
-[`hairstyles.fit`](../../../lib/blender/hairstyles.py) does this for
+sweep, use `line.tint(inset_pale=True)`. The short sweep and buzz cut in
+[`hairstyles.fit`](../../../lib/blender/hairstyles.py) do this for
 both finishes. The other cuts keep their existing settings.
 
 The adjustment moves the fade inwards under the tips. It leaves the
@@ -98,6 +99,34 @@ only the fade. This time the reviewer preferred the inset in all six
 pairs, two groups of three views per head. One decision had low
 confidence. The test covers one short sweep and one pale swatch.
 Check other colours, styles and lighting separately.
+
+### Soften the buzz cut
+
+Shortening the hairs left a row of dark hooks on the skin. Keep the
+same roots and paths. Narrow all four stations on an edge hair by
+the same fraction. The radius starts near 22 percent of its old
+value and reaches full width over 0.12 radians at the forehead or
+0.28 towards the nape. The transition starts at the outer limit of
+the root sample, 0.018 radians below the line.
+
+Check the colour separately. Thinner fibres show more of the painted
+scalp. In a blind comparison with two groups of three views per head,
+one AI reviewer preferred the taper in all four groups on dark cuts.
+The white cut lost both. A grey strip and triangular patches showed
+through the tips.
+
+Try the same pale colour on each scalp. A first attempt set the
+person's hair colour and changed the brows too. For a controlled test
+change the colour on the scalp alone and compare the brow vertices
+with the originals. With the new radii held fixed, the same inset
+used for the short sweep won five of six blind pairs. On one temple
+it left a row of parallel white strokes.
+
+Return to the original colours and compare the complete change with
+the old cut. A second reviewer preferred the new edge in all six
+blind pairs. On the dark cuts the tint stayed identical. On the white
+cut the fade moved in under the tips. Recheck the sideburns when the
+swatch, skin colour or lighting changes.
 
 ## Build out from the edge
 

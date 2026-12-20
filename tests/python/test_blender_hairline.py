@@ -57,6 +57,19 @@ def exercise():
         for a1, b1 in zip(first, second):
             np.testing.assert_array_equal(a1, b1)
         assert first.points.shape == (11600, 4, 3)
+        # Repeat the same root sample. The nape fades over a wider angle.
+        az, _, edge = Hairline(frame, fit, tri).roots(11600)
+        radius = first.radii[:, 0] / rim.metres
+        outside = edge < 0
+        centre = edge > 0.28
+        assert outside.any() and centre.any()
+        assert radius[outside].max() < 0.0038 <= radius[centre].min()
+        band = (edge > 0.105) & (edge < 0.14)
+        forehead = band & (np.abs(az) < 0.49)
+        nape = band & (np.abs(az) > 1.21)
+        assert forehead.any() and nape.any()
+        assert radius[forehead].min() >= 0.0038
+        assert radius[nape].mean() < radius[forehead].mean() * 0.8
         for guides in (first, wisps(rim), wisps(rim, temples=True, fine=True)):
             assert guides.points.shape == guides.colours.shape
             assert guides.points.shape[:-1] == guides.radii.shape

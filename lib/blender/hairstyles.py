@@ -100,7 +100,7 @@ def fit(
             g.softened = adjust(person, protected=protected)
             bpy.context.view_layer.update()
         if style == "buzz":
-            s.stain(shade=0.89, amount=0.94)
+            s.stain(shade=0.89, amount=0.94, inset_pale=True)
             crop(s)
         elif style in ("curly", "coils"):
             s.stain()
