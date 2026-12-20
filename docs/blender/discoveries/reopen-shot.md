@@ -146,6 +146,49 @@ establish what changed during saving. Keep the original miss on record. If
 a feature moved, compare geometry and masks at that location before accepting
 a noisy frame. A global average can hide a lost catchlight or a thin gap.
 
+### Separate a change of face order from a change of shape
+
+A camera retake failed a geometry comparison in Blender 5.3. Reopening
+the original twice gave matching bytes. Rebuilding it changed 453 of
+480 corner indices and 64 of 128 polygon sizes on a small UV sphere.
+It was a drop of sweat at zero scale. All vertex coordinates, shape
+keys, colour attributes and evaluated positions still matched.
+
+Start with an exact check per object and per array. For this one prop
+the next question was whether the same oriented faces survived in a
+different order. With the vertex numbering fixed, a polygon can start
+at any of its corners. Rotate its indices to the smallest tuple. Keep
+the direction, repeated faces, material slot and smooth flag.
+
+```python
+def oriented_faces(mesh):
+    def record(face):
+        ring = tuple(face.vertices)
+        cycle = min(ring[i:] + ring[:i] for i in range(len(ring)))
+        return cycle, face.material_index, face.use_smooth
+
+    return sorted(record(face) for face in mesh.polygons)
+```
+
+This small check suits triangles and quads. Reversing the corners of
+one triangle must fail it. A set of sorted vertex IDs would miss the
+reversal and could hide a duplicate face. In 32 saved scenes for each
+of three figures, the prop had 10, 11 and 11 raw face orders, with
+one oriented result per figure.
+
+For the retake, check that the evaluated world transform really
+collapses the prop at every sampled time. All nine entries of its
+linear part were zero on each of 48 frames in both takes. The other
+meshes still had to match in their original order. Check subframes too
+when the shutter is open.
+
+This test only compares connectivity and the two face properties.
+UVs, split normals, colours on corners, material assignments behind
+the slots, triangulation and geometry nodes that read indices can
+all affect the result. A visible object needs those checks and a
+picture comparison. Keep the original order when comparing an
+animation with a single shared index buffer.
+
 ## Check what the reviewer downloads
 
 A ZIP can pass its CRC check and still contain unreadable settings.
