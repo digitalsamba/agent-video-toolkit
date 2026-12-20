@@ -1312,6 +1312,19 @@
         "status": "Report the pending take, best result and stop reason"
       }
     },
+    "blender_compare": {
+      "path": "tools/blender_compare.py",
+      "description": "Compare two numbered PNG sequences offline with a draggable divider and one playback clock",
+      "usage": "uv run tools/blender_compare.py scratch/first scratch/second --fps 30 --out scratch/review-turn",
+      "status": "experimental",
+      "options": {
+        "--fps": "Integer playback rate from 1 to 120",
+        "--out": "New folder for index.html and pair.mp4",
+        "--first": "First source frame of an optional range",
+        "--last": "Last source frame of that range, inclusive",
+        "--labels": "Two display names in left then right order"
+      }
+    },
     "blender_speech": {
       "path": "tools/blender_speech.py",
       "description": "Align a short English recording locally with optional PocketSphinx and emit editable speech poses for Blender",
