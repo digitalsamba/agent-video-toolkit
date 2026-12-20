@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
-from portrait_frame import common_distance
+from portrait_frame import common_distance, orbit_distance
 
 FRONT = np.eye(3)
 SIDE = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -58,6 +58,43 @@ class FrameTests(unittest.TestCase):
         self.assertAlmostEqual(common_distance([[0, 0, 2]], [0, 0, 0], [FRONT], P, clip=CLIP), 2.1)
         with self.assertRaisesRegex(ValueError, "clipping range"):
             common_distance([[0, 0, 2], [0, 0, -9]], [0, 0, 0], [FRONT], P, clip=CLIP)
+
+    def test_intermediate_orbit_view_can_be_tighter_than_both_ends(self):
+        points = np.array([[1.0, 0, 0]])
+        centre = np.zeros(3)
+        ends = common_distance(points, centre, [FRONT, SIDE], P, clip=CLIP, margin=0)
+        free = orbit_distance(points, centre, P, clip=CLIP, margin=0)
+        self.assertAlmostEqual(ends, 2)
+        self.assertAlmostEqual(free, np.sqrt(5))
+        # The limiting ray is at a tangent to the sphere. Rotate until the
+        # point has local coordinates (2, 0, 1) / sqrt(5).
+        c, s = np.array([2, 1]) / np.sqrt(5)
+        between = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+        self.assertLess(borders(points, centre, [between], P, ends)[0], 0)
+        self.assertAlmostEqual(borders(points, centre, [between], P, free)[0], 0)
+
+    def test_orbit_follows_the_selected_part_and_shifted_lens(self):
+        target = np.array([3.5, 2.7, -1.2])
+        points = target + np.array([[0, -0.5, 0.3], [0, 0, 0.9], [0.07, 0.02, 0.01]])
+        projection = P.copy()
+        projection[0, 0] = 3.2
+        projection[0, 2] = 0.15
+        projection[1, 2] = -0.1
+        distance = orbit_distance(points, target, projection, clip=CLIP, margin=0.05)
+        # A horizontal shift narrows the left side to 0.75 of a half-width.
+        self.assertAlmostEqual(distance, 0.9 * np.hypot(1, 3.2 / 0.75))
+        rng = np.random.default_rng(16)
+        poses = [np.linalg.qr(rng.normal(size=(3, 3)))[0] for _ in range(120)]
+        self.assertGreaterEqual(min(borders(points, target, poses, projection, distance)), 0.05)
+        tiny = orbit_distance(points[-1:], target, projection, clip=CLIP)
+        self.assertLess(tiny, 0.4)
+
+    def test_orbit_needs_clearance_on_both_sides_of_target(self):
+        centre = [0, 0, 0]
+        self.assertAlmostEqual(orbit_distance([centre], centre, P, clip=CLIP), 0.1)
+        self.assertAlmostEqual(orbit_distance([[0.01, 0, 0]], centre, P, clip=CLIP), 0.11)
+        with self.assertRaisesRegex(ValueError, "clipping range"):
+            orbit_distance([[0, 0, 4]], centre, P, clip=CLIP)
 
     def test_require_valid_geometry_and_an_interior_target(self):
         settings = dict(points=[[1, 1, 0]], centre=[0, 0, 0], rotations=[FRONT], projection=P, clip=CLIP)

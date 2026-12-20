@@ -81,3 +81,51 @@ all 18 camera matrices from an independent fit. The 777, 1,583 and 658 selected
 points near the eyes and mouth kept their world positions across versions at
 the reference pose. To exercise the geometry without a Blender installation,
 run `python -m unittest discover -s tests/python -p test_blender_portrait_frame.py`.
+
+## Turn a portrait freely
+
+A ponytail ran out of the side of a viewer that had room for the head from
+the front. In the same viewer a moustache on its own occupied only a few
+pixels. A fixed list of camera angles cannot bound every view the reader
+can choose. A point can cross a frame edge during a turn even when
+both end views fit.
+
+Use `common_distance` for known views. For a free orbit, replace the call
+in the example above with the following.
+
+```python
+from lib.blender.portrait_frame import orbit_distance
+
+distance = orbit_distance(points, target, projection, clip=clip, margin=0.045)
+```
+
+At the fitted distance you can rotate the camera about the same target
+without changing the distance as you drag. Include the whole portrait
+area you want to keep. To inspect just the hair, collect the vertices of
+the visible pieces again, move the target to the middle of those bounds
+and refit. Reset any manual pan or zoom when the target changes. To reveal
+the bare scalp, use the same camera as the complete head and keep the
+replacement skin colour. In one test hiding the locks also removed that
+colour and revealed parts of the old painted hair.
+
+The most distant point from the target traces a sphere of radius `r`.
+For a frame edge the lower bound on distance is a dot product of the
+point in camera coordinates and a vector `(slope_x, slope_y, 1)`. The
+largest possible value is `r` times the length of that vector. Use the
+largest of the four results and leave room for the near and far planes
+at both ends of a diameter. This includes rolled views. The extra space
+can be substantial for a portrait with a limited turn. A fresh crop,
+another aspect ratio, a zoom or a different lens can all change the bounds.
+
+For a simple check, use a projection with both focal coefficients equal to
+two, zero shift and zero margin. Put one point one unit to the right of
+the target. A front view and a side view both fit at distance two with
+ample clipping range. A rotation between them takes the point out of frame.
+The whole orbit needs a distance of at least the square root of five.
+
+A check with three different heads covered 48 portraits and 45 separate
+hair pieces or groups. Each had 216 views from 36 compass points and six
+elevations. Projecting the vertices of each convex hull through independent
+camera matrices gave at least 4.54% clearance for the selected face and
+hair points together, and 7.42% for the isolated pieces. The test excluded
+shoulders and let the viewer crop in after the initial fit.
