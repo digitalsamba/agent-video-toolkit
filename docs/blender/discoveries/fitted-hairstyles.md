@@ -290,3 +290,62 @@ At a distance a narrow strand can catch the light for a single pixel.
 Turn the lamp before editing the mesh. In a WebGL viewer with separate
 materials, try [grouping the normals](inspect-strands.md) and drawing
 extra samples when the viewer pauses.
+
+## Choose a render engine for a close-up
+
+Use EEVEE to rehearse a turn. Check the lit face in both engines before
+committing a long shot. Watch the highlight where the hair changes
+direction and the shadow between neighbouring curls. Switching engines
+can change which of those details survives.
+
+### Time the same picture
+
+Try a bare scalp with brows, a short sweep, a bob and ringlets. Use
+both finishes. Keep the 85 mm camera from the short sweep fixed for
+each person. Use a vertical sensor fit for 1920 by 1080. Keep the three
+lights, action and AgX Punchy look. Reopen each saved scene for each
+engine. Vary which engine goes first. Enable persistent data, turn off
+motion blur and render one front view to warm up.
+
+Measure the call to `bpy.ops.render.render(write_still=True)`, including
+the RGB PNG write. Set the frame before starting the timer. Measure
+turns of 32 degrees to either side and the front. On three heads that
+gives nine timings per cell. Here are the median seconds per frame on
+one Apple M4 with 24 GB of memory and Blender 5.3.0.
+
+| Cut | EEVEE sculpted | EEVEE fine | Cycles sculpted | Cycles fine |
+| --- | ---: | ---: | ---: | ---: |
+| Bare with brows | 0.53 | 0.55 | 4.97 | 5.35 |
+| Short | 0.59 | 1.11 | 5.61 | 6.88 |
+| Bob | 0.61 | 0.97 | 5.76 | 6.40 |
+| Ringlets | 0.55 | 0.85 | 5.31 | 5.71 |
+
+EEVEE used 24 render samples with ray tracing off. Cycles used Metal
+and CPU, five threads, denoising, seed 27 and at most 24 samples with
+an adaptive threshold of 0.01. The two sample counts mean different
+things. These figures apply to these mesh sweeps and settings. Time
+curves or a different lighting setup separately.
+
+Across 72 matched pictures, Cycles took 5.41 to 13.89 times as long
+as EEVEE. The median of the individual ratios was 9.00. The 48 first
+frames are separate. They took a median 0.71 seconds in EEVEE and
+6.92 in Cycles. Across the 27 pairs with hair on the scalp, switching
+to fine took a median 67% longer in EEVEE and 8% longer in Cycles.
+That switch also changes the brows.
+
+### Judge the pictures separately
+
+One AI reviewer saw nine [blind pairs](../../../tools/blender_blind.py)
+of fine finishes with two matching crops per side. Take the central
+820 pixels across the top 675 rows of the front and one turned view.
+Keep native resolution. Cycles won all three short cuts, all three
+bobs and the white ringlets. In EEVEE some narrow highlights broke
+into specks and some pale locks looked flat. EEVEE won both sets of
+dark ringlets. In Cycles the shadows merged neighbouring curls.
+
+Use the same check for choosing a finish. In a separate comparison
+of 16 styles on each of three heads, one blind AI reviewer preferred
+fine in 42 of 48 matched pairs. All three buzz cuts, two sets of
+coils and one long cut tied. The buzz cut already has individual
+hairs. This comparison judges the whole look, including the brows.
+It cannot isolate the effect of adding fine strands.
