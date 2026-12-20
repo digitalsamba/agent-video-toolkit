@@ -175,3 +175,73 @@ The [regression test](../../../tests/python/test_blender_hair_check.py) moves
 a facial piece by 4 mm and the head by 6 mm in separate trials. It also moves
 a triangle across the body and away, changes two weights and checks that a
 subdivided body cannot silently reuse the original triangle indices.
+
+## When a tied length crosses a shoulder
+
+A head turn can pass while a walk fails. Check the same cut during the
+walk, stop, glance and sit. Count weights outside the unit interval first.
+Then check the lower band and hanging pieces against the moving shoulders.
+A smaller turn in world space can still sweep across a raised shoulder
+when the torso turns in the other direction.
+
+Use [tied_bend](../../../lib/blender/tied_bend.py) in Blender on the
+fresh result of a moving braid or ponytail fit. Work on a copy. Use the
+original keyed action, including its first frame, before retiming or adding
+modifiers. Keep the rig and all the pieces enabled in the viewport.
+Discard the copy on failure and rebuild if the animation changes.
+
+```python
+import hairstyles
+from hair_check import measure
+from tied_bend import protect
+
+result = hairstyles.fit(person, "braid", first=1, last=213, fine=True, soften=True)
+samples = [i / 2 for i in range(2, 427)]
+before = measure(result, samples)
+if any(before["weights"].values()):
+    raise ValueError("Check the body weights")
+bend = protect(result, 1)
+after = measure(result, samples)
+print("Peak backward motion in metres", bend["peak_m"])
+for row in after["samples"]:
+    if row["intersections"]:
+        print(row["frame"], row["intersections"])
+```
+
+The [clearance calculation](../../../lib/blender/tied_clearance.py)
+uses head space and skull half widths. Thin horizontal slices cover the
+lower hair, up to 0.06 above the eyes. Include every corner of a triangle
+that spans the slice. An edge can cross it with no vertex inside. Bound the
+lateral swing in both directions. Compare the nearest hair in each slice
+with the back of the body triangles in its path. Exclude triangles touching
+the scalp patch.
+
+The bend stays at zero near the upper tie. It reaches full strength above
+the lower tie so the band and tip move together. For each pose divide the
+extra room needed by the smallest bend weight across the slice. Take the
+largest demand across all slices. A plain moving average can cut a peak
+and put hair back through the shoulder. Average overlapping maxima that
+each include the sample instead. The extra shape key appears only when
+the bend is needed. A request over a skull half width stops the operation.
+
+In Blender 5.3 a 38 degree glance during a 213-frame action caught the
+braid in the clothing for 21 frames on each of two people. A third stayed
+clear. After the bend there were no crossings in 1,275 checks of the
+three braids at frames and half frames. The largest displacement was
+48.5 mm. The third braid needed no extra key.
+
+Increasing the glance to 46 degrees gave a second test with the same
+timing. In a 47-frame segment, the three braids had 0, 45 and 44 samples
+with crossings. The ponytails had 9, 47 and 45. The extra bend cleared
+all 558 samples. The smallest peak movement was under 0.5 mm and the
+largest was 69.3 mm. Look at the resulting silhouettes. The bounds can
+ask for extra room even when no triangles intersect.
+
+This is a correction for a specific shot. Check the actual times used by
+the camera. Collisions between samples, contact near the upper tie, other
+garments, other figures, the inside of a band and contact between locks
+need separate inspection. The tests include a shoulder that moves into
+a lock only halfway between two frames.
+
+Run `uv run python -m unittest discover -s tests/python -p 'test_blender_tied*.py' -v`.
+The keyed test uses Blender on the path.
