@@ -20,12 +20,19 @@ itself. Check the executable and process identity from a script. Only stop
 processes that belong to the job. A process listing alone cannot prevent
 two waiting clients from starting together.
 
-In one Mac run, the newest waiter sometimes got the lock first. Use a single
-ordered queue or give long batches a chance to yield between short groups.
-The time from a request to its last frame includes waiting. Record render
-time separately. Keep the exact scripts used by running jobs. Editing a
-sourced shell file in place left a waiting shell trying to execute a fragment
-of a line. Three waiting jobs stopped. The completed groups still verified.
+An exclusive lock can still leave one job waiting. Two render batches
+kept taking new turns while a shorter request waited over 20 minutes.
+In a separate trial, five launchers entered in arrival order with a
+queue in front of the same kind of lock. A single dispatcher is enough.
+If using tickets, keep one per request and let only the oldest live
+waiter ask for the lock. Retire its ticket once it holds the lock.
+A crashed waiter must not block the rest. Treat a process ID as a hint.
+Check process identity and start time before acting on a stale entry.
+
+Record the time of the request, first frame and last frame separately.
+Keep the exact scripts used by running jobs. Editing a sourced shell file
+in place left a waiting shell trying to execute a fragment of a line.
+Three waiting jobs stopped. The completed groups still verified.
 Use a new version of the script for the next job.
 
 ## Decide what to keep
@@ -58,6 +65,59 @@ A matching hash tells you that the bytes you checked are still there. It
 cannot tell you whether the camera, expression or seed was right in the first
 place. The checks above assume a trusted local folder and stable inputs.
 A simulation may need to run from an earlier frame to reconstruct its state.
+
+### Check what the process actually imported
+
+Two scripts can import the same module name from different directories.
+In one export the new implementation was earlier on the Python path.
+The old file still matched the record on disk. Only a renamed helper
+exposed the mix, after the motion checks had run. Check the files that
+Blender actually loaded before starting a long batch. Include the
+helpers they import. With an ordinary Python source module, a trusted
+directory and a digest recorded at the start of the job, use a check
+like this inside Blender.
+
+```python
+import hashlib
+from pathlib import Path
+
+
+def check_module(module, source, digest):
+    actual = Path(module.__file__).resolve(strict=True)
+    if actual != Path(source).resolve(strict=True):
+        raise RuntimeError(f"Unexpected module path for {module.__name__}")
+    if hashlib.sha256(actual.read_bytes()).hexdigest() != digest:
+        raise RuntimeError(f"Changed module for {module.__name__}")
+```
+
+Start a fresh process with a fixed source tree. Changing the search
+path after an import leaves the existing module in memory. A file check
+cannot detect code already cached in memory or a stale bytecode file.
+Keep sources immutable during the job and start from a clean copy if
+in doubt. Use the same rule for every part of a resumed batch.
+
+## Reuse a shot after a small repair
+
+A changed source file can affect several cuts. Conversely, rebuilding
+every shot can change sampling noise far away from the repair. Keep
+the previous render and describe the new one in a separate directory.
+Compare the source files, including packed data, and list the shots
+that use each changed version.
+
+In one 600-frame sequence a repair changed two of the fitted models.
+A close view used both and the ending reused one of them. The two ranges
+covered 240 frames. Each of the other 360 pictures had a matching
+source set, camera, timing, light, colour settings, render settings
+and frame digest. Keep a list of exactly what was reused and where
+it came from. Check that the ranges are disjoint and cover the
+sequence. Check the [reopened edit](portrait-cast.md) against the new
+pictures and listen through the cuts.
+
+This works for independently evaluated shots. Include shadows, reflections,
+indirect light, motion blur, linked actions, transitions, effects that
+sample other frames and any simulations in the list of dependencies.
+A model can affect the picture even when the camera cannot see it.
+If the dependency is unclear, render that range again.
 
 ## Diagnose a changed picture
 
