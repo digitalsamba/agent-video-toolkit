@@ -129,3 +129,76 @@ elevations. Projecting the vertices of each convex hull through independent
 camera matrices gave at least 4.54% clearance for the selected face and
 hair points together, and 7.42% for the isolated pieces. The test excluded
 shoulders and let the viewer crop in after the initial fit.
+
+## Send a pose to a local 3D viewer
+
+When a strap, braid or sleeve passes behind a shoulder, a screen grab can
+hide the gap. Turn the pose by hand. The [orbit exporter](../../../lib/blender/portrait_orbit.py)
+writes a clay study to one HTML file with a second colour for the detail.
+Use a fresh filename and explicit mesh objects from the active view layer.
+Run this in Blender with the repository root on the Python path. In this
+example `result` comes from [fitting a hairstyle](fitted-hairstyles.md).
+
+```python
+from pathlib import Path
+import bpy
+from lib.blender.portrait_orbit import save_orbit
+
+bpy.context.scene.frame_set(42)
+error = save_orbit(Path("scratch") / "pose.html", [result.body], detail=result.objects)
+print("Maximum change in scene units", error)
+```
+
+Open the file offline in a browser with WebGL 2 and gzip decompression.
+Drag or use the arrow keys to turn, move the light across an edge and
+choose **Detail** to check the piece in isolation. Zooming in on a full
+figure can put the shoulder outside the frame. Use **Pan** to bring it
+back. Reset returns the current selection to its starting view. Omitting
+the detail group gives a single view.
+
+**Treat the file like the model.** It contains recoverable geometry,
+including any hidden meshes you pass. It samples the evaluated mesh at
+the current pose. It omits rigs, textures, materials and animation. Use
+ordinary mesh objects. Separate instances and geometry supplied only at
+render time are outside this export. The smooth vertex normals can differ
+from a shaded render. Check the original scene for measurements and for
+parts whose outlines depend on transparency.
+
+### Pack a small pose without moving a part
+
+Use one origin and scale for the base and detail. For this exporter each
+position has three signed 16 bit coordinates. Normals use three signed
+bytes. Store successive differences between triangle indices, including
+the first difference from zero. Add them back in order and check each
+index against the vertex count. Compress the arrays together. There are
+no model names, absolute locations or paths in the payload.
+
+Test the projected size of each layer again after rounding. In a control,
+one very small triangle rounded to a line with a nonzero bounding radius.
+A check of the box alone accepted the invisible piece. The exporter now
+requires a triangle with area in every object. Individual thin triangles
+can still disappear. Export a small selection separately for a closer look.
+
+For a family of cuts, sharing a base can save space. A separate colour
+viewer reused three heads across 48 styles. First check triangle order,
+coordinates and vertex colours at the same pose. Keep each style's scalp
+tint with its pieces. When hiding all the hair switch to the bare scalp's
+tint. Hiding only the strands revealed old painted hair in one test. Cache
+a few recent pieces and check the requested style again before displaying
+the result of a slow load.
+
+### Check the controls as well as the file
+
+Three posed figures in Blender 5.3 each had about 196,000 vertices. The
+largest position change in the packed meshes was under 0.022 mm in scenes
+using metres. The three files opened from disk and the layers, zoom, light,
+pan, drag and keyboard controls worked in Chromium, WebKit and Firefox.
+
+A Firefox test with touch enabled sent mouse input without the expected
+pointer drag. Listen for both, and let one source claim the drag until
+release. Check the angle after an actual drag. A 100 pixel horizontal drag
+in this viewer should turn the model by 52 degrees. A test that checks
+only for a change would miss double movement.
+
+Run `uv run python -m unittest discover -s tests/python -p test_blender_portrait_orbit.py -v`.
+The evaluated pose test needs Blender on the path.
