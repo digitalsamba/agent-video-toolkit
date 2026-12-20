@@ -1,6 +1,6 @@
 # Unreal offline rendering, 20 December 2026
 
-Season One SCHEDULED. The public pilot and eight more [animated wildlife films](../../unreal/discoveries/season-one.md) cover 19 December to 4 January. Upload responses confirmed all dates. Some captions, covers and playlist entries await separate verification.
+Season One SCHEDULED. The public pilot and eight more [animated wildlife films](../../unreal/discoveries/season-one.md) cover 19 December to 4 January. Upload responses confirmed all dates. Quota limits left six caption tracks, five covers and five playlist additions pending.
 
 U17 DELIVERED. [Gannet revision](../../unreal/discoveries/gannet.md) replaced 18 seconds of U16. All other UHD frames and the original audio matched. No new cloud spend. Fable reviewed selected frames in three rounds. Full playback review remains open.
 
