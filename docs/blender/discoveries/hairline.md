@@ -47,6 +47,58 @@ If a high obstruction covers the scalp, stop and inspect the fit.
   fractions. Use the body's rest transform to move the guides into head space.
   Convert colour to linear when assigning it to a shader.
 
+## When pale roots show on the skin
+
+Inspect the part, both temples and the nape. Removing root colour can
+clear the temple and open a dark channel along the part. For a short
+sweep, use `line.tint(inset_pale=True)`. The short style in
+[`hairstyles.fit`](../../../lib/blender/hairstyles.py) does this for
+both finishes. The other cuts keep their existing settings.
+
+The adjustment moves the fade inwards under the tips. It leaves the
+growing edge, fine hairs and deep colour in place. Take the difference
+between hair and skin in sRGB fractions and weight the channels by
+0.2126, 0.7152 and 0.0722. At zero or below, keep the old fade. At
+0.20 or above, move it by one fade width. Between those points use a
+smooth step. The width is about 11 mm in the scalp estimate. We calibrated
+this rule on painted colours.
+
+### Separate colour from fine hairs
+
+For each of three fitted heads, keep the same short locks, strand
+detail, lights, pose and 85 mm camera. Save four versions at each of
+six angles, first with neither layer, then colour alone, 540 fine
+edge hairs alone and both. To remove the colour, restore the fitted
+bare scalp's RGB and opacity. Clearing the opacity can reveal the
+original painted hair underneath.
+
+For each pair of 896 pixel square renders, find the 128 pixel square
+with the largest mean absolute difference across RGB channels. Use
+a repeated render as a control. The largest such mean in three repeats
+was 0.050 on the 0 to 255 scale. Before the adjustment, adding colour
+changed the pixels more than adding fine hairs at all 18 views. The
+table gives medians across six views, adding each layer with the other
+one already present.
+
+| Cut | Add colour | Add fine hairs |
+| --- | ---: | ---: |
+| Dark on the first head | 6.62 | 1.70 |
+| Dark on the second head | 4.88 | 1.48 |
+| White on the third head | 11.72 | 3.55 |
+
+Use the differences to locate a detail. Judge the pictures separately.
+One AI reviewer saw [blind pairs](../../../tools/blender_blind.py) with
+three matching views per side. Adding fine hairs won six of six
+comparisons. Adding colour won all four on the two dark cuts but lost
+both on the white one. On that head a pale patch joined separate tips
+above the ear. The combined treatment also lost to the plain cut there.
+
+For a second check, put the same white colour on all three heads. Change
+only the fade. This time the reviewer preferred the inset in all six
+pairs, two groups of three views per head. One decision had low
+confidence. The test covers one short sweep and one pale swatch.
+Check other colours, styles and lighting separately.
+
 ## Build out from the edge
 
 These are construction notes from comparing the same settings on three

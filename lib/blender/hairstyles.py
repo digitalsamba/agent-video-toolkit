@@ -108,7 +108,7 @@ def fit(
             curls(s, style == "coils", collar)
             edges(s)
         elif style == "short":
-            s.stain()
+            s.stain(inset_pale=True)
             side_part(s)
             edges(s)
         elif style in ("ponytail", "bun", "braid"):

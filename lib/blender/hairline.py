@@ -165,15 +165,24 @@ class Hairline:
         ray = self.s.expand(unit(d)) - self.center
         return self.center + ray * r[..., None] + unit(ray) * np.asarray(lift)[..., None] * self.w
 
-    def tint(self, *, shade=0.86, amount=1.0, draped=False, temples=False):
-        """Return a new fit with root colour. Keep colour above a bob or inside a scarf opening."""
+    def tint(self, *, shade=0.86, amount=1.0, draped=False, temples=False, inset_pale=False):
+        """Return a new fit with root colour.
+
+        For a short sweep use inset_pale to keep light root colour
+        under the locks. The growing edge and the guides stay fixed.
+        """
         if not (0 <= shade <= 1 and 0 <= amount <= 1):
             raise ValueError("Use shade and amount between zero and one")
         fit = self.fit
         a, b = self.s.angles(fit.vertices)
         fade = 0.011 / self.metres
         depth = (b - self.line(a)) * 1.18
-        wet = ease((depth + fade * 0.23) / fade) * fit.patch * amount
+        # A pale band can show through the tips above the ear.
+        inset = 0.0
+        if inset_pale:
+            contrast = (self.colour - fit.skin) @ np.array([0.2126, 0.7152, 0.0722])
+            inset = fade * ease(contrast / 0.20)
+        wet = ease((depth + fade * 0.23 - inset) / fade) * fit.patch * amount
         if draped:
             # Keep the undercolour above the rolled edge. The scalp can extend
             # below the cut at a high collar, particularly on pale hair.
