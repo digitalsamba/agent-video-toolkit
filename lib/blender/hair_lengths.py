@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
+from hair_base import coords, put
+from tied_band import gather
 from hair_fit import blend, ease, norm, unit
 from hair_drape import Clearance, hem as hem_height
 from hair_guides import bundle, comb, edges, slerp
@@ -85,7 +87,34 @@ def waterfall(s, pole, plait):
     return u[None, :], path[None, :, :]
 
 
-def tail(s, pole, plait=False):
+def _gather(band_obj, pieces, plait):
+    """Fit the two swept meshes before lateral sway or any shoulder keys."""
+    if len(pieces) != 2:
+        raise ValueError("Keep both the main locks and their outer strands")
+    inputs = []
+    for obj, k in zip(pieces, (14, 4)):
+        me = obj.data
+        points = coords(me.vertices)
+        me.calc_loop_triangles()
+        faces = np.empty(3 * len(me.loop_triangles), np.int32)
+        me.loop_triangles.foreach_get("vertices", faces)
+        faces = faces.reshape(-1, 3)
+        if not plait:
+            # At the upper tie the far, descending length crosses the same
+            # depth again. Only the first quarter of each guide enters this tie.
+            if len(points) % (48 * k):
+                raise ValueError("Use the original ponytail guide stations")
+            faces = faces[np.max((faces // k) % 48, axis=1) < 12]
+        inputs.append((points, faces))
+    rings = coords(band_obj.data.vertices).reshape(10, 32, 3)
+    fitted, ratio = gather(rings, inputs)
+    for obj, changed in zip(pieces, fitted):
+        put(obj.data.vertices, changed)
+        obj.data.update()
+    return ratio
+
+
+def tail(s, pole, upper, plait=False):
     u, line = waterfall(s, pole, plait)
     start = len(s.g.objects)
     a, b = axis_frame(line, np.array([1.0, 0.0, 0.0]))
@@ -129,9 +158,11 @@ def tail(s, pole, plait=False):
         width * (0.94 if plait else 0.86),
         detail=10 if plait else 6,
     )
+    pieces = s.g.objects[start:]
     if plait:
         i = int(0.874 * line.shape[1])
-        band(s, line[0, i], unit(line[0, i + 1] - line[0, i - 1]), 0.175)
+        lower = band(s, line[0, i], unit(line[0, i + 1] - line[0, i - 1]), 0.175)
+    s.g.tie_ratio = _gather(lower if plait else upper, pieces, plait)
     s.g.loose = s.g.objects[start:]
     s.g.tip = s.g.head(line[0, -1])
     return obj
@@ -143,10 +174,10 @@ def tied(s, style):
     edges(s)
     axis = unit(np.array([0.0, 0.825, 0.566]))
     pole = s.at(axis, 0.017)
-    band(s, pole + axis * s.w * 0.117, axis, 0.261 if style == "bun" else 0.239)
+    upper = band(s, pole + axis * s.w * 0.117, axis, 0.261 if style == "bun" else 0.239)
     if style == "bun":
         return bun(s, pole, axis)
-    return tail(s, pole, plait=style == "braid")
+    return tail(s, pole, upper, plait=style == "braid")
 
 
 def _smooth(points, n):

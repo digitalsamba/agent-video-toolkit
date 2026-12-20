@@ -245,3 +245,41 @@ a lock only halfway between two frames.
 
 Run `uv run python -m unittest discover -s tests/python -p 'test_blender_tied*.py' -v`.
 The keyed test uses Blender on the path.
+
+## Look for hair through the wall of a tie
+
+A braid can clear a coat and still poke through the copper binding.
+Look at the side of the lower band in the back view. On a ponytail,
+check the upper band in profile. The fine strands can cross it even
+when the thick locks look fine. The caps close the ends of the metal
+mesh. Hair has to pass through those faces. Test just the outside wall.
+
+The [builder](../../../lib/blender/hair_lengths.py) now gathers the
+length before it adds sway. It keeps both the width of the band and
+the centre of the braid. For a fitted braid or ponytail,
+`result.tie_ratio` gives the fraction of the original radius kept
+inside the band. A value of 1 means the locks already fit.
+
+- Use the shortest distance to the middle of a flat side. Include the
+  bevel at either end. Leave a little room for the swing.
+- Check every triangle whose axial range overlaps the band. An edge
+  can reach from one side of the tie to the other without a single
+  vertex inside. Use the farthest corner from either mesh to set one
+  ratio for both. Ease back to full width beyond those corners.
+- On a ponytail the same length can reach the plane of the band twice.
+  Gather only the section at the root. Otherwise the loose end also
+  shrinks as it drops behind the head.
+
+In three turns, the braid and ponytail each crossed a band on all three
+heads, with both finishes. Gathering left between 77% and 83% of the
+original radius. The 12 new fits passed 1,140 checks in Blender 5.3
+at frames and half frames. Both braid bands and the upper ponytail
+band stayed clear of the two loose meshes. The checks also covered the
+body, collar and anchors. They say nothing about contact between
+strands, the hair combed across the scalp, a bun or times between
+samples. Recheck the shot after changing the guides or keys.
+
+The Blender regression in
+[`test_blender_tied_wall.py`](../../../tests/python/test_blender_tied_wall.py)
+builds both finishes, keys a turn and tests the evaluated triangles.
+Run the same test command as for the shoulder bend.
