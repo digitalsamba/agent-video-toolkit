@@ -134,6 +134,48 @@ class FlickerInputTests(unittest.TestCase):
                 self.assertEqual(render.render(args), 1)
             self.assertIn("earlier", json.loads(self.path.read_text())["flicker_error"])
 
+    def test_decoder_limit_includes_lead_in_and_final_neighbour(self):
+        for first in (1, 31):
+            count = 42 - first + 1
+            with self.subTest(first=first):
+                proc = mock.Mock(stdout=io.BytesIO(b"x" * (40 * 40 * count)))
+                proc.wait.return_value = 0
+                with mock.patch.object(render.subprocess, "Popen", return_value=proc) as start:
+                    data, _ = self.report({"portrait": (self.clip, first)})
+                command = start.call_args.args[0]
+                self.assertEqual(command[command.index("-frames:v") + 1], str(count))
+                self.assertTrue(data["passed"])
+                self.assertEqual(data["flicker_coverage"]["portrait"]["samples"], 10)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_full_and_bounded_reads_of_a_longer_clip(self):
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=s=40x40:r=12",
+                "-frames:v",
+                "72",
+                "-threads",
+                "1",
+                "-c:v",
+                "ffv1",
+                "-y",
+                str(self.clip),
+            ],
+            check=True,
+        )
+        self.assertEqual(len(list(render.gray_frames(self.clip, self.size, limit=12))), 12)
+        self.assertEqual(len(list(render.gray_frames(self.clip, self.size))), 72)
+        for limit in (False, 0, -1, 1.5):
+            with self.assertRaises(ValueError):
+                list(render.gray_frames(self.clip, self.size, limit=limit))
+
     def test_partial_frame_and_decoder_failure(self):
         for raw, code in ((b"x", 0), (b"x" * (40 * 40 * 12), 1)):
             with self.subTest(code=code):

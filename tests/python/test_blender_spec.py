@@ -1781,7 +1781,7 @@ class BlenderCheckTests(unittest.TestCase):
                 {'objects': ['door_frame', 'wall', 'lamp'], 'shots': {'A': {'frames': [1, 30], 'points': rows}}}))
             (out / 'A.mp4').write_bytes(b'')
             real = blender_render.gray_frames
-            blender_render.gray_frames = lambda video, size: iter(frames)
+            blender_render.gray_frames = lambda video, size, *, limit: iter(frames)
             try:
                 found = blender_render.flicker(out, {'A': (out / 'A.mp4', 1)}, (40, 40))
             finally:
@@ -1816,7 +1816,7 @@ class BlenderCheckTests(unittest.TestCase):
             # the picture slides with the camera: frame f shows the writing moved by drift(f)
             moved = [np.stack([np.interp(np.arange(200) - drift(i + 1), np.arange(200), fr[r]) for r in range(60)])
                      for i, fr in enumerate(frames)]
-            blender_render.gray_frames = lambda video, size: iter(moved)
+            blender_render.gray_frames = lambda video, size, *, limit: iter(moved)
             try:
                 found = blender_render.flicker(out, {'A': (out / 'A.mp4', 1)}, (200, 60))
             finally:
@@ -1850,7 +1850,7 @@ class BlenderCheckTests(unittest.TestCase):
                 (out / 'still_points.json').write_text(json.dumps(points))
                 (out / 'A.mp4').write_bytes(b'')
                 real = blender_render.gray_frames
-                blender_render.gray_frames = lambda video, size: iter(frames)
+                blender_render.gray_frames = lambda video, size, *, limit: iter(frames)
                 try:
                     found[bool(changes)] = {r['object']: r for r in blender_render.flicker(out, {'A': (out / 'A.mp4', 1)}, (40, 40))}
                     clean = blender_render.report_flicker(out, {'A': (out / 'A.mp4', 1)}, (40, 40))

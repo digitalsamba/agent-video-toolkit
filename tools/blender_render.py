@@ -424,13 +424,18 @@ FLICKER_COUNT = 5     # this many such frames on one object in a shot is flicker
                       # hand's reflection crossing a laptop, a shadow passing, change a point for a frame or two)
 
 
-def gray_frames(video: Path, size: tuple[int, int]):
-    """The frames of a video as luma arrays, one at a time."""
+def gray_frames(video: Path, size: tuple[int, int], *, limit: int | None = None):
+    """Yield luma arrays from the start of the video, up to limit pictures if supplied."""
     import numpy as np
     w, h = size
+    if limit is not None and (type(limit) is not int or limit <= 0):
+        raise ValueError("Use a positive number of frames")
+    # Limit the producer. Closing a live pipe early loses its exit status
+    # and makes FFmpeg report a write failure on an otherwise clean shot.
+    count = [] if limit is None else ["-frames:v", str(limit)]
     # Do not let a gap in the input turn into a duplicate frame on output.
     proc = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", "-i", str(video),
-                             "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo",
+                             "-map", "0:v:0", "-fps_mode", "passthrough", *count, "-f", "rawvideo",
                              "-pix_fmt", "gray", "-s", f"{w}x{h}", "-"], stdout=subprocess.PIPE)
     try:
         while True:
@@ -498,7 +503,7 @@ def _flicker(points, videos, size, coverage):
         spikes, window = {}, {}
         last = first - 1
         samples = measured = 0
-        for i, im in enumerate(gray_frames(Path(video), size)):
+        for i, im in enumerate(gray_frames(Path(video), size, limit=f1 - first + 1)):
             f = first + i
             if f > f1:  # a film can contain more than one shot
                 break

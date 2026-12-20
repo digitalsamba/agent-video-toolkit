@@ -20,6 +20,46 @@ middle. Only six came through. Check the timestamps and the actual order of
 the [poses at cuts](held-playback.md) separately. A file with an extra copy
 in place of a lost picture can still have the expected frame count.
 
+## Stop at the last neighbour
+
+When checking a shot inside a longer movie, ask FFmpeg for at most
+`last - first + 1` pictures. Here `first` is the frame number at the
+start of the file. Count the lead in and the final neighbour. Read
+the pipe to the end and check the return code. This limits the output.
+It does not check the rest of the film for damage.
+
+Closing the pipe after reading a picture beyond the requested shot
+made FFmpeg report a broken pipe. The reader also missed the exit
+status on that path. On three 48-frame turns we measured a shot at
+frames 34 to 47 in clips starting at frame 31. Limiting the output
+to 17 pictures kept all twelve samples in each clip and removed the
+write errors.
+
+## Include the loop boundary
+
+The last frame of a loop can have a flash that only shows on replay.
+For a silent 144-frame loop, make a temporary file with two passes.
+Use a new output path and check that it decodes to 288 frames.
+
+```bash
+ffmpeg -nostdin -v error -n -stream_loop 1 -i loop.mp4 -map 0:v:0 -c copy twice.mp4
+ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames twice.mp4
+```
+
+With the first picture at 0, request frames 0 through 145. Place
+tracks on 1 through 144 inclusive. Frame 143 now has frame 0 of the
+next cycle as its right neighbour. Frame 144 repeats the first picture
+with frame 143 as its left neighbour. Wrap the tracking coordinates as
+well as the pictures. For an animated camera, use a real point on the
+surface and check its projection at those three times.
+
+A test at 1080 by 1620 used 132 stationary samples on lettering and a
+backdrop. Both readers recorded 19,008 samples. The bounded read
+finished without the pipe errors. Checking both passes in full gave
+37,752 samples on 286 interior frames. Many of those triples repeat.
+Measure the motion separately. A title can hold perfectly steady over
+a jump in the moving cast.
+
 ## Read the report
 
 - A missing track, a missing video, a decode failure or an incomplete frame
