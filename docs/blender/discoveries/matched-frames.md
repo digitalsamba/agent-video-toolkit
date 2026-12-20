@@ -71,3 +71,112 @@ The tests include a real encode and decode of distinct colour patches.
 For the on-screen check, [run the local viewer tests](portrait-frame.md#repeat-the-browser-checks).
 The split test checks nine screenshots using three pairs of known colours.
 To inspect a small change in one frame, [compare two stills](matched-stills.md).
+
+## Check the decoder before changing the grade
+
+A portrait looked about two levels too dark in a comparison with the
+source PNGs. The same file looked much closer in three browsers. Keep
+the movie and the reference still fixed. First check the tags, then
+change just the conversion from YUV to RGB.
+
+For an eight bit, limited range, BT.709 matrix input with the sRGB
+transfer used here, try this FFmpeg filter at native resolution. The
+output is in BGR byte order for comparison with OpenCV. Use the actual
+matrix and range of your source. This step does not convert the transfer
+function or primaries.
+
+```text
+scale=in_color_matrix=bt709:in_range=tv:out_range=full:flags=accurate_rnd+full_chroma_int,format=bgr24
+```
+
+On an Apple silicon Mac with FFmpeg 9.0.2 we read eight pictures from a
+1080 by 1620 H.264 movie once as `yuv420p`. We padded the right of each
+picture in YUV before converting it. Cropping back to the original width
+reproduced every input byte in YUV. To score the RGB result, discard the
+padding and eight pixels on all four sides. The table gives the mean
+absolute channel difference from the original PNGs on a scale of 255.
+
+| Flags on the scale filter | 1080, 1082, 1096 wide | 1088, 1104, 1120 wide |
+| --- | ---: | ---: |
+| Default | 2.265 | 1.091 |
+| `accurate_rnd` | 2.235 | 2.235 |
+| `full_chroma_int` | 2.265 | 1.091 |
+| Both | 0.928 | 0.928 |
+
+Both flags together gave identical interior bytes at all six widths.
+Accurate rounding alone also made the result independent of width here
+but retained the bias. Measure both consistency and agreement with the
+reference. Do this on the build you use. Other machines and formats can
+take different conversion paths.
+
+For a small control, send the same limited range grey ramp through two
+widths. This uses Python's standard library and FFmpeg. Here the default
+comparison printed `False` and the second printed `True`.
+
+```python
+import subprocess
+
+width, height = 1080, 360
+row = bytes(16 + i * 219 // (width - 1) for i in range(width))
+grey = row * height + bytes([128]) * (width * height // 2)
+
+def pixels(padded, flags):
+    vf = f"pad={padded}:{height}:0:0,scale=in_color_matrix=bt709:in_range=tv:out_range=full"
+    if flags:
+        vf += ":flags=" + flags
+    run = subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+            "-s", f"{width}x{height}", "-i", "-", "-vf", vf + ",format=bgr24",
+            "-f", "rawvideo", "-",
+        ],
+        input=grey, stdout=subprocess.PIPE, check=True,
+    )
+    if len(run.stdout) != padded * height * 3:
+        raise ValueError("Check the output format")
+    return b"".join(
+        run.stdout[(i * padded + 8) * 3:(i * padded + width - 8) * 3]
+        for i in range(8, height - 8)
+    )
+
+for flags in ("", "accurate_rnd+full_chroma_int"):
+    a, b = [pixels(w, flags) for w in (1080, 1088)]
+    print(flags or "default", a == b)
+```
+
+Check the actual player too. In a separate measurement at the original
+size, capture the same eight paused frames at one screen pixel per video
+pixel. Across all 24 captures in Chromium, Firefox and WebKit the largest
+per-frame mean absolute error was 1.384. This includes the edges. Compare
+the foreground and background separately before attributing a visible
+change to the grade.
+
+## Judge the join as well as each picture
+
+For a loop, keep the first pose repeated once after the end of the
+source sequence. Check it against the first picture and leave it out
+of the encode. The last picture of the movie should lead naturally
+into the first. Compare that change with the same step in the source.
+A smooth join alone can hide noise throughout the rest of the film.
+
+In a six second loop of 144 frames we measured the mean absolute
+channel change for every adjacent pair, including the wrap. We used
+BGR frames with both flags above and reduced source and decoded
+pictures to 360 by 540 using area averaging. The join in the source
+changed by 0.578 on a scale of 255. The last column averages the
+absolute difference between the decoded and original step sizes
+over all 144 pairs.
+
+| libx264 at the slow preset | Size in MB | Join | Mean step error |
+| --- | ---: | ---: | ---: |
+| CRF 13, maximum key interval 12 | 8.03 | 0.952 | 0.054 |
+| CRF 10, maximum key interval 12 | 13.43 | 0.872 | 0.055 |
+| CRF 13, every frame a key frame | 22.36 | 0.940 | 0.328 |
+
+With a key on every frame, the step at the join and the next step
+nearly agreed. The picture changed too much elsewhere and the
+[stationary lettering check](flicker-input.md#include-the-loop-boundary)
+picked up a six level jump. We kept the middle encode. It had the
+smallest join error and the closest match to the original stills.
+Check motion by eye too. These whole frame means can miss a jump in
+one small feature.
