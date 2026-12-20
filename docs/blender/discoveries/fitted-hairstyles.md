@@ -95,6 +95,40 @@ a rigid cut returns an empty list. Loose waves also get up to four keyed shapes
 to let the ends settle as a shoulder moves away. See the [clearance measurements](hair-drape.md)
 for how to check the approximation between the highest shoulder and the tips.
 
+## Loop a turn
+
+Key the head, body and camera through a full cycle first. For a one
+second loop at 24 fps, use frames 1 through 24 for the film. Extend
+the action so frame 0 matches 24 and frame 25 matches 1. Check that
+the motion across the cut matches too.
+
+```python
+from hairstyles import fit
+from hair_check import measure
+
+result = fit(person, "ponytail", first=1, last=24, loop=True)
+report = measure(result, [0.5 * i for i in range(1, 51)])
+```
+
+With `loop=True`, pass at least two frames and leave room for a key
+on either side. The [spring](hair-drape.md#start-a-loop-in-motion)
+keeps the previous cycle's momentum for a ponytail, braid or long cut.
+Each moving shape has linear keys, including its neighbours at 0 and
+25. A rigid cut stays fixed to the head.
+
+Compare the tips in world space at 0.5 and 24.5, then at 1 and 25.
+Look for a catch on the shoulder halfway through the cut. For a longer
+shutter, extend and check the keys over its whole exposure. Keep frame
+25 out of the film or the first pose will linger for two frames.
+
+In Blender 5.3 we cut into a moving head turn of 19 degrees each way
+on three people with each of the three loose styles. Each action took
+24 frames at 24 fps. The lateral offset on frame 1 reached 3.05 to
+6.04 mm across the nine fits. The free vertices matched in world
+space at 0 and 24, 0.5 and 24.5, and 1 and 25. The 450 geometry
+samples found no intersections in the [tested regions](#measure-the-poses-you-show).
+Changing the action can change the clearance at the cut.
+
 ## Measure against the moving face
 
 Four cuts on three fitted characters gave 12 turns at 24 frames per second.

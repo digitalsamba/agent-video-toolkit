@@ -41,6 +41,9 @@ def exercise():
     before = coords(p.body.data.vertices)
     for args in (
         dict(style="missing"),
+        dict(style="braid", loop=True),
+        dict(style="long", loop=True, first=1, last=1),
+        dict(style="long", loop="yes", first=1, last=6),
         dict(style="coils", seed=True),
         dict(style="short", first=2),
         dict(style="buzz", first=-3000000, last=-3000000),
@@ -119,6 +122,33 @@ def exercise():
         with np.testing.assert_raises(ValueError):
             fit(p, "short")
         print("OK", style, flush=True)
+
+    # Give the hair a complete cycle, excluding the repeated first pose.
+    # Include the neighbours on the body so the shutter can cross the cut.
+    for style in ("ponytail", "braid", "long"):
+        p = synthetic()
+        scene = bpy.context.scene
+        for f in range(0, 14):
+            p.head.rotation_euler.z = 0.27 * np.sin((f - 1) * np.pi / 6)
+            p.head.keyframe_insert("rotation_euler", frame=f)
+        scene.frame_set(9, subframe=0.25)
+        result = fit(p, style, first=1, last=12, loop=True)
+        assert scene.frame_current == 9 and scene.frame_subframe == 0.25
+        assert len(result.swing) == 12 and abs(result.swing[0]) > 1e-7
+        for obj in result.loose:
+            keys = obj.data.shape_keys.key_blocks
+            values = []
+            for t in (0, 0.5, 1, 12, 12.5, 13):
+                scene.frame_set(int(t), subframe=t - int(t))
+                values.append([k.value for k in keys if k.name != "Basis"])
+            np.testing.assert_allclose(values[:3], values[3:], atol=1e-6)
+            np.testing.assert_allclose(
+                values[1], 0.5 * (np.array(values[0]) + np.array(values[2])), atol=1e-6
+            )
+            np.testing.assert_allclose(
+                values[2][0] * 0.28 * result.width * result.frame.scale, result.swing[0], atol=1e-6
+            )
+
     p = synthetic()
     scene = bpy.context.scene
     scene.frame_set(3, subframe=0.5)

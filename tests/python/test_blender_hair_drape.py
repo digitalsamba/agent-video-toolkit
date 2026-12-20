@@ -77,6 +77,28 @@ class DrapeTests(unittest.TestCase):
         np.testing.assert_allclose(lag, spring(points + [2.0, -0.3, 1.1], 24), atol=1e-14)
         self.assertEqual(Clearance([points]).changes()[0], [])
 
+    def test_loop_uses_the_previous_cycle_and_ignores_the_cut_point(self):
+        # The first sample is moving. Compare with the last of many ordinary passes.
+        for n, fps, period, damping in ((7, 24, 0.49, 0.62), (19, 30, 0.64, 0.18), (13, 12, 0.22, 1.7)):
+            t = np.arange(n) * (2 * np.pi / n)
+            points = np.column_stack((np.sin(t), np.cos(t), 0.2 * np.sin(2 * t)))
+            actual = spring(points, fps, period, damping, loop=True)
+            control = spring(np.tile(points, (45, 1)), fps, period, damping)[-n:]
+            np.testing.assert_allclose(actual, control, atol=1e-10, rtol=0)
+            self.assertGreater(np.linalg.norm(actual[0]), 0.01)
+            shifted = np.roll(points, 3, axis=0) + [2.4, -0.5, 1.0]
+            cut = spring(shifted, fps, period, damping, loop=True)
+            np.testing.assert_allclose(cut, np.roll(actual, 3, axis=0), atol=1e-12, rtol=0)
+
+    def test_loop_checks(self):
+        for n in (1, 8):
+            np.testing.assert_array_equal(spring(np.full((n, 3), 2.3), 24, loop=True), np.zeros((n, 3)))
+        for args in (dict(loop="yes"), dict(loop=True, damping=0), dict(loop=True, period=1e16)):
+            with self.assertRaises(ValueError):
+                spring([[0, 0, 0], [1, 0, 0]], 24, **args)
+        # A shot without a loop can still use zero damping.
+        self.assertTrue(np.isfinite(spring([[1, 0, 0], [0, 0, 0]], 24, damping=0)).all())
+
     def test_invalid_inputs(self):
         for bad in [[], [[1, 2]], [[0, 0, np.nan]]]:
             with self.assertRaises(ValueError):

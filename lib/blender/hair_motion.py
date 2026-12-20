@@ -36,7 +36,30 @@ def cloud(g, frames):
     return out
 
 
-def sway(g, first, last):
+def _key_motion(key, frames, values, loop):
+    if loop:
+        frames = range(frames.start - 1, frames.stop + 1)
+        values = np.r_[values[-1], values, values[0]]
+    for frame, value in zip(frames, values, strict=True):
+        key.value = float(value)
+        if not key.keyframe_insert("value", frame=frame):
+            raise ValueError(f"Could not key {key.name}")
+    if loop:
+        # Keep identical half frames on both sides of the boundary, even
+        # with automatic Bezier handles or a different user preference.
+        from kit import fcurves
+
+        path = key.path_from_id("value")
+        for curve in fcurves(key.id_data):
+            if curve.data_path == path:
+                for pt in curve.keyframe_points:
+                    pt.interpolation = "LINEAR"
+                curve.update()
+                return
+        raise ValueError(f"Could not find keys for {key.name}")
+
+
+def sway(g, first, last, *, loop=False):
     """Read the finished turn and key a single horizontal bend, strongest at the free ends."""
     if not g.loose:
         return []
@@ -54,7 +77,7 @@ def sway(g, first, last):
             axes.append((head.matrix_world.to_3x3() @ Vector(g.frame.axes[0])).normalized()[:])
     finally:
         sc.frame_set(current, subframe=sub)
-    diff = spring(np.array(points), sc.render.fps / sc.render.fps_base)
+    diff = spring(np.array(points), sc.render.fps / sc.render.fps_base, loop=loop)
     metres = g.frame.scale * g.width
     cap = 0.28 * metres
     values = np.tanh(np.sum(diff * np.asarray(axes), 1) / cap)
@@ -82,18 +105,12 @@ def sway(g, first, last):
         key = obj.shape_key_add(name="Follow through", from_mix=False)
         key.slider_min = -1.0
         put(key.data, data + (cap / g.size) * weights[:, None] * g.frame.axes[0])
-        for frame, value in zip(frames, values):
-            key.value = float(value)
-            if not key.keyframe_insert("value", frame=frame):
-                raise ValueError("Could not key the hair swing")
+        _key_motion(key, frames, values, loop)
         if clearance:
             for i, (coeff, profile) in enumerate(curves):
                 key = obj.shape_key_add(name=f"Shoulder {i + 1}", from_mix=False)
                 key.slider_min = -1.0
                 put(key.data, data + along * np.interp(height, clearance.depth, profile)[:, None])
-                for frame, value in zip(frames, coeff):
-                    key.value = float(value)
-                    if not key.keyframe_insert("value", frame=frame):
-                        raise ValueError("Could not key the shoulder profile")
+                _key_motion(key, frames, coeff, loop)
     sc.frame_set(current, subframe=sub)
     return (values * cap).tolist()

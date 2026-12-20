@@ -42,6 +42,7 @@ def fit(
     seed=27,
     colour=None,
     soften=False,
+    loop=False,
 ):
     """Replace fused hair on a fresh fitted person in the current scene.
 
@@ -51,6 +52,10 @@ def fit(
     the fitted body mesh with the original vertex order. Discard the copy on
     failure. Rebuild after changing the timing or clothing. Set soften=True
     to smooth the neck weights around the collar before measuring the turn.
+
+    Use loop=True for a repeating action. Supply at least two frames and
+    omit the repeated first pose. The hair gets a key on each side of the
+    range. The body and camera must already loop.
 
     The colour override is an sRGB triple in [0,1]. Facial styles alone use a
     bare head. Add facial hair to a cut with facial= or request heavier brows
@@ -81,6 +86,10 @@ def fit(
         ):
             raise ValueError("Use ordered integer frame numbers in Blender's range")
         frames = range(first, last + 1)
+    if type(loop) is not bool:
+        raise ValueError("Set loop to a boolean")
+    if loop and (len(frames) < 2 or first <= bound.hard_min or last >= bound.hard_max):
+        raise ValueError("A loop needs two or more frames and room for one key on either side")
     if soften:
         from collar_turn import adjust
     try:
@@ -118,7 +127,7 @@ def fit(
         elif style == "covered":
             wrapped(s)
         _finish(s, facial, bold, fine)
-        g.swing = sway(g, first, last) if len(frames) > 1 else []
+        g.swing = sway(g, first, last, loop=loop) if len(frames) > 1 else []
         return g
     finally:
         scene.frame_set(current, subframe=sub)

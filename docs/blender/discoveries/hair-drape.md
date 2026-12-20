@@ -74,3 +74,28 @@ long cuts reached 12.5 to 22.5 mm. A side view can still show space over a shoul
 These are guide estimates for a turn. A hand, a prop, a changing costume or a
 different action needs a new check. The helpers do not simulate contacts, gravity,
 friction between locks or the behaviour of wet hair.
+
+## Start a loop in motion
+
+For a shot that starts at rest, use the default spring. For a repeating
+turn, pass `spring(points, fps, loop=True)` the world positions of a
+rigid tip over one cycle. Include the step from the last sample to the
+first by leaving out the extra copy of the first frame. Use positive
+damping. The solver rejects motion it cannot close reliably.
+
+Starting at rest can create a twitch at the cut even when the head
+repeats exactly. Over a six second turn at 24 fps, we tried all 144
+places to cut. At the worst one, starting at rest changed the lag by
+5.06 mm before projection onto the head axis. A second test used the
+last pass of three ordinary cycles as a reference. The loop option
+matched it within a millionth of a millimetre at every cut.
+
+The solver uses the same small steps as an ordinary shot. In each
+axis, track position and velocity divided by angular frequency. One
+cycle takes this state from `s` to `M @ s + b`. Multiply the step matrix
+over a cycle to get `M`. A pass from zero gives `b`. Solve
+`(I - M) @ s = b` and start the final pass there. Both position and
+velocity repeat without choosing a number of warmup frames.
+
+For a fitted cut, [key the neighbouring poses](fitted-hairstyles.md#loop-a-turn)
+and inspect the actual meshes between frames too.
