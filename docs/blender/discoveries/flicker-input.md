@@ -41,3 +41,76 @@ in place of a lost picture can still have the expected frame count.
 
 Run `uv run python -m unittest discover -s tests/python -p test_blender_flicker.py -v`.
 Install FFmpeg for the missing-picture test. The tests run without Blender.
+
+## Find a patch between the cheek and the shoulder
+
+For a custom camera rig, a single outline around each figure can hide a
+patch of wall that the camera can still see. Inspect the close-ups with
+no samples. If the set is visible through a gap, test the projected faces
+of the figure. The standard [camera check](../../../lib/blender/cameras.py)
+already uses scene rays. Keep using that where it can see the full set.
+
+The optional [backdrop mask](../../../lib/blender/backdrop_mask.py) takes
+two arrays per occluder. Use the evaluated mesh at the current pose.
+For a collection instance include the instance transform. For a curve,
+a title or a thick line, supply the triangles that the camera actually
+sees. Work with a rectilinear camera. Clip faces against the near plane
+before projecting if they could cross it.
+
+```python
+import numpy as np
+from lib.blender.backdrop_mask import uncovered
+
+# The same wall samples in the same order on every frame.
+# xy and probes use a unit rectangle with the origin at top left.
+# Each faces array has one row of three vertex indices per triangle.
+valid = uncovered(probes, [(xy, faces)], margin=0.019)
+```
+
+Choose the margin for the size of the image. Include at least the radius
+of the measurement, pixel rounding and filtering, on both axes. At 1920
+by 1080 a margin of 0.019 protects over 36 pixels horizontally and 20
+vertically. Omit samples near the edge of the actual wall as well. If the
+projection starts at bottom left, use `1 - y` on all the projected points.
+
+For every group of three consecutive frames in one shot, intersect the
+three masks by **wall point**, with a fresh projection at each frame.
+If one point is hidden in any of the three pictures, leave it out. The
+row for a wall listed first in `objects` uses object index zero.
+
+```python
+# Each argument holds (projected points, clear mask) for one frame.
+def wall_rows(frame, previous, current, following):
+    a, b, c = previous, current, following
+    for i in np.flatnonzero(a[1] & b[1] & c[1]):
+        yield [frame, 0, *b[0][i].tolist(), *a[0][i].tolist(), *c[0][i].tolist()]
+```
+
+For each face the helper widens its projected rectangle by the margin.
+Four signed corners per rectangle and two cumulative sums give a mask
+on a 512 by 512 grid. Every touched cell counts as covered. Long thin
+triangles can exclude more wall than necessary. All supplied faces count
+as opaque and in front of the set. This leaves lighting changes, moving
+shadows, motion blur, displacement and defocus to check separately.
+
+Run `uv run python -m unittest discover -s tests/python -p test_blender_backdrop_mask.py -v`.
+
+### Check a missed flash
+
+A test covered five shots on three figures. Checking one outline per
+mesh left 21 of the 110 interior frames without samples. Checking the
+face rectangles gave at least 32 points on each interior frame. We
+compared 4,204 projected positions with a direct test of the rectangles
+before keeping the new tracks.
+
+In the complete 600-frame film we retained the earlier 16,625 samples
+and filled only the 21 gaps. That added 672 samples. All 572 frames
+with neighbours in the same shot now had coverage. The other 28 were
+the ends of the 14 shots.
+
+For a positive control we changed a 10 by 10 patch to white in seven
+decoded pictures, each in a gap. The old tracks missed all seven. The
+new ones found all seven. Leave at least two ordinary pictures between
+flashes for an exact count. In the first trial the two flashes that
+were two frames apart also made the darker frame between them count.
+The check looks for a jump in either direction.
