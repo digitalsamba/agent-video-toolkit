@@ -192,7 +192,7 @@ async function openModel() {
         if(!drag || drag.id!==e.pointerId) return;
         const x=e.clientX-drag.x,y=drag.y-e.clientY;
         if(panning()) shift(2*x/canvas.clientWidth,2*y/canvas.clientHeight);
-        else turn(x*.52,y*.52);
+        else turn(x*.52,-y*.52);
         drag.x=e.clientX;drag.y=e.clientY;
     }
     function end(e){ if(drag && e.pointerId===drag.id) drag=null }
@@ -209,7 +209,7 @@ async function openModel() {
             e.preventDefault();
             const [x,y]=keys[e.key];
             if(panning()) shift(x*.01,y*.01);
-            else turn(x,y);
+            else turn(x,-y);
         }
     };
     buttons.forEach((b,i)=>b.onclick=()=>{

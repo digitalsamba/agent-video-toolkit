@@ -157,8 +157,11 @@ back. Reset returns the current selection to its starting view. Omitting
 the detail group gives a single view.
 
 **Treat the file like the model.** It contains recoverable geometry,
-including any hidden meshes you pass. It samples the evaluated mesh at
-the current pose. It omits rigs, textures, materials and animation. Use
+including meshes you have hidden only for rendering. Show and enable
+every selected object in the active view layer first. A disabled object
+can return its rest geometry when you ask for the evaluated mesh. This
+export rejects invisible and unevaluated objects. It samples the current
+pose and omits rigs, textures, materials and animation. Use
 ordinary mesh objects. Separate instances and geometry supplied only at
 render time are outside this export. The smooth vertex normals can differ
 from a shaded render. Check the original scene for measurements and for
@@ -198,7 +201,9 @@ A Firefox test with touch enabled sent mouse input without the expected
 pointer drag. Listen for both, and let one source claim the drag until
 release. Check the angle after an actual drag. A 100 pixel horizontal drag
 in this viewer should turn the model by 52 degrees. A test that checks
-only for a change would miss double movement.
+only for a change would miss double movement. Dragging up 50 pixels
+should reduce the pitch by 26 degrees. The near side should follow the
+pointer on both axes. With pan selected, the angles should stay fixed.
 
 Run `uv run python -m unittest discover -s tests/python -p test_blender_portrait_orbit.py -v`.
 The evaluated pose test needs Blender on the path.

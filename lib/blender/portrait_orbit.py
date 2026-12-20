@@ -14,7 +14,11 @@ def _surface(obj, graph):
     """Use the evaluated mesh in world space. Keep only vertices used in triangles."""
     if obj.type != "MESH":
         raise ValueError("Supply ordinary mesh objects")
+    if not obj.visible_get():
+        raise ValueError("Show each mesh in the active viewport before exporting")
     evaluated = obj.evaluated_get(graph)
+    if not evaluated.is_evaluated:
+        raise ValueError("Enable each mesh in the viewport before exporting")
     mesh = evaluated.data
     matrix = np.asarray(evaluated.matrix_world, dtype=float)
     mesh.calc_loop_triangles()
@@ -112,9 +116,10 @@ def _pack(parts, count):
 def save_orbit(path, objects, *, detail=()):
     """Write a private WebGL 2 study of explicit mesh objects at the current pose.
 
-    Pass the body in objects and an optional second group in detail. Objects in
-    either group are exported even when hidden. The file contains recoverable
-    geometry with approximate normals, no materials or rig. Returns the maximum
+    Pass the body in objects and an optional second group in detail. Each mesh
+    must be visible in the active view layer. Render visibility is ignored.
+    The file contains recoverable geometry with approximate normals. Materials
+    and rigs are omitted. Returns the maximum
     vertex displacement in world units after packing. Inspect the result before
     sharing. Use Blender for the original surfaces and exact measurements.
     """

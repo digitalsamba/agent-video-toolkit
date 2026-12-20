@@ -69,6 +69,19 @@ def exercise():
             with np.testing.assert_raises(ValueError):
                 portrait_orbit.save_orbit(path, base, detail=detail)
             assert not path.exists()
+        # A disabled object can have its original mesh in the viewport graph.
+        # Reject both ways to hide it, even when it is the second selection.
+        a.hide_set(True)
+        with np.testing.assert_raises_regex(ValueError, "viewport"):
+            portrait_orbit.save_orbit(path, [b], detail=[a])
+        assert a.hide_get() and not path.exists()
+        a.hide_set(False)
+        a.hide_viewport = True
+        with np.testing.assert_raises_regex(ValueError, "viewport"):
+            portrait_orbit.save_orbit(path, [a], detail=[b])
+        assert a.hide_viewport and not path.exists()
+        a.hide_viewport = False
+        a.hide_render = True
         error = portrait_orbit.save_orbit(path, [a], detail=[b])
         assert scene.frame_current == 2 and scene.frame_subframe == 0.25
         page = path.read_text(encoding="utf-8")
