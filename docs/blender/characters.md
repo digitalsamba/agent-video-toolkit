@@ -152,6 +152,8 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    [save an assembled portrait](discoveries/character-fit.md#save-an-assembled-portrait).
    To put several saved performances in one shot,
    [place each rig on a separate mark](discoveries/portrait-cast.md).
+   To compare several versions on the same mark,
+   [keep one camera distance for every view](discoveries/portrait-frame.md).
 
    What it cannot do: the eyes open no wider than they were painted (`shocked` is brows and mouth); the shut
    lid is one flat skin colour, right for a blink and plain in a held close-up; a soft painted brow cannot be

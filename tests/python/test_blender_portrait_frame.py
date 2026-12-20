@@ -1,0 +1,80 @@
+"""Use independent projections to check the common distance for several portraits."""
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
+from portrait_frame import common_distance
+
+FRONT = np.eye(3)
+SIDE = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+P = np.array([[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, -1.02, -0.202], [0, 0, -1, 0.0]])
+CLIP = (0.1, 10.1)
+
+
+def borders(points, centre, rotations, projection, distance):
+    """Project using a different full 4 by 4 transform for each view."""
+    margins = []
+    for r in rotations:
+        pose = np.eye(4)
+        pose[:3, :3] = r
+        pose[:3, 3] = centre + distance * r[:, 2]
+        clip = projection @ np.linalg.inv(pose) @ np.column_stack((points, np.ones(len(points)))).T
+        assert np.all(clip[3] > 0) and np.all(abs(clip[2]) <= clip[3])
+        margins.append(0.5 - np.max(abs(clip[:2] / clip[3])) * 0.5)
+    return margins
+
+
+class FrameTests(unittest.TestCase):
+    def test_depth_and_another_view_can_set_distance(self):
+        points = np.array([[0.4, 0, 0.6], [0, 0.25, 0], [0, 0, -1.2]])
+        centre = np.zeros(3)
+        distance = common_distance(points, centre, [FRONT], P, clip=CLIP, margin=0.1)
+        self.assertAlmostEqual(distance, 1.6)
+        both = common_distance(points, centre, [FRONT, SIDE], P, clip=CLIP, margin=0.1)
+        self.assertAlmostEqual(both, 3.0)
+        first, second = borders(points, centre, [FRONT, SIDE], P, both)
+        self.assertGreater(first, 0.1)
+        self.assertAlmostEqual(second, 0.1)
+
+    def test_shifted_lens_landscape_portrait_and_off_axis_rotations(self):
+        rng = np.random.default_rng(128)
+        centre = np.array([3, -1.2, 1.8])
+        rotations = [np.linalg.qr(rng.normal(size=(3, 3)))[0] for _ in range(5)]
+        points = centre + rng.uniform(-0.7, 0.7, size=(100, 3))
+        for x, y in ((1.85, 3.2), (3.2, 1.85)):
+            for offset in ((-0.18, 0.07), (0.24, -0.2), (0, 0)):
+                lens = P.copy()
+                lens[0, 0], lens[1, 1] = x, y
+                lens[:2, 2] = offset
+                distance = common_distance(points, centre, rotations, lens, clip=CLIP)
+                self.assertAlmostEqual(min(borders(points, centre, rotations, lens, distance)), 0.045)
+                self.assertLess(min(borders(points, centre, rotations, lens, distance - 1e-4)), 0.045)
+
+    def test_near_and_far_planes(self):
+        self.assertAlmostEqual(common_distance([[0, 0, 2]], [0, 0, 0], [FRONT], P, clip=CLIP), 2.1)
+        with self.assertRaisesRegex(ValueError, "clipping range"):
+            common_distance([[0, 0, 2], [0, 0, -9]], [0, 0, 0], [FRONT], P, clip=CLIP)
+
+    def test_require_valid_geometry_and_an_interior_target(self):
+        settings = dict(points=[[1, 1, 0]], centre=[0, 0, 0], rotations=[FRONT], projection=P, clip=CLIP)
+        shifted = P.copy()
+        shifted[0, 2] = -0.92
+        for key, invalid in {
+            "points": [[], [[0, 0]], [[0, 0, np.inf]]],
+            "centre": [[1, 2], [1, np.nan, 3]],
+            "rotations": [[], FRONT, [-FRONT], [2 * SIDE]],
+            "projection": [np.eye(4), np.eye(3), shifted],
+            "margin": [-0.01, 0.5, False, np.nan],
+            "clip": [(0, 1), (10, 5), (1, np.inf)],
+        }.items():
+            for value in invalid:
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    common_distance(**(settings | {key: value}))
+
+
+if __name__ == "__main__":
+    unittest.main()
