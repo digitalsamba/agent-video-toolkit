@@ -143,21 +143,64 @@ async function split(page) {
   }
 }
 
+async function loupe(page) {
+  await page.waitForSelector('section[aria-busy="false"]');
+  assert(await page.locator('#error').isHidden());
+  const frame = page.locator('#frame');
+  async function check(x, y) {
+    const pixels = await page.locator('canvas').evaluateAll(nodes =>
+      nodes.map(c => Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data)));
+    assert.equal(pixels.length, 2);
+    for (const [i, actual] of pixels.entries()) {
+      const expected = [];
+      for (let v = y; v < y + 8; v++) {
+        for (let u = x; u < x + 8; u++) {
+          expected.push(u, v, i && u >= 41 && v >= 23 ? 255 : u ^ v, 255);
+        }
+      }
+      assert.deepEqual(actual, expected);
+    }
+    const a = await frame.boundingBox();
+    const b = await page.locator('#mark').boundingBox();
+    assert(Math.abs((b.x - a.x) * 49 / a.width - x) < 0.1);
+    assert(Math.abs((b.y - a.y) * 31 / a.height - y) < 0.1);
+  }
+  await check(41, 23);
+  await page.locator('#choose button').last().click();
+  assert(await page.locator('#frame img').last().isVisible());
+  await frame.press('Shift+ArrowLeft');
+  await frame.press('ArrowUp');
+  await check(31, 22);
+  await frame.tap({position: {x: 1, y: 1}});
+  await check(0, 0);
+  await page.setViewportSize({width: 1280, height: 800});
+  await check(0, 0);
+  const a = await frame.boundingBox();
+  await page.mouse.move(a.x + 2, a.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width + 2, a.y + 3, {steps: 3});
+  await page.mouse.up();
+  await check(41, 0);
+  await page.locator('#peak').click();
+  await check(41, 23);
+}
+
 async function run() {
   assert(['chromium', 'firefox', 'webkit'].includes(engine));
-  assert(['orbit', 'still', 'split'].includes(mode));
+  assert(['orbit', 'still', 'split', 'loupe'].includes(mode));
   // Some headless Chromium builds cannot create WebGL 2 with the default backend.
-  const args = engine === 'chromium' && mode !== 'split'
+  const args = engine === 'chromium' && ['orbit', 'still'].includes(mode)
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'] : [];
   const browser = await playwright[engine].launch({headless: true, args});
   try {
-    const page = await browser.newPage({viewport: {width: 390, height: 850}});
+    const page = await browser.newPage({viewport: {width: 390, height: 850}, hasTouch: mode === 'loupe'});
     page.setDefaultTimeout(15000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(pathToFileURL(target).href);
     if (mode === 'orbit') await orbit(page);
     else if (mode === 'still') await still(page);
+    else if (mode === 'loupe') await loupe(page);
     else await split(page);
     assert.deepEqual(errors, []);
   } finally {

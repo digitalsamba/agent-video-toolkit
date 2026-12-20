@@ -52,6 +52,7 @@ its own page, so read the one the job needs.
 | Checking a prop inside a moving container | [Clearance to the inner walls](blender/discoveries/box-clearance.md) |
 | Checking held animation at a cut | [Decoded pose order and stream duration](blender/discoveries/held-playback.md) |
 | Judge one feature across matched views | [Make blind comparisons and record the evidence](blender/discoveries/blind-comparison.md) |
+| Find a small change in two stills | [Inspect matched crops offline](blender/discoveries/matched-stills.md) |
 | Compare two versions of a shot in motion | [Build a local split view and check its colour](blender/discoveries/matched-frames.md) |
 | Checking a movie for flicker | [Check the video and count the measured points](blender/discoveries/flicker-input.md) |
 | Resuming a local sequence and checking a reopened shot | [Frame records and Cycles controls](blender/discoveries/reopen-shot.md) and [review downloads](blender/discoveries/reopen-shot.md#check-what-the-reviewer-downloads) |

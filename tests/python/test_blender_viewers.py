@@ -1,4 +1,4 @@
-"""Opt-in browser checks for the two local Blender inspection pages.
+"""Opt-in browser checks for the local Blender inspection pages.
 
     BLENDER_BROWSER=chromium uv run python -m unittest discover -s tests/python -p test_blender_viewers.py -v
 
@@ -19,6 +19,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "lib/blender"), str(ROOT / "tools")]
 import blender_compare
+import blender_loupe
 import portrait_orbit
 
 BROWSER = os.environ.get("BLENDER_BROWSER")
@@ -43,6 +44,19 @@ class Viewers(unittest.TestCase):
             encoding="utf-8",
         )
         return page
+
+    def test_move_the_same_square_on_both_stills(self):
+        # Encode each pixel's location. Only the bottom right square differs.
+        y, x = np.indices((31, 49), dtype=np.uint8)
+        first = np.stack((x, y, x ^ y), axis=2)
+        second = first.copy()
+        second[-8:, -8:, 2] = 255
+        a, b = self.root / "a.png", self.root / "b.png"
+        Image.fromarray(first).save(a)
+        Image.fromarray(second).save(b)
+        page = self.root / "still.html"
+        self.assertEqual(blender_loupe.build(a, b, page, size=8)[:2], (41, 23))
+        self.visit(page, "loupe")
 
     def test_still_retry_keeps_the_selected_piece(self):
         # A tall base and a wide detail make an incorrect draw range visible.

@@ -506,7 +506,9 @@ BLENDER_BROWSER=chromium uv run python -m unittest discover -s tests/python -p t
 
 For another browser, replace `chromium` in the install and test commands
 with `webkit` or `firefox`. The browser must support WebGL 2 and H.264.
-Without `BLENDER_BROWSER` the three tests are skipped.
+The [still loupe](matched-stills.md) also checks the position and contents
+of two crops after a drag, tap, keyboard move and resize.
+Without `BLENDER_BROWSER` the four tests are skipped.
 
 A mismatched Playwright client and WebKit build failed at
 `Console.enable` before the page opened. Check the browser that belongs

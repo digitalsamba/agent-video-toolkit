@@ -1312,6 +1312,17 @@
         "status": "Report the pending take, best result and stop reason"
       }
     },
+    "blender_loupe": {
+      "path": "tools/blender_loupe.py",
+      "description": "Locate the largest change between matched sRGB stills and inspect both crops offline",
+      "usage": "uv run tools/blender_loupe.py scratch/a.png scratch/b.png --out scratch/detail.html",
+      "status": "experimental",
+      "options": {
+        "--out": "New HTML file containing both pictures",
+        "--size": "Side of the inspection square in source pixels",
+        "--labels": "Two short names to display with the pictures"
+      }
+    },
     "blender_compare": {
       "path": "tools/blender_compare.py",
       "description": "Compare two numbered PNG sequences offline with a draggable divider and one playback clock",

@@ -68,5 +68,6 @@ the pictures. See [catching incomplete decodes](flicker-input.md).
 Run `uv run python -m unittest discover -s tests/python -p test_blender_compare.py -v`.
 The tests include a real encode and decode of distinct colour patches.
 
-For the on-screen check, [run the two local viewer tests](portrait-frame.md#repeat-both-browser-checks).
+For the on-screen check, [run the local viewer tests](portrait-frame.md#repeat-the-browser-checks).
+To inspect a small change in one frame, [compare two stills](matched-stills.md).
 They include nine screenshots of a split with three pairs of known colours.
