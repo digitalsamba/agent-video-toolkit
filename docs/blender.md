@@ -54,7 +54,7 @@ its own page, so read the one the job needs.
 | Judge one feature across matched views | [Make blind comparisons and record the evidence](blender/discoveries/blind-comparison.md) |
 | Compare two versions of a shot in motion | [Build a local split view and check its colour](blender/discoveries/matched-frames.md) |
 | Checking a movie for flicker | [Check the video and count the measured points](blender/discoveries/flicker-input.md) |
-| Resuming a local sequence and checking a reopened shot | [Frame records and Cycles controls](blender/discoveries/reopen-shot.md) |
+| Resuming a local sequence and checking a reopened shot | [Frame records and Cycles controls](blender/discoveries/reopen-shot.md) and [review downloads](blender/discoveries/reopen-shot.md#check-what-the-reviewer-downloads) |
 | Inspecting bend and angular speed across adjacent frames | [Joint motion](blender/discoveries/joint-motion.md) |
 | Choosing a worker for a pose, a sequence or a portrait batch | [Complete session times and costs](blender/benchmarks/workloads.md) |
 | Time and cost limits for critique, saving the best take and checking speech | [Performance review](blender/performance-review.md), [dialogue tests](blender/discoveries/speech-cues.md) |

@@ -145,3 +145,43 @@ The controls put the change in the range of sampling variation. They cannot
 establish what changed during saving. Keep the original miss on record. If
 a feature moved, compare geometry and masks at that location before accepting
 a noisy frame. A global average can hide a lost catchlight or a thin gap.
+
+## Check what the reviewer downloads
+
+A ZIP can pass its CRC check and still contain unreadable settings.
+In one study the writer put a backslash and the letter n after the JSON
+object. A reader rejected all 108 downloads, including 12 retakes. Each
+archive opened and its six images and one movie were intact.
+
+For a small group of files, use
+[`save_bundle`](../../../lib/blender/portrait_bundle.py) from a regular
+Python process. Supply the actual settings used to make the shot. Pick the
+media explicitly so an unrelated file in the render folder cannot slip in.
+
+```python
+from pathlib import Path
+from lib.blender.portrait_bundle import check_bundle, save_bundle
+
+folder = Path("out")
+settings = {"lens_mm": 85, "fps": 24, "frames": [31, 78]}
+names = ["front.png", "side.png", "turn.mp4"]
+media = {name: (folder / name).read_bytes() for name in names}
+path = save_bundle(folder / "study.zip", settings, media)
+check_bundle(path, settings, media)
+```
+
+The writer creates a new file, opens it again and checks every member.
+It refuses an existing file. The last line shows how to repeat the
+check on a downloaded copy with the same filename. Keep the original
+settings object, including key order, and media bytes for that check.
+The expected folder is `study`, with one UTF-8 `settings.json` and the
+listed files. Use short names with letters from A to Z, digits, dots,
+hyphens and underscores. Start with a letter or digit. The reader
+rejects extra and repeated members and checks the exact JSON encoding
+as well as parsing it. Across the 108 archives it rejected each earlier
+copy and matched every member of each repaired copy.
+
+Use this for small downloads from your own build. It holds the files
+in memory. It does not test the image or video decoders. Inspect the
+decoded media before packing. Review the settings and embedded metadata
+for private information before sharing anything.
