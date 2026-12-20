@@ -492,9 +492,10 @@ and filename.
 
 ### Repeat the browser checks
 
-The [inspection tests](../../../tests/python/test_blender_viewers.py)
-use a five frame action and two short sequences of flat colours. They
-run offline after setup. From the repository root, install the locked
+The four [inspection tests](../../../tests/python/test_blender_viewers.py)
+use synthetic meshes, a five frame action, two short sequences of flat
+colours and two stills with the coordinates encoded in their pixels.
+They run offline after setup. From the repository root, install the locked
 Playwright client and its browser together. These tests also use FFmpeg
 with H.264 support and ffprobe. They do not need Blender.
 

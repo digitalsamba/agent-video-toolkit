@@ -69,5 +69,5 @@ Run `uv run python -m unittest discover -s tests/python -p test_blender_compare.
 The tests include a real encode and decode of distinct colour patches.
 
 For the on-screen check, [run the local viewer tests](portrait-frame.md#repeat-the-browser-checks).
+The split test checks nine screenshots using three pairs of known colours.
 To inspect a small change in one frame, [compare two stills](matched-stills.md).
-They include nine screenshots of a split with three pairs of known colours.
