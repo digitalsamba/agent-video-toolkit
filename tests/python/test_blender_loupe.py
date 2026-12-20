@@ -4,9 +4,12 @@ import base64
 import io
 from pathlib import Path
 import re
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 import numpy as np
 from PIL import Image, PngImagePlugin
@@ -86,6 +89,24 @@ class Page(unittest.TestCase):
             loupe.build(self.b, self.a, self.dest, size=1)
         self.assertEqual(page, self.dest.read_text(encoding="utf-8"))
         self.assertEqual(original, (self.a.read_bytes(), self.b.read_bytes()))
+
+    def test_report_a_broken_png_chunk_after_the_pixels(self):
+        # A compressed text chunk with an invalid method, just before IEND.
+        # Pillow may raise SyntaxError during load, after open has succeeded.
+        png = self.b.read_bytes()
+        body = b"zTXtcomment\x00\x01\x01"
+        chunk = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
+        self.b.write_bytes(png[:-12] + chunk + png[-12:])
+        result = subprocess.run(
+            [sys.executable, loupe.__file__, self.a, self.b, "--out", self.dest],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("error:", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(self.dest.exists())
 
     def test_reject_unsafe_and_malformed_inputs(self):
         for labels in ("AB", ["A"], ["a", 7], ["  ", "b"], ["A", "B" * 49], ["a\nb", "b"]):

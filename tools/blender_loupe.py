@@ -120,7 +120,7 @@ def main():
     args = parser.parse_args()
     try:
         x, y, change = build(args.first, args.second, args.out, size=args.size, labels=args.labels)
-    except (OSError, ValueError, Image.DecompressionBombError) as error:
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
         parser.error(str(error))
     print(f"{args.out}  x={x} y={y}  mean absolute RGB change {change:.4g} / 255")
 

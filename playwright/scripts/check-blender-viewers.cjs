@@ -146,6 +146,9 @@ async function split(page) {
 async function loupe(page) {
   await page.waitForSelector('section[aria-busy="false"]');
   assert(await page.locator('#error').isHidden());
+  for (const name of ['Crop A', 'Crop B']) {
+    assert(await page.getByRole('img', {name, exact: true}).isVisible());
+  }
   const frame = page.locator('#frame');
   async function check(x, y) {
     const pixels = await page.locator('canvas').evaluateAll(nodes =>
