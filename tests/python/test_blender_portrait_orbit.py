@@ -102,6 +102,15 @@ def exercise():
         with np.testing.assert_raises(FileExistsError):
             portrait_orbit.save_orbit(path, [b])
         assert path.read_text(encoding="utf-8") == page
+        # An artist can link a character whose object names match a local cast member.
+        file = str(Path(temp) / "cast.blend")
+        bpy.data.libraries.write(file, {b})
+        with bpy.data.libraries.load(file, link=True) as (_, imported):
+            imported.objects = [b.name]
+        other = imported.objects[0]
+        scene.collection.objects.link(other)
+        assert b.name == other.name and b != other
+        portrait_orbit.save_orbit(Path(temp) / "cast.html", [b], detail=[other])
     print("Checked evaluated geometry")
 
 

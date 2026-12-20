@@ -203,6 +203,7 @@ async function openModel() {
     window.addEventListener('mouseup',end);
     window.addEventListener('blur',()=>{drag=null});
     canvas.onkeydown=e=>{
+        if(e.altKey || e.ctrlKey || e.metaKey) return;
         const keys={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,10],ArrowDown:[0,-10]};
         if(e.key==='Home'){e.preventDefault();reset()}
         if(Object.hasOwn(keys,e.key)){

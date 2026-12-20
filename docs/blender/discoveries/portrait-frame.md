@@ -176,6 +176,10 @@ the first difference from zero. Add them back in order and check each
 index against the vertex count. Compress the arrays together. There are
 no model names, absolute locations or paths in the payload.
 
+Use object identity to check the selection against the active view layer.
+Two cast members from different files can have the same object name.
+A name lookup can reject a valid selection.
+
 Test the projected size of each layer again after rounding. In a control,
 one very small triangle rounded to a line with a nonzero bounding radius.
 A check of the box alone accepted the invisible piece. The exporter now

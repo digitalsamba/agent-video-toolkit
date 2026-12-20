@@ -134,11 +134,8 @@ def save_orbit(path, objects, *, detail=()):
     items = base + list(detail)
     layer = bpy.context.view_layer
     layer.update()
-    if (
-        not base
-        or len(set(items)) != len(items)
-        or any(layer.objects.get(obj.name) != obj for obj in items)
-    ):
+    # Different linked libraries can each have an object with the same name.
+    if not base or len(set(items)) != len(items) or not set(items).issubset(layer.objects):
         raise ValueError("Choose a base and distinct objects from the active view layer")
     graph = bpy.context.evaluated_depsgraph_get()
     meta, data, error = _pack([_surface(obj, graph) for obj in items], len(base))
