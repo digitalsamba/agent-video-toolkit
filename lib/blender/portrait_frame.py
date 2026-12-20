@@ -1,4 +1,4 @@
-"""Frame several treatments of a portrait with one perspective camera distance."""
+"""Frame portrait comparisons and place artwork with a Blender perspective camera."""
 
 from __future__ import annotations
 
@@ -7,27 +7,83 @@ from numbers import Real
 import numpy as np
 
 
-def _projection(points, centre, projection, clip, margin):
-    points = np.asarray(points, dtype=float)
-    centre = np.asarray(centre, dtype=float)
-    p = np.asarray(projection, dtype=float)
-    clip = np.asarray(clip, dtype=float)
-    if points.ndim != 2 or not len(points) or points.shape[1] != 3 or centre.shape != (3,):
-        raise ValueError("Supply world coordinates and one target")
-    if not all(np.isfinite(a).all() for a in (points, centre, p, clip)):
-        raise ValueError("Use finite coordinates and camera parameters")
-    if clip.shape != (2,) or not 0 < clip[0] < clip[1]:
+def _perspective(projection, clip):
+    p, clip = np.asarray(projection, dtype=float), np.asarray(clip, dtype=float)
+    if clip.shape != (2,) or not np.isfinite(clip).all() or not 0 < clip[0] < clip[1]:
         raise ValueError("Supply increasing, positive clipping distances")
-    if not isinstance(margin, Real) or isinstance(margin, bool) or not 0 <= margin < 0.5:
-        raise ValueError("Use a margin from zero to less than half the frame")
-    limit = 1 - 2 * margin
     if (
         p.shape != (4, 4)
+        or not np.isfinite(p).all()
         or not np.array_equal(p[3], [0, 0, -1, 0])
         or np.any(p[:2, 3] != 0)
         or min(p[0, 0], p[1, 1]) <= 0
     ):
         raise ValueError("Use a Blender perspective projection without the view transform")
+    return p, clip
+
+
+def _check_depth(d, clip):
+    if not np.isfinite(d).all() or d.min() < clip[0] or d.max() > clip[1]:
+        raise ValueError("Keep every point between the near and far planes")
+
+
+def camera_points(uv, depth, projection, *, clip):
+    """Place artwork at specified depths and full frame coordinates in camera space.
+
+    The (N, 2) coordinates run from (0, 0) at bottom left to (1, 1) at top
+    right and can extend outside the frame. Depth is one distance or an (N,)
+    array measured along the camera's negative Z axis. Supply the Blender
+    perspective matrix and (clip_start, clip_end). Return (N, 3) camera points.
+    """
+    p, clip = _perspective(projection, clip)
+    uv, depth = np.asarray(uv, dtype=float), np.asarray(depth, dtype=float)
+    if uv.ndim != 2 or not len(uv) or uv.shape[1] != 2 or not np.isfinite(uv).all():
+        raise ValueError("Supply one or more finite frame coordinates as pairs")
+    if depth.ndim == 0:
+        depth = np.full(len(uv), depth)
+    if depth.shape != (len(uv),):
+        raise ValueError("Supply a single depth or one per point")
+    _check_depth(depth, clip)
+    # The perspective divide subtracts the lens shift from the projected X and Y.
+    try:
+        xy = np.linalg.solve(p[:2, :2], (uv * 2 - 1 + p[:2, 2]).T).T * depth[:, None]
+    except np.linalg.LinAlgError as error:
+        raise ValueError("The projection cannot resolve both frame axes") from error
+    if not np.isfinite(xy).all():
+        raise ValueError("The camera coordinates overflowed")
+    return np.column_stack((xy, -depth))
+
+
+def frame_bounds(points, projection, *, clip):
+    """Project (N, 3) camera points and return left, bottom, right, top.
+
+    Use the same perspective projection and clipping distances as camera_points.
+    Bounds are fractions of the full frame. Values outside [0, 1] show overscan.
+    A point outside the clipping planes raises ValueError.
+    """
+    p, clip = _perspective(projection, clip)
+    points = np.asarray(points, dtype=float)
+    if points.ndim != 2 or not len(points) or points.shape[1] != 3 or not np.isfinite(points).all():
+        raise ValueError("Supply one or more finite camera points as triples")
+    depth = -points[:, 2]
+    _check_depth(depth, clip)
+    uv = 0.5 * (1 + (points @ p[:2, :3].T) / depth[:, None])
+    if not np.isfinite(uv).all():
+        raise ValueError("The frame coordinates overflowed")
+    return tuple(map(float, (*uv.min(axis=0), *uv.max(axis=0))))
+
+
+def _projection(points, centre, projection, clip, margin):
+    points = np.asarray(points, dtype=float)
+    centre = np.asarray(centre, dtype=float)
+    p, clip = _perspective(projection, clip)
+    if points.ndim != 2 or not len(points) or points.shape[1] != 3 or centre.shape != (3,):
+        raise ValueError("Supply world coordinates and one target")
+    if not all(np.isfinite(a).all() for a in (points, centre)):
+        raise ValueError("Use finite coordinates and camera parameters")
+    if not isinstance(margin, Real) or isinstance(margin, bool) or not 0 <= margin < 0.5:
+        raise ValueError("Use a margin from zero to less than half the frame")
+    limit = 1 - 2 * margin
     if np.max(np.abs(p[:2, 2])) >= limit:
         raise ValueError("The lens shift puts the target outside the requested margin")
 

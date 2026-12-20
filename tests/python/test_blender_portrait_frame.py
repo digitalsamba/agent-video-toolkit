@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
-from portrait_frame import common_distance, orbit_distance
+from portrait_frame import camera_points, common_distance, frame_bounds, orbit_distance
 
 FRONT = np.eye(3)
 SIDE = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -26,6 +26,50 @@ def borders(points, centre, rotations, projection, distance):
         assert np.all(clip[3] > 0) and np.all(abs(clip[2]) <= clip[3])
         margins.append(0.5 - np.max(abs(clip[:2] / clip[3])) * 0.5)
     return margins
+
+
+class Artwork(unittest.TestCase):
+    def test_positions_across_depths_with_shift_and_aspect(self):
+        uv = np.array([[0, 0], [1, 1], [1.1, 0.6], [0.2, -0.07], [0.18, 0.73]])
+        depth = np.array([0.2, 1.3, 5, 6, 9.2])
+        for sx, sy, dx, dy in ((1.8, 2.8, 0, 0), (3.4, 1.2, 0.16, -0.21), (2, 2, 1.4, 0)):
+            p = P.copy()
+            p[0, 0], p[1, 1], p[0, 2], p[1, 2] = sx, sy, dx, dy
+            xyz = camera_points(uv, depth, p, clip=CLIP)
+            np.testing.assert_array_equal(xyz[:, 2], -depth)
+            pose = np.eye(4)
+            pose[:3, :3], pose[:3, 3] = SIDE, (7, -3, 5)
+            world = pose @ np.column_stack((xyz, np.ones(len(xyz)))).T
+            projected = p @ np.linalg.inv(pose) @ world
+            recovered = 0.5 * (1 + projected[:2] / projected[3]).T
+            np.testing.assert_allclose(recovered, uv, atol=1e-12)
+            np.testing.assert_allclose(frame_bounds(xyz, p, clip=CLIP), (0, -0.07, 1.1, 1), atol=1e-12)
+
+    def test_depth_along_axis_and_frame_origin(self):
+        points = camera_points([[0, 0], [0.5, 0.5], [1, 1]], 4, P, clip=CLIP)
+        np.testing.assert_array_equal(points, [[-2, -2, -4], [0, 0, -4], [2, 2, -4]])
+        self.assertEqual(frame_bounds([[1, 2, -2]], P, clip=CLIP), (1.0, 1.5, 1.0, 1.5))
+        self.assertEqual(frame_bounds([[0, 0, -0.1], [0, 0, -10.1]], P, clip=CLIP), (0.5,) * 4)
+
+    def test_reject_invalid_anchors_and_clipped_vertices(self):
+        for uv in ([], [0.5, 0.5], [[1]], [[0, 1, 2]], [[np.inf, 1]]):
+            with self.assertRaises(ValueError):
+                camera_points(uv, 1, P, clip=CLIP)
+        for depth in (0, -2, np.nan, 0.04, 10.2, [1, 2], [[1]]):
+            with self.assertRaises(ValueError):
+                camera_points([[0.5, 0.5]], depth, P, clip=CLIP)
+        for points in ([], [0, 0, -1], [[0, 1]], [[1, np.inf, -1]], [[0, 0, -1], [0, 0, -11]], [[1, 1, 2]]):
+            with self.assertRaises(ValueError):
+                frame_bounds(points, P, clip=CLIP)
+        singular = P.copy()
+        singular[0, :2] = singular[1, :2] = (2, 2)
+        with self.assertRaises(ValueError):
+            camera_points([[0.4, 0.5]], 1, singular, clip=CLIP)
+        for p, clip in ((np.eye(4), CLIP), (P, (0, 1)), (P, (1, np.inf))):
+            with self.assertRaises(ValueError):
+                camera_points([[0.4, 0.5]], 1, p, clip=clip)
+            with self.assertRaises(ValueError):
+                frame_bounds([[0, 0, -1]], p, clip=clip)
 
 
 class FrameTests(unittest.TestCase):

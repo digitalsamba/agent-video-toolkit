@@ -82,6 +82,76 @@ points near the eyes and mouth kept their world positions across versions at
 the reference pose. To exercise the geometry without a Blender installation,
 run `python -m unittest discover -s tests/python -p test_blender_portrait_frame.py`.
 
+## Place lettering behind a portrait
+
+Drawing a title on the same plane as the faces can cut through a head.
+Move it behind the cast and keep its place in the picture by moving it
+along the rays from the lens. With a perspective camera, a point further
+away needs a larger sideways offset. This also applies to the width of
+a word and the control points of a curve.
+
+Use the camera and projection above. Coordinates run from the bottom
+left of the full frame. For an image with its origin at the top left,
+the centre of pixel `(i, j)` is `((i + 0.5) / width, 1 - (j + 0.5) / height)`.
+Depth is distance along the camera's forward axis. Points on the same
+front-facing card share a depth even though the corners are further
+from the lens than the centre.
+
+```python
+from lib.blender.portrait_frame import camera_points, frame_bounds
+
+# Place two ends of a rule and one raised point between them.
+uv = [[0.10, 0.92], [0.20, 0.94], [0.30, 0.92]]
+depth = [8.0, 7.9, 8.0]
+local = camera_points(uv, depth, projection, clip=clip)
+world = [camera.matrix_world @ Vector(row) for row in local]
+```
+
+For a flat word, place the left and right ends at one depth. Use the
+distance between them as the width. Align the middle of the visible
+letters with the midpoint. The object's origin may lie on the baseline.
+After setting the position, scale and bevel, measure the evaluated mesh.
+For example, use the following on a text object linked to the scene.
+
+```python
+def letter_bounds(obj):
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    current = obj.evaluated_get(graph)
+    to_camera = camera.matrix_world.inverted() @ current.matrix_world
+    mesh = current.to_mesh()
+    try:
+        coords = np.empty(3 * len(mesh.vertices), dtype=np.float32)
+        mesh.vertices.foreach_get("co", coords)
+        m = np.asarray(to_camera)
+        points = coords.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        return frame_bounds(points, projection, clip=clip)
+    finally:
+        current.to_mesh_clear()
+```
+
+The result gives left, bottom, right and top. Values below zero or above
+one show how much falls outside the picture. Both helpers check near and
+far clipping. They need a perspective camera without scale or shear.
+Repeat the projection calculation after a change to the lens, shift,
+aspect or format. For instanced geometry include the instance transform.
+
+In a 3000 by 4500 print, four title anchors and 840 curve points sat
+about five scene units behind the reference plane, which was 22.63 units
+from the camera. Moving them straight back displaced one point by 378
+pixels. Following the rays put all 844 within 0.002 pixels of their marks
+in Blender. An independent projection with `world_to_camera_view` also
+checked 200 points in each of six camera setups, including a shifted
+lens and non-square pixels.
+
+A clear border around every object still let one person hide another's
+mouth. A second pose hid the length of a ponytail behind the neck.
+Compare the silhouettes as well as the numbers. For a print with
+outlined type, [pack and reopen the scene](portrait-cast.md#make-the-edit-portable)
+and compare a second print at delivery size. In this example the three
+hair bounds and ten lettering and curve bounds held on reopening.
+The average absolute channel difference was 0.0011 on a scale of 0 to 255.
+
 ## Restore a saved camera from rows
 
 Store which matrix you measured. A world transform puts the camera in
