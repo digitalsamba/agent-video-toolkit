@@ -4,6 +4,8 @@ A one-off video lives in one project. A series (a channel's episodes) needs more
 shares, characters and places that come back, and approvals that span weeks. This is the shape that worked
 for Ireland in the Telling (2026-11), written so another series can copy it.
 
+For a series with a shared 3D set, see [cloud setup and checking a diagram against the spoken cue](unreal/discoveries/short-series.md).
+
 ## A hub folder per series
 
 `projects/<series>/` holds what every episode shares; each episode's video is an ordinary toolkit project

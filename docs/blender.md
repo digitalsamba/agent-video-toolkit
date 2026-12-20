@@ -15,6 +15,8 @@ next agent reads it and starts from there, so nothing is found twice. Your Blend
 set, a verb, a fix to the fit, or just what you learned making a film. Run `/contribute`, or open a pull request
 with the method written here beside the code.
 
+For an illustrated series, see [when to switch from a physical model to an animated diagram](unreal/discoveries/short-series.md#check-the-explanation-at-the-moment-it-matters).
+
 With it installed, a JSON **shot spec** becomes a 3D scene: a rigged cartoon character acting at a desk, or a product stage with a phone, a floating card
 or an imported model. The render is a finished film, a set of clips for another build (a Remotion video, a
 moviepy timeline, a video job, an editor), or both from the same spec.

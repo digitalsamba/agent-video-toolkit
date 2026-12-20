@@ -11,6 +11,7 @@ Living specification and implementation plan, 15 December 2026. Target UE 5.9.0.
 | Check moving contacts and sequence features | [Physical acting](unreal/discoveries/physical-acting.md) | [Character finishes](unreal/discoveries/character-finishes.md) |
 | Compare a jointed performance | [Beacon walkthrough](../examples/unreal-studio/README.md#compare-two-beacon-performances) | [Timing checks](unreal/discoveries/beacon.md) |
 | Direct a fresh product shot | [Blank stage and selection journal](../examples/unreal-studio/README.md#direct-a-new-radio-shot) | [Managed authoring trials](unreal/discoveries/managed-authoring.md) |
+| Reuse one set across episodes | [Shared set timings and review](unreal/discoveries/short-series.md) | Separate restore, editor, capture and retrieval time. |
 | Operate an existing cloud take | [Runpod lifecycle commands](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) | [Startup measurements](unreal/discoveries/managed-startup.md) |
 | Render the original product locally | [Install prerequisites and open a disposable stage](../examples/unreal-studio/README.md#start-a-private-stage) | [Mac editor results](unreal/discoveries/metal-stage.md) |
 | Check whether a host can change lighting | [Two-frame smoke command](../examples/unreal-studio/README.md#one-command-editor-check) | Compare both images and check the graphics adapter. A passing doctor only finds a build. |
