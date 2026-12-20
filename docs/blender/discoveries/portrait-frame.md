@@ -289,9 +289,12 @@ the pixels in the opaque interior with the live view. A fractional CSS
 position can add a row to a screenshot. Keep the keyboard focus in the
 same place when checking the corners. The [browser tests](../../../tests/python/test_blender_viewers.py)
 use a flat quad to check the edge colour and save during playback to
-verify the frame number.
+verify the frame number. A separate static study uses a tall base and a
+wide detail. Force the first PNG encoding to fail and check the visible
+error message. Then save each part on its own and check the shape
+and filename.
 
-### Repeat both browser checks
+### Repeat the browser checks
 
 The [inspection tests](../../../tests/python/test_blender_viewers.py)
 use a five frame action and two short sequences of flat colours. They
@@ -307,7 +310,7 @@ BLENDER_BROWSER=chromium uv run python -m unittest discover -s tests/python -p t
 
 For another browser, replace `chromium` in the install and test commands
 with `webkit` or `firefox`. The browser must support WebGL 2 and H.264.
-Without `BLENDER_BROWSER` the two tests are skipped.
+Without `BLENDER_BROWSER` the three tests are skipped.
 
 A mismatched Playwright client and WebKit build failed at
 `Console.enable` before the page opened. Check the browser that belongs

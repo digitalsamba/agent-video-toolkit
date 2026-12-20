@@ -98,6 +98,34 @@ async function orbit(page) {
   assert(failed);
 }
 
+async function still(page) {
+  await page.waitForSelector('#parts:visible');
+  assert(await page.locator('#time').isHidden());
+  await page.getByRole('button', {name: 'Detail', exact: true}).click();
+  // One failed encoding must leave the pose and the save button usable.
+  await page.evaluate(() => {
+    const proto = HTMLCanvasElement.prototype;
+    const original = proto.toBlob;
+    proto.toBlob = callback => {
+      proto.toBlob = original;
+      setTimeout(() => callback(null), 0);
+    };
+  });
+  await page.click('#still');
+  await page.waitForSelector('#message:visible');
+  assert.match(await page.locator('#message').innerText(), /Could not save/);
+  assert(await page.locator('canvas').isVisible());
+  for (const name of ['detail', 'base']) {
+    if (name === 'base') await page.getByRole('button', {name: 'Base', exact: true}).click();
+    const download = page.waitForEvent('download');
+    await page.click('#still');
+    const image = await download;
+    assert.equal(image.suggestedFilename(), name + '.png');
+    await image.saveAs(path.join(folder, name + '.png'));
+    assert(await page.locator('#message').isHidden());
+  }
+}
+
 async function split(page) {
   await page.waitForFunction(() => !document.querySelector('#split').disabled);
   for (const frame of [2, 0, 1]) {
@@ -117,9 +145,9 @@ async function split(page) {
 
 async function run() {
   assert(['chromium', 'firefox', 'webkit'].includes(engine));
-  assert(['orbit', 'split'].includes(mode));
+  assert(['orbit', 'still', 'split'].includes(mode));
   // Some headless Chromium builds cannot create WebGL 2 with the default backend.
-  const args = engine === 'chromium' && mode === 'orbit'
+  const args = engine === 'chromium' && mode !== 'split'
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'] : [];
   const browser = await playwright[engine].launch({headless: true, args});
   try {
@@ -129,6 +157,7 @@ async function run() {
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(pathToFileURL(target).href);
     if (mode === 'orbit') await orbit(page);
+    else if (mode === 'still') await still(page);
     else await split(page);
     assert.deepEqual(errors, []);
   } finally {
