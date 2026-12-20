@@ -7,7 +7,14 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/blender"))
-from portrait_frame import camera_points, common_distance, frame_bounds, orbit_distance
+from portrait_frame import (
+    camera_points,
+    common_distance,
+    frame_bounds,
+    orbit_distance,
+    wave_shapes,
+    wave_weights,
+)
 
 FRONT = np.eye(3)
 SIDE = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -26,6 +33,48 @@ def borders(points, centre, rotations, projection, distance):
         assert np.all(clip[3] > 0) and np.all(abs(clip[2]) <= clip[3])
         margins.append(0.5 - np.max(abs(clip[:2] / clip[3])) * 0.5)
     return margins
+
+
+class MovingArtwork(unittest.TestCase):
+    def test_wave_reprojects_at_any_phase(self):
+        rng = np.random.default_rng(59)
+        size = (91, 3)
+        centre = rng.uniform((-0.1, 0, 0.9), (0.85, 1.15, 9.0), size)
+        sine, cosine = rng.uniform(-0.2, 0.2, (2, *size))
+        # Include a stationary point, constant depth and fixed image coordinates.
+        sine[0] = cosine[0] = 0
+        sine[1, 2] = cosine[1, 2] = 0
+        sine[2, :2] = cosine[2, :2] = 0
+        p = P.copy()
+        p[:2, :3] = [[1.7, 0.1, -0.18], [0.2, 2.4, 0.12]]
+        base, delta = wave_shapes(centre, sine, cosine, p, clip=CLIP)
+        self.assertEqual(delta.shape, (4, *size))
+        np.testing.assert_array_equal(wave_weights(0), np.zeros(4))
+        np.testing.assert_array_equal(delta[:, 0], 0)
+        np.testing.assert_array_equal(delta[2:, 1:3], 0)
+        for t in (0, np.pi, -np.pi / 2, *rng.uniform(-20, 20, 50)):
+            weights = wave_weights(t)
+            self.assertTrue(np.all((-2 <= weights) & (weights <= 1)))
+            xyz = base + np.einsum("i,ijk->jk", weights, delta)
+            # Check x, y and depth with an independent homogeneous projection.
+            xyzw = np.column_stack((xyz, np.ones(len(xyz)))) @ p.T
+            uv = 0.5 + 0.5 * xyzw[:, :2] / xyzw[:, 3:]
+            desired = centre + sine * np.sin(t) + cosine * np.cos(t)
+            np.testing.assert_allclose(np.column_stack((uv, xyzw[:, 3])), desired, rtol=0, atol=1e-13)
+
+    def test_wave_needs_all_phases_in_front_of_camera(self):
+        centre, still = [[0.5, 0.5, 1]], [[0, 0, 0]]
+        for x in (0.7, 7):
+            # Each displacement alone fits. At diagonal phases the combined excursion clips.
+            d = [[0, 0, x]]
+            with self.assertRaises(ValueError):
+                wave_shapes(centre if x < 1 else [[0.5, 0.5, 8]], d, d, P, clip=(0.1, 16))
+        for bad in ([], [0, 0, 1], [[0, 0]], [[0, np.nan, 0]], [*still, *still]):
+            with self.assertRaises(ValueError):
+                wave_shapes(centre, bad, still, P, clip=CLIP)
+        for phase in (True, "5", np.inf, np.nan, 10**400, [0]):
+            with self.assertRaises(ValueError):
+                wave_weights(phase)
 
 
 class Artwork(unittest.TestCase):

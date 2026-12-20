@@ -54,6 +54,60 @@ def camera_points(uv, depth, projection, *, clip):
     return np.column_stack((xy, -depth))
 
 
+def wave_weights(phase):
+    """Four relative shape weights for one phase in radians. Allow values from -2 to 1."""
+    if not isinstance(phase, Real) or isinstance(phase, bool):
+        raise ValueError("Supply a finite angle in radians")
+    try:
+        phase = float(phase)
+    except OverflowError as error:
+        raise ValueError("Supply a representable angle") from error
+    if not np.isfinite(phase):
+        raise ValueError("Supply a finite angle in radians")
+    s, c = np.sin(phase), np.cos(phase)
+    return np.array([s, c - 1, np.clip(2 * s * c, -1, 1), -2 * s * s])
+
+
+def wave_shapes(centre, sine, cosine, projection, *, clip):
+    """Move artwork in frame coordinates and depth using four relative shapes.
+
+    Each (N, 3) input has columns u, v and depth, in camera_points units.
+    The target is centre + sine * sin(phase) + cosine * cos(phase).
+    Return the camera points at zero phase (N, 3) and four displacements
+    (4, N, 3) in camera space. Add each displacement to the base for a
+    relative key and animate its value with the corresponding wave_weights
+    entry. Keep the camera projection constant across the cycle.
+    """
+    p, clip = _perspective(projection, clip)
+    centre, sine, cosine = (np.asarray(a, dtype=float) for a in (centre, sine, cosine))
+    if (
+        centre.ndim != 2
+        or not len(centre)
+        or centre.shape[1] != 3
+        or any(a.shape != centre.shape or not np.isfinite(a).all() for a in (centre, sine, cosine))
+    ):
+        raise ValueError("Supply three matching arrays of finite frame coordinates and depth")
+    d, ds, dc = (a[:, 2:] for a in (centre, sine, cosine))
+    radius = np.hypot(ds, dc)
+    _check_depth(d - radius, clip)
+    _check_depth(d + radius, clip)
+
+    # In perspective the ray and its depth both oscillate. Their product
+    # contains sin and cos at twice the frequency as well as the original.
+    start = centre + cosine
+    base = camera_points(start[:, :2], start[:, 2], p, clip=clip)
+    xy = np.vstack((centre[:, :2] * 2 - 1 + p[:2, 2], sine[:, :2] * 2, cosine[:, :2] * 2))
+    rays = np.linalg.solve(p[:2, :2], xy.T).T
+    ray, rs, rc = np.split(np.column_stack((rays, np.zeros(len(rays)))), 3)
+    ray[:, 2] = -1
+    delta = np.stack(
+        (ray * ds + rs * d, ray * dc + rc * d, (rs * dc + rc * ds) / 2, (rc * dc - rs * ds) / 2)
+    )
+    if not np.isfinite(delta).all():
+        raise ValueError("The displacements overflowed")
+    return base, delta
+
+
 def frame_bounds(points, projection, *, clip):
     """Project (N, 3) camera points and return left, bottom, right, top.
 

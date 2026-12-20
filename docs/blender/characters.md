@@ -157,6 +157,7 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    [keep one camera distance for every view](discoveries/portrait-frame.md).
    To keep a title clear of the cast,
    [place the letters by their position in the frame](discoveries/portrait-frame.md#place-lettering-behind-a-portrait).
+   For a moving title, [turn a wire in the light](discoveries/moving-type.md).
    To inspect a fitted piece from any angle,
    [open a pose or a short action offline in 3D](discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer).
 

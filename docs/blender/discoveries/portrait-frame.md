@@ -152,6 +152,9 @@ and compare a second print at delivery size. In this example the three
 hair bounds and ten lettering and curve bounds held on reopening.
 The average absolute channel difference was 0.0011 on a scale of 0 to 255.
 
+For moving type, [animate an ornament behind the cast](moving-type.md) and
+check the evaluated curves throughout the shot.
+
 ## Restore a saved camera from rows
 
 Store which matrix you measured. A world transform puts the camera in
