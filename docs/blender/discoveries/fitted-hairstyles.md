@@ -119,3 +119,59 @@ intersection with the body outside the fitted scalp for loose lengths, the
 hanging bob and fringe sections or the scarf. The other pieces were checked
 against the detected rear collar only. These tests cover the geometry at
 integer frames. Inspect intermediate poses when slowing down a shot.
+
+## Measure the poses you show
+
+Use [the motion check](../../../lib/blender/hair_check.py) on the result of
+`hairstyles.fit` in the same Blender view layer. Run it before saving. Keep the
+body triangles, vertex order and facial strips unchanged. The fitted models use
+one Blender unit per metre. This example includes the poses halfway between
+frames in the turn above.
+
+```python
+from hair_check import measure
+
+report = measure(result, [tick / 2 for tick in range(62, 157)])
+print(report["weights"], report["collar_triangles"])
+print(report["body_checks"], report["collar_checks"])
+for pose in report["samples"]:
+    print(pose["frame"], pose["crown_mm"], pose["roots_mm"], pose["intersections"])
+```
+
+1. Check deform weights first. The report counts vertices whose totals are
+   above 1.0001 or below 0.9999. Ignore groups that do not deform the mesh.
+   After linking a new piece, update the active view layer before looking it
+   up. An early test missed a newly added triangle until this update.
+2. Check the crown against the head transform. The forehead also moves with
+   the brows, so measure high and towards the back. A large error on a fully
+   weighted crown is a reason to check the moving rig and the fitted rest pose.
+3. For each brow or beard root, compare one vertex on the moving strip with
+   its point on the moving skin triangle. Include the root's resting offset
+   in head space. Each piece reports its worst error in millimetres. A small
+   error cannot tell you if the face moved. Include a smile and a brow lift,
+   then inspect the motion itself.
+4. Read the two lists of pieces before interpreting the intersection counts.
+   The loose and draped pieces test the body outside the fitted patch, excluding
+   triangles with even one corner in it. The others test only triangles with
+   all three corners inside the estimated rear collar. A new hair colour must
+   keep the original paint sample for this estimate. A count of zero collar
+   triangles leaves that part of the test unanswered.
+5. The positive counts are intersecting triangle pairs at the sampled times.
+   Check the reported pieces in the viewport. A surface test can miss a fully
+   enclosed part, and Blender may evaluate different modifiers for the render.
+   Check separate garments, contact between hairs, props and the final images
+   independently. For a retimed shot, supply the actual fractional times of
+   the source poses.
+
+A test in Blender 5.3 used curls, a braid, loose waves, a headscarf and a beard
+on three people with the same settings. Each 48-frame turn included the 47
+half-frames in between. Across 1,425 samples there were no intersections in
+the tested regions. The largest crown error was 0.00071 mm. The largest root
+error was 0.00104 mm. At integer frames the errors agreed with a separate
+measurement within 0.00002 mm. These figures describe these fits, without
+setting limits for other rigs.
+
+The [regression test](../../../tests/python/test_blender_hair_check.py) moves
+a facial piece by 4 mm and the head by 6 mm in separate trials. It also moves
+a triangle across the body and away, changes two weights and checks that a
+subdivided body cannot silently reuse the original triangle indices.

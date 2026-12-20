@@ -133,6 +133,8 @@ class Bare:
         self.skull, self.v, self.mask, self.paint, self.skin, self.hair, self.ears, self.tint = reshape(
             frame, p, self.colour, self.w, self.tri
         )
+        # Keep the original shade for collar detection after a colour override.
+        self.source_hair = self.hair.copy()
         self.shift = np.array(person.seat) - np.array(person.head_at)
         self.size = person.head.scale.x
         if (
