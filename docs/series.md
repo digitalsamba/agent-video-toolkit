@@ -60,3 +60,16 @@ owner approves) -> art (approved per character) -> narration -> assembly -> anim
 (owner) -> stats (`youtube_stats.py`).
 
 Pilot the whole pipeline on the first sixty seconds of episode one before building the rest of it.
+
+## Joining short films with their own closing beats
+
+**One production observation, December 2026.** Ten separately captioned 1280 × 720 films used a 30 fps timeline. The illustration pass sampled every other frame for a stepped motion effect and FFmpeg repeated those drawings at 30 fps. Six timelines ended on odd frame counts. Each of those picture streams gained one frame. The planned total was 22,654 frames, but decoding the films gave 22,660. Using the planned durations for every chapter would put the end of the last one 200 ms early.
+
+For a matching set of constant frame rate, H.264 and AAC exports:
+
+1. Check codec settings, dimensions, time base and frame rate on all the parts. Use ffprobe with `-count_frames -select_streams v:0 -show_entries stream=nb_read_frames` when you need a decoded count. Compare the count to the timeline before joining.
+2. Keep the approved picture streams. For the [FFmpeg concat demuxer](https://ffmpeg.org/ffmpeg-formats.html#concat), set each duration from its picture count divided by 30. Set chapter boundaries in integer frames with a time base of 1/30. Check the first presentation timestamp too. Matching durations alone do not guarantee a common origin.
+3. At 48 kHz, allow 1,600 samples per output frame per channel. This edit had silence after each closing cue. Pad the shorter uncompressed mixes there and encode the assembled sound once. Investigate longer audio before trimming anything. Other frame rates can require fractional sample accounting.
+4. Verify the first join and the last chapter. Check decoded picture count, sound duration, seek behaviour, chapter markers and the actual bytes of each download. Test a phone viewport as well as a desktop. A narrow navigation rule hid the project link in this trial.
+
+**Review practice.** A single recurring example lets viewers recognise what changed. Compute the results by hand before recording. For a second run with a changed input, give editing its own state. Show the edited location, clear stale results and wait for the spoken restart before highlighting the first instruction. Sampling just the final answer missed an earlier frame showing an old result beneath new operands. Sample a changing motif halfway through its movement too. Clearing each old mark immediately before drawing its replacement can erase part of a neighbour that has already moved. Clear the old group first and then draw the entire new group.
