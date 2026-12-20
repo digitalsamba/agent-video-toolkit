@@ -29,6 +29,32 @@ def unpack(meta, data):
     return tri, p.astype(float), normal.astype(float) / 127
 
 
+def unpack_clip(meta, data):
+    raw = gzip.decompress(base64.b64decode(data))
+    k, n = meta["indices"], meta["vertices"]
+    frames = len(meta["patches"])
+    count = sum(meta["patches"])
+    start = k * 4 + count * 8
+    assert len(raw) == start + n * frames * 9
+    base = np.cumsum(np.frombuffer(raw, "<i4", k), dtype=np.int64)
+    changes = np.frombuffer(raw, "<u4", 2 * count, 4 * k).reshape(-1, 2)
+    cursor = 0
+    indices = []
+    for size in meta["patches"]:
+        change = changes[cursor : cursor + size]
+        ids = base.copy()
+        ids[change[:, 0]] = change[:, 1]
+        indices.append(ids.reshape(-1, 3))
+        cursor += size
+    points = np.frombuffer(raw, "<i2", frames * n * 3, start).reshape(frames, n, 3)
+    normals = np.frombuffer(raw, "i1", frames * n * 3, start + n * frames * 6).reshape(frames, n, 3)
+    return (
+        np.array(indices),
+        np.cumsum(points, axis=0, dtype="<i2").astype(float),
+        np.cumsum(normals, axis=0, dtype="i1").astype(float) / 127,
+    )
+
+
 def triangle(d=0):
     return (
         np.array([[0, 0, d], [1, 0, d], [0, 2, d]], float),
@@ -88,7 +114,9 @@ def exercise():
         assert "PrivateA" not in page and "PrivateB" not in page
         assert "{{MESH}}" not in page and "{{SETTINGS}}" not in page
         payload = re.search(r'id="data">([^<]+)</script>', page)[1]
-        meta = json.loads(re.search(r"const \{vertices,indices,split,views\}=(.+);", page)[1])
+        meta = json.loads(
+            re.search(r"const \{vertices,indices,split,views,first,fps,patches=\[0\]\}=(.+);", page)[1]
+        )
         assert meta["vertices"] == 6 and meta["split"] == 3 and meta["indices"] == 6
         _, p, n = unpack(meta, payload)
         # One loose point must not change the bounds. Read the evaluated shape
@@ -102,6 +130,37 @@ def exercise():
         with np.testing.assert_raises(FileExistsError):
             portrait_orbit.save_orbit(path, [b])
         assert path.read_text(encoding="utf-8") == page
+        motion = Path(temp) / "turn.html"
+        scene.render.fps = 30
+        scene.render.fps_base = 1.001
+        for first, last in [(3, 1), (None, 2), (2, None), (True, 2), (1, 3.5)]:
+            with np.testing.assert_raises(ValueError):
+                portrait_orbit.save_orbit(motion, [a], first=first, last=last)
+            assert not motion.exists()
+        portrait_orbit.save_orbit(motion, [a], detail=[b], first=1, last=3)
+        assert scene.frame_current == 2 and scene.frame_subframe == 0.25
+        clip = motion.read_text(encoding="utf-8")
+        assert "PrivateA" not in clip and "PrivateB" not in clip
+        payload = re.search(r'id="data">([^<]+)</script>', clip)[1]
+        meta = json.loads(
+            re.search(r"const \{vertices,indices,split,views,first,fps,patches=\[0\]\}=(.+);", clip)[1]
+        )
+        assert meta["first"] == 1 and abs(meta["fps"] - 30 / 1.001) < 0.00001
+        ids, poses, _ = unpack_clip(meta, payload)
+        assert ids.shape == (3, 2, 3) and poses.shape == (3, 6, 3)
+        np.testing.assert_allclose(
+            (poses[:, 1, 2] - poses[:, 0, 2]) * 2 / 32767, [0, 0.5, 1.0], atol=0.0001
+        )
+        np.testing.assert_array_equal(poses[0, 3:], poses[2, 3:])
+        # An error halfway through must leave the frame and subframe intact.
+        a.hide_viewport = False
+        a.keyframe_insert("hide_viewport", frame=1)
+        a.hide_viewport = True
+        a.keyframe_insert("hide_viewport", frame=2)
+        bad = Path(temp) / "bad.html"
+        with np.testing.assert_raises(ValueError):
+            portrait_orbit.save_orbit(bad, [a], first=1, last=3)
+        assert not bad.exists() and scene.frame_current == 2 and scene.frame_subframe == 0.25
         # An artist can link a character whose object names match a local cast member.
         file = str(Path(temp) / "cast.blend")
         bpy.data.libraries.write(file, {b})
@@ -153,6 +212,47 @@ class OrbitTests(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 portrait_orbit._pack(parts, count)
+
+    def test_motion_on_one_grid_and_changing_diagonal(self):
+        points = np.array([[0, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [0, 1, 0]], float)
+        normal = np.tile([0.0, 0.0, 1.0], (4, 1))
+        faces = np.array([[0, 1, 2], [0, 2, 3]])
+        other = np.array([[0, 1, 3], [1, 2, 3]])
+        start = (points, normal, faces)
+        end = (points + [0, 0, 5], -normal, other)
+        fixed = triangle(2.0)
+        meta, data, error = portrait_orbit._sequence([[start, fixed], [end, fixed], [start, fixed]], 1)
+        tri, p, n = unpack_clip(meta, data)
+        self.assertEqual(meta["patches"], [0, 2, 0])
+        np.testing.assert_array_equal(tri[:, :2], [faces, other, faces])
+        np.testing.assert_array_equal(tri[:, 2], [[6, 5, 4]] * 3)
+        # Both signed differences exceed their integer ranges and have to wrap.
+        np.testing.assert_array_equal(p[:, 0, 2], [-32767, 32767, -32767])
+        np.testing.assert_array_equal(n[:, 0, 2], [1, -1, 1])
+        np.testing.assert_array_equal(p[0], p[2])
+        self.assertLess(error, 0.0001)
+        for group, view in zip([p, p[:, :4], p[:, 4:]], meta["views"]):
+            self.assertAlmostEqual(np.linalg.norm(group - view[:3], axis=2).max(), view[3])
+
+    def test_reject_oversized_clip_at_first_pose(self):
+        def frames():
+            yield [triangle()]
+            self.fail("Evaluated another frame after exceeding the size limit")
+
+        with self.assertRaisesRegex(ValueError, "fewer vertices"):
+            portrait_orbit._sequence(frames(), 1, expected=2**31 // 27)
+
+    def test_changed_counts_or_loss_of_detail(self):
+        p, n, t = triangle()
+        extra = (np.vstack([p, p + 1]), np.vstack([n, n]), np.vstack([t, t + 3]))
+        for frames in [
+            [],
+            [[triangle()], [extra]],
+            [[triangle()], [triangle(), triangle()]],
+            [[triangle()], [triangle(1.0e12)]],
+        ]:
+            with self.assertRaises(ValueError):
+                portrait_orbit._sequence(frames, 1)
 
     @unittest.skipUnless(shutil.which("blender"), "Blender required")
     def test_freeze_evaluated_pose(self):

@@ -155,7 +155,7 @@ rig, so the same verbs and shots work on it. The pattern, one step each:
    To compare several versions on the same mark,
    [keep one camera distance for every view](discoveries/portrait-frame.md).
    To inspect a fitted piece from any angle,
-   [open a pose offline in 3D](discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer).
+   [open a pose or a short action offline in 3D](discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer).
 
    What it cannot do: the eyes open no wider than they were painted (`shocked` is brows and mouth); the shut
    lid is one flat skin colour, right for a blink and plain in a held close-up; a soft painted brow cannot be

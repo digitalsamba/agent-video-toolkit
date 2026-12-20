@@ -160,12 +160,58 @@ the detail group gives a single view.
 including meshes you have hidden only for rendering. Show and enable
 every selected object in the active view layer first. A disabled object
 can return its rest geometry when you ask for the evaluated mesh. This
-export rejects invisible and unevaluated objects. It samples the current
-pose and omits rigs, textures, materials and animation. Use
-ordinary mesh objects. Separate instances and geometry supplied only at
+export rejects invisible and unevaluated objects. By default it exports the
+current pose. It omits rigs, textures and materials. Use ordinary mesh
+objects. Separate instances and geometry supplied only at
 render time are outside this export. The smooth vertex normals can differ
 from a shaded render. Check the original scene for measurements and for
 parts whose outlines depend on transparency.
+
+### Watch a short action from any angle
+
+Use two inclusive integer frames to study a moving part. The viewer
+starts paused. Drag the frame slider while looking along the shoulder,
+then play at half speed. Switch between the complete figure and the
+detail without losing your place.
+
+```python
+error = save_orbit(
+    Path("scratch") / "turn.html", [result.body], detail=result.objects,
+    first=47, last=63,
+)
+```
+
+The exporter samples the evaluated viewport at each whole frame, then
+restores the original frame and subframe. It uses the scene frame rate
+divided by its time base. Each object needs a constant number of used
+vertices and triangles. Visibility must hold through the clip. Bake
+any simulations first. The file contains all the poses. Keep the range
+short and select just the parts you need. Positions and normals alone
+take nine bytes per vertex per pose when decoded. Blender needs extra
+memory to collect and compress them.
+
+Fit the camera across all the poses. A separate fit per frame can make a
+still figure appear to drift when an arm moves. Use one position grid
+for the whole clip and store changes between successive samples. Check
+a movement that crosses the entire grid in each direction. The signed
+difference can wrap even when both positions fit.
+
+Check triangle indices too. A quad can change diagonal as it bends.
+The exporter records each change against the first frame so the viewer
+can seek backwards or skip frames. A control that changed diagonals
+and reversed normals exercised both cases in the same clip.
+
+Start playback on the first animation callback. A callback timestamp
+can be earlier than the click that started it. Subtracting the click
+time produced a negative frame on replay in a separate viewer. Test a
+second play from the end, then seek back to the start.
+
+In three 17-frame actions, each with 211,000 to 245,000 vertices, the
+largest position change after packing was under 0.023 mm in scenes
+using metres. Compare the coordinates, normals and triangles with the
+evaluated meshes. Then read those buffers back from WebGL after seeking.
+We checked every frame in Chromium, Firefox and WebKit. The same three
+browsers also opened the single poses.
 
 ### Pack a small pose without moving a part
 
