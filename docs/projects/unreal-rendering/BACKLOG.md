@@ -99,3 +99,7 @@ See [production evidence](../../unreal/discoveries/living-coast.md) for the clea
 DELIVERED. Review the eyes, neck, wings and foot contact in the U16 launch against a matched revision. Preserve the edit and check at delivery resolution. USD 10 ceiling.
 
 See [matched results](../../unreal/discoveries/gannet.md). Fable preferred the revised takeoff in the final still comparison. The bird remains stylised.
+
+## Season One
+
+SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.

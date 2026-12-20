@@ -41,3 +41,5 @@
 19 December 2026. U16 produced [The Living Coast](../../unreal/discoveries/living-coast.md) with a moving gannet rig, macro match cut, flight and flock reveal. The supporting edit uses a moving grid and a second score. Preserved ten UHD ranges and verified worker deletion.
 
 19 December 2026. U17 revisited the portrait and takeoff in [the gannet revision](../../unreal/discoveries/gannet.md). Added gaze changes, overlapping wing feathers, webbed feet and a ledge contact check. Revised flight exposure and foot retraction after Fable compared stills. Reconciled U15 at USD 1.149953.
+
+20 December 2026. Scheduled eight [Season One](../../unreal/discoveries/season-one.md) films after the pilot. Recorded overlap corrections, local animation, transfer screening and partial success when YouTube limited metadata requests.

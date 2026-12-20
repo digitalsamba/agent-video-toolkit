@@ -17,6 +17,7 @@ Living specification and implementation plan, 15 December 2026. Target UE 5.9.0.
 | Save a new performance from a restored worker | [Cloud retake](unreal/discoveries/cloud-retake.md) | [Portable replay](unreal/discoveries/portable-replay.md) |
 | Reopen a saved native performance | [Use the private snapshot store](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) | [Portable replay](unreal/discoveries/portable-replay.md) |
 | Move a take between machines | [Save and restore](../examples/unreal-studio/README.md#restore-the-speaker-in-a-fresh-project), then [replicate](../examples/unreal-studio/README.md#copy-a-saved-take-to-private-storage) | [Blender speaker across two GPU leases](unreal/discoveries/speaker-leases.md) |
+| Finish a series from rendered plates | [Check shot overlap, animal timing and sound](unreal/discoveries/season-one.md) | Local compositing and scheduled release checks |
 | Evaluate a cloud editor | Read the [provider runbook](unreal/providers.md#private-deployment-runbook) and [known registry failures](unreal/discoveries/epic-images.md) before the [private staging procedure](../examples/unreal-studio/README.md#stage-the-pinned-private-editor) | [Runpod render and recovery](unreal/discoveries/linux-stage.md) passed for primitives. Budget and verify shutdown before renting anything. |
 
 ## Decision 1. Keep the editor on one machine

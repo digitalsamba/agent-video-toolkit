@@ -93,3 +93,8 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] Fable reviewed selected stills from the original and revised shots, then compared two further variants against the first revision. No full playback assessment.
 - [x] Verified the private archive. All 68 files under the revision and share directories outside Python caches matched its inventory.
 - [ ] Review the wing beat and foot retraction at playback speed.
+
+## Season One
+
+- [x] Completed eight 1080p24 follow ups. Checked the 60 second exports, audio and sampled frames. Saved an upload response and release timestamp for each.
+- [ ] Verify remaining custom thumbnails, captions and playlist membership after the quota reset. Track public playback separately from scheduling.
