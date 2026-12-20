@@ -57,9 +57,10 @@
   <label>Light <input id="light" type="range" min="-150" max="150" value="-38"></label>
   <button id="pan" aria-pressed="false">Pan</button>
   <button id="reset">Reset</button>
+  <button id="still">Save PNG</button>
   <output aria-live="off"></output>
 </footer>
-<p id="hint">Drag or use the arrow keys to turn the model. Select Pan to move it. Home resets the view. This file contains the 3D geometry.</p>
+<p id="hint">Drag or use the arrow keys to turn the model. Select Pan to move it. Home resets the view. Save PNG pauses the action and keeps the background transparent. This HTML file contains the 3D geometry.</p>
 <noscript>Enable JavaScript to inspect the model.</noscript>
 </main>
 <script type="application/octet-stream" id="data">{{MESH}}</script>
@@ -166,6 +167,7 @@ async function openModel() {
     const uniform=name=>gl.getUniformLocation(program,name), radians=Math.PI/180;
     const buttons=[...document.querySelectorAll('#parts button')], zoom=$('#zoom'), light=$('#light');
     let which=0, yaw=-24, pitch=9, queued=0, xOffset=0, yOffset=0;
+    let freeze=()=>{};
     if(frames>1){
         const clock=$('#time'), range=$('#frame'), play=$('#play'), slow=$('#slow');
         const work=edits.length?faces.slice():null;
@@ -219,6 +221,7 @@ async function openModel() {
             cancelAnimationFrame(animation);
             animation=requestAnimationFrame(tick);
         }
+        freeze=pause;
         play.onclick=()=>{
             if(playing) return pause();
             if(current===frames-1) show(0);
@@ -236,9 +239,7 @@ async function openModel() {
     const pan=$('#pan');
     function panning(){ return pan.getAttribute('aria-pressed')==='true' }
     pan.onclick=()=>pan.setAttribute('aria-pressed',String(!panning()));
-    function draw(){
-        queued=0;
-        if(canvas.hidden) return;
+    function paint(dx,dy){
         const ratio=Math.min(2,window.devicePixelRatio || 1,2048/Math.max(1,canvas.clientWidth,canvas.clientHeight));
         const w=Math.max(1,Math.round(canvas.clientWidth*ratio)), h=Math.max(1,Math.round(canvas.clientHeight*ratio));
         if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -247,7 +248,7 @@ async function openModel() {
         const f=3*Math.min(w,h)*Number(zoom.value);
         gl.uniform2f(uniform('focal'),f/w,f/h);
         gl.uniform2f(uniform('rotation'),yaw*radians,pitch*radians);
-        gl.uniform2f(uniform('offset'),xOffset,yOffset);
+        gl.uniform2f(uniform('offset'),xOffset+2*dx/w,yOffset+2*dy/h);
         gl.uniform1f(uniform('angle'),Number(light.value)*radians);
         gl.uniform4fv(uniform('sphere'),views[which]);
         if(which!==2){
@@ -258,9 +259,74 @@ async function openModel() {
             gl.uniform3f(uniform('clay'),.33,.092,.032);
             gl.drawElements(gl.TRIANGLES,indices-split,gl.UNSIGNED_INT,split*4);
         }
+    }
+    function draw(){
+        queued=0;
+        if(canvas.hidden) return;
+        paint(0,0);
         $('output').value=Math.round(yaw)+'° / '+Math.round(pitch)+'°';
         if(gl.getError()!==gl.NO_ERROR) fail();
     }
+    // A small triangle can disappear between sample centres. Accumulate four
+    // positions within a pixel for a still. Playback keeps its usual rate.
+    function still(){
+        const sums=new Uint16Array(canvas.width*canvas.height*4);
+        const pixels=new Uint8Array(sums.length);
+        const {width:w,height:h}=canvas;
+        for(const [x,y] of [[-.375,-.125],[.125,-.375],[.375,.125],[-.125,.375]]){
+            paint(x,y);
+            if(gl.drawingBufferWidth!==w || gl.drawingBufferHeight!==h) throw Error();
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            if(gl.getError()!==gl.NO_ERROR || gl.isContextLost()) throw Error();
+            for(let i=0;i<pixels.length;i++) sums[i]+=pixels[i];
+        }
+        // Opaque fragments over transparent black give premultiplied colours.
+        // ImageData takes straight colour and starts at the top of the image.
+        const image=new ImageData(w,h), data=image.data;
+        for(let y=0;y<h;y++){
+            let dest=(h-1-y)*w*4;
+            for(let i=y*w*4;i<(y+1)*w*4;i+=4,dest+=4){
+                const alpha=sums[i+3];
+                if(!alpha) continue;
+                for(let j=0;j<3;j++) data[dest+j]=255*sums[i+j]/alpha;
+                data[dest+3]=alpha/4;
+            }
+        }
+        const output=document.createElement('canvas');
+        output.width=w;output.height=h;
+        output.getContext('2d').putImageData(image,0,0);
+        return new Promise(resolve=>output.toBlob(resolve,'image/png'));
+    }
+    const save=$('#still');
+    save.onclick=async()=>{
+        save.disabled=true;
+        message.hidden=true;
+        freeze();
+        cancelAnimationFrame(queued);
+        draw();
+        try{
+            if(canvas.hidden) return;
+            const number=frames>1?'-'+(first+Number($('#frame').value)):'';
+            const name=['pose','base','detail'][which]+number+'.png';
+            let pending;
+            try{pending=still()}
+            finally{draw()}
+            const blob=await pending;
+            if(!blob) throw Error();
+            const link=document.createElement('a');
+            link.download=name;
+            link.href=URL.createObjectURL(blob);
+            setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+            link.click();
+        }catch(error){
+            if(!canvas.hidden){
+                message.textContent='Could not save this view. Try a smaller window.';
+                message.hidden=false;
+            }
+        }finally{
+            save.disabled=false;
+        }
+    };
     function update(){
         if(!queued) queued=requestAnimationFrame(draw);
     }

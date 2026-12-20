@@ -56,6 +56,26 @@ class Viewers(unittest.TestCase):
         (self.root / "buffers.json").write_text(json.dumps(expected), encoding="utf-8")
         self.visit(page, "orbit")
 
+        with Image.open(self.root / "pose.png") as image, Image.open(self.root / "live.png") as screen:
+            self.assertEqual((image.format, image.mode), ("PNG", "RGBA"))
+            rgba = np.asarray(image).astype(float)
+            live = np.asarray(screen.convert("RGB")).astype(float)
+        # A CSS edge between pixels can add a row to the screenshot.
+        h, w = rgba.shape[:2]
+        self.assertIn(live.shape[:2], [(h, w), (h + 1, w)])
+        rgb, alpha = rgba[:, :, :3], rgba[:, :, 3]
+        opaque = alpha == 255
+        edge = (alpha > 0) & (alpha < 255)
+        self.assertGreater((alpha == 0).sum(), 500)
+        self.assertGreater(opaque.sum(), 500)
+        self.assertGreater(edge.sum(), 20)
+        # This flat quad has one colour. Edge pixels need the straight colour
+        # too or they form a dark line when placed over a pale background.
+        self.assertLess(float(np.abs(rgb[edge] - rgb[opaque].mean(axis=0)).mean()), 6)
+        self.assertLess(
+            min(np.abs(rgb - live[j : j + h])[opaque].mean() for j in range(len(live) - h + 1)), 4
+        )
+
     def test_both_halves_show_the_selected_frame(self):
         left, right = self.root / "first", self.root / "second"
         left.mkdir()

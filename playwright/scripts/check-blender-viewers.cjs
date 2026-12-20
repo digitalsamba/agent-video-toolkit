@@ -50,6 +50,23 @@ async function orbit(page) {
     assert.equal(await page.locator('#counter').innerText(), (47 + index) + ' / 51');
     assert.deepEqual(await buffers(page), expected[index]);
   }
+  // Save on the same tick as Play. The selected frame must stay put.
+  await setValue(page, '#frame', 3);
+  const download = page.waitForEvent('download');
+  const angle = await page.evaluate(() => {
+    document.querySelector('#play').click();
+    document.querySelector('#still').click();
+    return document.querySelector('output').value;
+  });
+  const image = await download;
+  assert.equal(image.suggestedFilename(), 'pose-50.png');
+  await image.saveAs(path.join(folder, 'pose.png'));
+  assert.equal(await page.locator('#play').innerText(), 'Play');
+  assert.equal(await page.locator('#counter').innerText(), '50 / 51');
+  assert.equal(await page.locator('output').innerText(), angle);
+  assert.deepEqual(await buffers(page), expected[3]);
+  await page.locator('canvas').screenshot({path: path.join(folder, 'live.png')});
+  await setValue(page, '#frame', 0);
   await page.click('#slow');
   assert.equal(await page.locator('#slow').getAttribute('aria-pressed'), 'true');
   // Simulate a callback timestamp earlier than the click that started playback.

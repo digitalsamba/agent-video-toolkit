@@ -258,6 +258,39 @@ pointer on both axes. With pan selected, the angles should stay fixed.
 Run `uv run python -m unittest discover -s tests/python -p test_blender_portrait_orbit.py -v`.
 The evaluated pose test needs Blender on the path.
 
+### Save a still without sending the mesh
+
+Use **Save PNG** to keep the current view with a transparent background.
+Playing an action? The button pauses it on the selected frame and adds
+the frame number to the filename. Selecting **Detail** saves just that
+part. Set the angle, light and zoom before saving. The PNG uses the
+current canvas size, up to 2,048 pixels on the longer side. The picture
+can still identify its subject. Check it before sharing.
+
+Fine strands and other narrow triangles can fall between pixel centres.
+The [viewer](../../../lib/blender/portrait_orbit.html) draws the same
+pose four times with different offsets inside one pixel. Add twice the
+offset in pixels divided by the image dimensions to the camera offset.
+In clip space that translation scales with the fourth coordinate. A
+fixed translation before perspective division would shift the near
+side more than the far side.
+
+Read the pixels immediately after each draw and restore the centre
+view. WebGL starts at the bottom left. Flip the rows for the PNG. The
+samples cover transparent black with opaque triangles, so sum the RGB
+and alpha values together. Divide the summed colour by the summed
+alpha when writing straight colour. Keep fully transparent pixels
+zero. Otherwise an edge that looks good on the viewer's dark ground
+can show a dark line when laid over a pale page.
+
+A test on three figures saved the complete pose and the isolated piece
+from a still and a moving study in Chromium, WebKit and Firefox. Compare
+the pixels in the opaque interior with the live view. A fractional CSS
+position can add a row to a screenshot. Keep the keyboard focus in the
+same place when checking the corners. The [browser tests](../../../tests/python/test_blender_viewers.py)
+use a flat quad to check the edge colour and save during playback to
+verify the frame number.
+
 ### Repeat both browser checks
 
 The [inspection tests](../../../tests/python/test_blender_viewers.py)
