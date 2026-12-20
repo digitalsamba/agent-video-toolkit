@@ -46,6 +46,31 @@ def common_distance(points, centre, rotations, projection, *, clip, margin=0.045
     (clip_start, clip_end). The margin is a fraction of each full image dimension on
     each side. Position the camera at centre + distance * rotation[:, 2].
     """
+    return _bounds(points, centre, rotations, projection, clip, margin)[0]
+
+
+def comparison_range(samples, centre, projection, *, clip, margin=0.045):
+    """Fit multiple takes at a fixed target, one pose and its camera angles at a time.
+
+    Yield (world points, camera-to-world rotations) for each pose. Shapes
+    are (N, 3) and (K, 3, 3) as in common_distance. Each pose needs only
+    the views that show it. Both counts can change between poses.
+
+    Return the inclusive range of distances shared by all the samples.
+    Pick a distance once, before rendering any of the takes.
+    """
+    lower, upper = 0.0, np.inf
+    for points, rotations in samples:
+        near, far = _bounds(points, centre, rotations, projection, clip, margin)
+        lower, upper = max(lower, near), min(upper, far)
+        if lower > upper:
+            raise ValueError("No common camera distance fits the whole comparison")
+    if lower == 0:
+        raise ValueError("Supply at least one pose and its views")
+    return lower, upper
+
+
+def _bounds(points, centre, rotations, projection, clip, margin):
     rotations = np.asarray(rotations, dtype=float)
     if rotations.ndim != 3 or not len(rotations) or rotations.shape[1:] != (3, 3):
         raise ValueError("Supply one or more 3 by 3 camera rotations")
@@ -66,7 +91,7 @@ def common_distance(points, centre, rotations, projection, *, clip, margin=0.045
             lower = max(lower, (local[:, :2] @ slope + z).max())
     if not np.isfinite(lower) or lower > upper:
         raise ValueError("No common camera distance fits within the clipping range")
-    return float(lower)
+    return float(lower), float(upper)
 
 
 def orbit_distance(points, centre, projection, *, clip, margin=0.045):
@@ -113,13 +138,8 @@ def tracking_range(clouds, targets, rotation, projection, *, clip, margin=0.045)
     rotation = np.asarray(rotation, dtype=float)
     minimum, maximum = 0.0, np.inf
     for points, target in zip(clouds, targets, strict=True):
-        points = np.asarray(points, dtype=float)
-        target = np.asarray(target, dtype=float)
-        required = common_distance(points, target, [rotation], projection, clip=clip, margin=margin)
-        minimum = max(minimum, required)
-        # Backing up for a later pose can push an earlier one beyond the far plane.
-        z_min = ((points - target) @ rotation[:, 2]).min()
-        maximum = min(maximum, float(np.asarray(clip)[1]) + min(0.0, z_min))
+        near, far = _bounds(points, target, [rotation], projection, clip, margin)
+        minimum, maximum = max(minimum, near), min(maximum, far)
         if minimum > maximum:
             raise ValueError("No fixed distance fits the whole camera track within the clipping range")
     if minimum == 0:

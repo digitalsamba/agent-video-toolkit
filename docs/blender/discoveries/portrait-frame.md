@@ -82,6 +82,53 @@ points near the eyes and mouth kept their world positions across versions at
 the reference pose. To exercise the geometry without a Blender installation,
 run `python -m unittest discover -s tests/python -p test_blender_portrait_frame.py`.
 
+## Measure both versions before rendering either
+
+In a comparison of 48 pairs, 47 gave the same camera distance when
+framed independently. On the last pair, long hair needed a field
+6.999936 skull half widths across with one finish and 7.004630 with
+the other. Rounding up to tenths gave 7.0 and 7.1. Both versions kept
+the promised border. The face changed size across the split.
+
+A turn can have six still angles at the first pose and just one view
+for the rest. There is no need to fit an angle you never show, or
+keep every vertex of every pose in memory. Give `comparison_range`
+one pair of world points and rotations per pose. It takes the highest
+minimum and lowest maximum across all versions, including the limits
+on the depth. Use a single world target and one projection throughout.
+
+```python
+from lib.blender.portrait_frame import comparison_range
+
+# Each take yields one array of world coordinates per frame.
+# all_views includes the turn camera as well as the six still cameras.
+def samples(takes, all_views, turn_view):
+    for take in takes:
+        for i, world_points in enumerate(take):
+            yield world_points, all_views if i == 0 else [turn_view]
+
+low, high = comparison_range(
+    samples(takes, all_views, turn_view), target, projection, clip=clip
+)
+```
+
+Use the camera rotations and projection convention above. Choose a
+distance between the two bounds. A rounded distance can exceed the
+far limit even when the exact minimum fits. Leave a small reserve and
+check the final projection again. If each take needs a different scene,
+keep ordinary numbers and arrays between loads. Loading a new scene
+discards references to the previous one. Recheck the timing and fixed
+landmarks when reloading the measured takes.
+
+A Blender 5.3 check used two long cuts per head on three people, with
+48 frames per turn and 145,777,248 vertex samples in total. The first
+pose used seven views. The remaining poses each used the turn camera.
+The minimum fields agreed with an independent fit within 0.000004
+skull half widths. After applying the same minimum field and rounding
+once per head, all 21 camera positions matched within 0.002 mm on each
+axis in scenes using metres. Checking the saved pairs across the full
+set found 48 matches for the turn camera after the one retake.
+
 ## Follow a moving detail
 
 The front and oblique views of a turn both hid the braid where
