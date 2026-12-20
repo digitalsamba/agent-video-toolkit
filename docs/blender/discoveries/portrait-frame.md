@@ -380,6 +380,9 @@ alpha when writing straight colour. Keep fully transparent pixels
 zero. Otherwise an edge that looks good on the viewer's dark ground
 can show a dark line when laid over a pale page.
 
+For translucent geometry, [check the edge on black and white](inspect-strands.md#check-a-transparent-edge-on-black-and-white).
+A feathered brow needs its own alpha in the coverage calculation.
+
 A test on three figures saved the complete pose and the isolated piece
 from a still and a moving study in Chromium, WebKit and Firefox. Compare
 the pixels in the opaque interior with the live view. A fractional CSS

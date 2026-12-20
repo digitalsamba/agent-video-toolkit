@@ -110,3 +110,69 @@ In a separate comparison the same reviewer preferred four draws over
 one on all three heads with grouped normals. Both rounds used crops of
 the crown and tie at display size. Inspect the result on your own
 material before paying for the extra passes.
+
+## Check a transparent edge on black and white
+
+The [clay viewer](portrait-frame.md#send-a-pose-to-a-local-3d-viewer)
+has opaque geometry. A separate WebGL 2 study added two translucent brow
+strips. Treat each of the four sample positions as a complete picture.
+Clear it to transparent black. Draw and light the opaque surfaces first.
+Keep the depth texture. A brow fragment behind the skin or hair must
+disappear. Use the same camera offset and pixel dimensions for both
+passes. Read the depth from the opaque pass in a different framebuffer.
+
+For the usual depth range with a smaller value closer to the camera,
+the brow shader can use these lines inside `main`. The two strips here
+did not need to be sorted against each other. Overlapping translucent
+surfaces may require sorting or a different method.
+
+```glsl
+ivec2 pixel = ivec2(gl_FragCoord.xy);
+if (gl_FragCoord.z >= texelFetch(depth, pixel, 0).r) discard;
+// shadedRGB is straight colour. opacity is between zero and one.
+fragColor = vec4(shadedRGB, opacity);
+```
+
+With additive blend equations and a linear RGBA8 attachment, use
+separate factors for colour and alpha. Disable blending again before
+the next opaque pass.
+
+```js
+gl.enable(gl.BLEND);
+gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+                     gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+drawBrows();
+gl.disable(gl.BLEND);
+```
+
+The sample now holds colour multiplied by opacity. Sum the four
+colours and divide by the sum of their alphas to get straight colour.
+Set the output alpha to the mean of the four alphas. Leave a fully
+transparent pixel black. Flip the rows for the PNG. Use the same colour
+encoding for the comparisons below. These measurements used the
+display values written by the shader.
+
+### Try to break the export
+
+Save the portrait on transparent black. Also draw it directly on
+opaque black and opaque white. Put the PNG over those two colours and
+compare with the corresponding direct draws at the original size. The
+solid backgrounds must be present in each sample before drawing the
+brows. Adding a background after saving tests the same code twice.
+
+In Chromium, using `SRC_ALPHA` for both source factors squared the
+incoming alpha. On black we expected a peak RGB error above 20 levels
+out of 255 on all three sets of isolated brows. The two dark sets
+reached only 13 and 12. On white they both reached 65. Pale brows
+reached 56 on black and 62 on white. With separate factors the peak
+was at most two on either background.
+
+Repeat at the same camera angle in Chromium, WebKit and Firefox.
+Three heads, two treatments and two exports per treatment, the full
+portrait and the isolated detail, gave 36 PNGs across the browsers.
+All 72 composites stayed within two levels. In the fractional alpha
+pixels the largest mean absolute channel error of any composite was
+0.57 levels or less. The isolated brows used all 256 alpha levels.
+An opaque hairstyle showed five levels from the four sample positions.
+Check both kinds of edge. A solid surface alone cannot exercise the
+blend factors used for a translucent strip.
