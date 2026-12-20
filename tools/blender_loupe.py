@@ -11,6 +11,7 @@ import argparse
 import base64
 import html
 import io
+import struct
 from pathlib import Path
 from string import Template
 
@@ -19,6 +20,14 @@ from PIL import Image, ImageChops
 
 
 def _read(path):
+    # Pillow can encounter broken metadata after it has decoded the pixels.
+    try:
+        return _decode(path)
+    except (SyntaxError, struct.error) as error:
+        raise ValueError(f"Could not read PNG data or metadata in {path}") from error
+
+
+def _decode(path):
     with Path(path).open("rb") as f:
         # Pillow can decode 16-bit RGB PNGs as 8-bit RGB. Check IHDR first.
         header = f.read(26)
@@ -120,7 +129,7 @@ def main():
     args = parser.parse_args()
     try:
         x, y, change = build(args.first, args.second, args.out, size=args.size, labels=args.labels)
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
         parser.error(str(error))
     print(f"{args.out}  x={x} y={y}  mean absolute RGB change {change:.4g} / 255")
 

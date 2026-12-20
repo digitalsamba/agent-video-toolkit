@@ -90,23 +90,26 @@ class Page(unittest.TestCase):
         self.assertEqual(page, self.dest.read_text(encoding="utf-8"))
         self.assertEqual(original, (self.a.read_bytes(), self.b.read_bytes()))
 
-    def test_report_a_broken_png_chunk_after_the_pixels(self):
-        # A compressed text chunk with an invalid method, just before IEND.
-        # Pillow may raise SyntaxError during load, after open has succeeded.
+    def test_report_broken_metadata_after_the_pixels(self):
+        # A bad text compression method and a TIFF header missing its offset.
+        # These can raise SyntaxError and struct.error after Image.open succeeds.
         png = self.b.read_bytes()
-        body = b"zTXtcomment\x00\x01\x01"
-        chunk = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
-        self.b.write_bytes(png[:-12] + chunk + png[-12:])
-        result = subprocess.run(
-            [sys.executable, loupe.__file__, self.a, self.b, "--out", self.dest],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn("error:", result.stderr)
-        self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse(self.dest.exists())
+        for body in (b"zTXtcomment\x00\x01\x01", b"eXIfII*\x00"):
+            with self.subTest(chunk=body[:4]):
+                chunk = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
+                self.b.write_bytes(png[:-12] + chunk + png[-12:])
+                with self.assertRaises((ValueError, OSError)):
+                    loupe.build(self.a, self.b, self.dest)
+                result = subprocess.run(
+                    [sys.executable, loupe.__file__, self.a, self.b, "--out", self.dest],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("error:", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(self.dest.exists())
 
     def test_reject_unsafe_and_malformed_inputs(self):
         for labels in ("AB", ["A"], ["a", 7], ["  ", "b"], ["A", "B" * 49], ["a\nb", "b"]):
