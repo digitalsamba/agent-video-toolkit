@@ -82,6 +82,101 @@ points near the eyes and mouth kept their world positions across versions at
 the reference pose. To exercise the geometry without a Blender installation,
 run `python -m unittest discover -s tests/python -p test_blender_portrait_frame.py`.
 
+## Follow a moving detail
+
+The front and oblique views of a turn both hid the braid where
+it crossed the shoulder. Keep those views to see the action. Add a
+rear camera that follows the ties. Track the middle of the two bands
+and check the whole length, including the tips that stick out beyond
+the lower band. A visible tip and a hidden root can both be in frame.
+
+Use one orientation. Sample the target every frame, smooth its path
+and fit one distance to all the moving geometry. On three people, fitting
+each pose separately would have varied the distance by 19%, 23% and
+27% from the closest positions. A
+distance that works for the widest pose can also put a narrow pose
+beyond the far plane. For example, take a centred lens with both
+projection coefficients equal to two, zero margin and clipping from
+0.1 to 10.1. A point eight units behind the target permits at most
+2.1 units of camera distance. A later point 1.5 units to one side of
+the target needs at least three. These poses fit individually. They
+have no common distance.
+
+The following uses the camera, projection and clip range from the first
+example. Supply a function `pieces(frame)` that sets the frame and
+returns four arrays of evaluated world coordinates. The first two are
+the upper and lower bands, each with a symmetric mesh. The others are
+the locks and fine strands. Each array has one XYZ row per vertex.
+
+```python
+from math import cos, radians, sin
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from lib.blender.portrait_frame import smooth_targets, tracking_range
+
+# The camera looks towards the target along its negative Z axis.
+yaw, pitch = radians(132), radians(4)
+direction = Vector((-sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch)))
+rotation = (-direction).to_track_quat("-Z", "Y").to_matrix()
+frames = range(scene.frame_start, scene.frame_end + 1)
+aims = []
+for frame in frames:
+    upper, lower, *_ = pieces(frame)
+    aims.append(0.48 * upper.mean(axis=0) + 0.52 * lower.mean(axis=0))
+
+targets = smooth_targets(aims)
+clouds = (np.vstack(tuple(pieces(frame))) for frame in frames)
+minimum, maximum = tracking_range(
+    clouds, targets, rotation, projection, clip=clip, margin=0.063
+)
+distance = minimum + 0.001
+if distance >= maximum:
+    raise ValueError("Check clipping before rounding the distance")
+for frame, target in zip(frames, targets):
+    scene.frame_set(frame)
+    pose = rotation.to_4x4()
+    pose.translation = Vector(target) + distance * rotation.col[2]
+    camera.matrix_world = pose
+    bpy.context.view_layer.update()
+    # Check and render this frame, or key the transform on an unanimated camera.
+```
+
+The example reads the mesh twice so it can keep just one pose in
+memory during the fit. Use the same Blender evaluation and timing on
+both passes. If computing the target is cheap, skip the rest of the
+geometry on the first pass. Do the smoothing on each shot separately.
+The weights are 1, 2, 3, 4, 3, 2, 1 divided by 16. The filter looks
+three samples ahead and repeats the end positions when a neighbour
+is missing. This can move the endpoints. Pass the original targets
+directly to `tracking_range` for exact alignment.
+
+For three people at different scales, divide both bounds of each
+range by the corresponding skull half width. Intersect the three
+ranges and choose one distance inside the overlap. Multiply it by
+each person's half width for the actual camera. Reproject the world
+points after placing each camera. Check the near and far planes, the
+edges and the visibility of the detail separately.
+
+Three 213 frame actions in Blender 5.3 used a rear view at 132 degrees
+with a 68 mm lens. The new targets agreed with all 639 positions from
+the original shot plans. The same distance of 8.99 skull half widths
+kept all four meshes at least 6.30% inside the image. Smoothing reduced
+the root mean square of the second differences of the target positions
+by 31% to 34% across the three actions.
+
+Check the sight lines too. From each camera, cast a ray to the centre
+of each band. Stop the ray at that centre. Test the evaluated body
+including clothes, in its own local space. The front view hit the
+body on all 1,278 rays. The view from 21 degrees hit on 1,274. The
+rear camera hit on none. This checks only the centres against one
+occluding mesh. Hair, other scenery and surface shading can still
+obscure a tie. Inspect the pictures.
+
+Run `python -m unittest discover -s tests/python -p test_blender_portrait_track.py`
+for the smoothing, shifted lens, changing point counts and clipping checks.
+
 ## Turn a portrait freely
 
 A ponytail ran out of the side of a viewer that had room for the head from

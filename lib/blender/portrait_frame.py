@@ -85,3 +85,43 @@ def orbit_distance(points, centre, projection, *, clip, margin=0.045):
     if not np.isfinite(lower) or lower > far - radius:
         raise ValueError("No orbit fits within the clipping range")
     return float(lower)
+
+
+def smooth_targets(targets):
+    """Filter one uninterrupted camera path with a centred seven-sample triangle.
+
+    Supply world positions in time order at equal intervals. Repeat the end
+    positions for the three missing samples on either side. Use this offline,
+    before fitting the camera distance. The endpoints can move too.
+    """
+    targets = np.asarray(targets, dtype=float)
+    if targets.ndim != 2 or not len(targets) or targets.shape[1] != 3 or not np.isfinite(targets).all():
+        raise ValueError("Supply a finite sequence of camera targets with three coordinates each")
+    padded = np.pad(targets, ((3, 3), (0, 0)), mode="edge")
+    weights = np.array([1, 2, 3, 4, 3, 2, 1]) / 16
+    return np.column_stack([np.convolve(axis, weights, mode="valid") for axis in padded.T])
+
+
+def tracking_range(clouds, targets, rotation, projection, *, clip, margin=0.045):
+    """Return the inclusive distance range for a tracking camera with fixed orientation.
+
+    Pair each world point cloud (N, 3) with its target (3,) in order. The
+    number of points can change. Both sequences can be iterators. Pass one
+    camera-to-world rotation (3, 3), keeping the lens and clipping planes
+    fixed. As in common_distance, the target itself must stay in the shot.
+    """
+    rotation = np.asarray(rotation, dtype=float)
+    minimum, maximum = 0.0, np.inf
+    for points, target in zip(clouds, targets, strict=True):
+        points = np.asarray(points, dtype=float)
+        target = np.asarray(target, dtype=float)
+        required = common_distance(points, target, [rotation], projection, clip=clip, margin=margin)
+        minimum = max(minimum, required)
+        # Backing up for a later pose can push an earlier one beyond the far plane.
+        z_min = ((points - target) @ rotation[:, 2]).min()
+        maximum = min(maximum, float(np.asarray(clip)[1]) + min(0.0, z_min))
+        if minimum > maximum:
+            raise ValueError("No fixed distance fits the whole camera track within the clipping range")
+    if minimum == 0:
+        raise ValueError("Supply at least one pose and target")
+    return float(minimum), float(maximum)
