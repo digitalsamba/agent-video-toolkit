@@ -23,7 +23,7 @@ def _read(path):
     # Pillow can encounter broken metadata after it has decoded the pixels.
     try:
         return _decode(path)
-    except (SyntaxError, struct.error) as error:
+    except (SyntaxError, struct.error, TypeError, IndexError) as error:
         raise ValueError(f"Could not read PNG data or metadata in {path}") from error
 
 
@@ -38,6 +38,9 @@ def _decode(path):
             if im.is_animated or im.mode not in ("RGB", "RGBA"):
                 raise ValueError(f"Use a still RGB or RGBA image in {path}")
             im.load()
+            # Text notes can shadow the binary fields Pillow uses to find orientation.
+            if any(isinstance(im.info.get(key), str) for key in ("xmp", "exif")):
+                raise ValueError(f"Rename the xmp or exif text note before comparing {path}")
             if im.getexif().get(274, 1) != 1:
                 raise ValueError(f"Apply the orientation before comparing {path}")
             if "transparency" in im.info or (im.mode == "RGBA" and im.getextrema()[3] != (255, 255)):

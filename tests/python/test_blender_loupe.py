@@ -91,10 +91,16 @@ class Page(unittest.TestCase):
         self.assertEqual(original, (self.a.read_bytes(), self.b.read_bytes()))
 
     def test_report_broken_metadata_after_the_pixels(self):
-        # A bad text compression method and a TIFF header missing its offset.
-        # These can raise SyntaxError and struct.error after Image.open succeeds.
+        # Pillow can encounter errors in trailing chunks after Image.open succeeds.
         png = self.b.read_bytes()
-        for body in (b"zTXtcomment\x00\x01\x01", b"eXIfII*\x00"):
+        for body in (
+            b"zTXtcomment\x00\x01\x01",
+            b"eXIfII*\x00",
+            b"iCCP",
+            b"tEXtxmp\x00note",
+            b"zTXtexif\x00\x00" + zlib.compress(b"note"),
+            b"iTXtexif\0\0\0\0\0note",
+        ):
             with self.subTest(chunk=body[:4]):
                 chunk = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
                 self.b.write_bytes(png[:-12] + chunk + png[-12:])

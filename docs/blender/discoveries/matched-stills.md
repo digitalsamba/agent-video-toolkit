@@ -22,7 +22,8 @@ samples when enlarged. **Largest change** returns to the starting square.
   fully opaque RGBA work. Apply any rotation and composite any transparency
   first. Convert other colour spaces to sRGB before the comparison. The
   tool reads the stored channel values and discards profiles and other
-  PNG metadata.
+  PNG metadata. Rename text notes called `xmp` or `exif` first. They can
+  hide the orientation data from the image reader.
 - Match the pose, projection, lights, sample count, seed, denoising and
   display transform. The tool assumes the images already line up. A
   subpixel camera shift can dominate a fine change. Render the original
