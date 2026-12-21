@@ -307,7 +307,9 @@ lands on `"cam": "board"` cuts to that same clip full frame with no jump. `rende
 so a fix renders one shot again, and ffmpeg joins them with the voice and the sounds from `events.json`.
 
 - **Check time grows with the timeline.** A 177 s spec took 11 minutes to check, each of the three times. Get
-  the framing right on a short spec of stills first.
+  the framing right on a short spec of stills first. A second film in this room ran eleven minutes, and each
+  spec built that whole timeline twice (the check, then the render's own build): about 45 minutes a spec before
+  a frame was drawn. Put both builds in the estimate.
 - **A lecture's camera rules do not fit.** Moves here fail "board off the frame" and "presenter off the frame"
   by design (an opening that starts behind the sofa, a push that leaves him behind). They were rendered with
   `--force`; read the rest of the report by eye.
@@ -358,6 +360,29 @@ so a fix renders one shot again, and ffmpeg joins them with the voice and the so
 - **Time a film on its widest shot, not one close shot.** One close shot of the rich room drew at 3.5 s a frame;
   the whole film averaged about 5, with the wide shots of the carol the slowest, and each spec's check and build
   added half an hour. The estimate of the room spec was out by an hour and a half.
+- **A clip from outside wants the film's range and tags before a join that copies.** Two supplied clips in the
+  eleven minute film were full range (`yuvj420p`, BT.601 matrix) and the rendered shots are limited range,
+  BT.709. Joined with `-c copy` the file changed range in the middle, and reading a frame by its number failed
+  after the change. Nothing warns: in a test on FFmpeg 9.0.2 the same kind of join was written and seeked
+  without an error, and `ffprobe` on the joined file's stream reported the first part's values only. So read
+  each part before the join, or the joined file frame by frame (`-show_entries frame=pix_fmt,color_range`).
+  Convert a supplied clip as it is cut in:
+  `scale=W:H:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,`
+  `setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`, with the tags set to the ones
+  the shots report. The `-color_primaries` and `-color_trc` output options left both tags unknown in that
+  test; `setparams` set them.
+- **Several films from one join.** A showing wanted three: one with gaps for a live speaker, one with a recorded
+  clip in one gap, one with both. Cut the shots once and swap only the gap's part. Give the film with nothing in
+  the gap its own mix, with that clip's sound at volume 0 through the same gain and limiter, so all three are
+  the same length to the frame and one timings file serves them.
+- **After a fix to one slide, prove that nothing else moved.** One slide of the clip the TV plays was corrected
+  and the clip rendered again. Checksums of the old and new clip differ on every frame, since two encodes are
+  never the same.
+  PSNR for each frame (`ffmpeg -i old.mp4 -i new.mp4 -lavfi psnr=stats_file=psnr.log -f null -`) showed a
+  difference only in the 57 seconds of the slide that changed. Then check the frame count and the edges of each
+  gap again.
+- **Replace a delivered file by copying to a temporary name, comparing, then renaming.** Somebody may be
+  uploading the old one, and a rename on the same disk happens whole or not at all.
 - **A point's aim wants `out` of 0 or more.** An aim behind the board's wall gave a camera that looked the wrong
   way.
 
