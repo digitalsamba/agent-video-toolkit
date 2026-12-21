@@ -199,13 +199,17 @@ def restore(folder, target, full_copy=False):
     return dict(project=name, restored=len(entries), destination=str(target))
 
 
+class _RetirementError(ValueError):
+    """A comparison failure that can be shown without revealing private paths."""
+
+
 def _project_manifest(folder):
     """Fingerprint ordinary files in a stopped, trusted production folder."""
     if not folder.is_dir() or folder.resolve(strict=True) != folder:
-        raise ValueError(f"Use a real directory with no linked ancestors: {folder}")
+        raise _RetirementError("Use the exact physical path to each existing directory without links")
     manifest = {p.relative_to(folder).as_posix(): fingerprint(p) for p in files(folder)}
     if not manifest:
-        raise ValueError(f"No project files: {folder}")
+        raise _RetirementError("A project directory has no files")
     return manifest
 
 
@@ -216,11 +220,11 @@ def retirement_check(live, restored, *supplements, details=False):
     inodes = set()
     for i, folder in enumerate(roots):
         if any(folder.is_relative_to(p) or p.is_relative_to(folder) for p in roots[:i]):
-            raise ValueError("Choose separate, non-overlapping project directories")
+            raise _RetirementError("Choose separate, non-overlapping project directories")
         inventory = _project_manifest(folder)
         identities = {fp[:2] for fp in inventory.values()}
         if not inodes.isdisjoint(identities):
-            raise ValueError("Project directories share files. Make independent restores")
+            raise _RetirementError("Project directories share files. Make independent restores")
         inodes.update(identities)
         manifests.append(inventory)
 
@@ -237,7 +241,7 @@ def retirement_check(live, restored, *supplements, details=False):
                 conflicts.add(key)
 
     if any(_project_manifest(folder) != before for folder, before in zip(roots, manifests)):
-        raise ValueError("Files changed during comparison. Stop writers and retry")
+        raise _RetirementError("Files changed during comparison. Stop writers and retry")
 
     common = (original.keys() & recovered.keys()) - conflicts
     changed = {key for key in common if original[key] != recovered[key]}
@@ -492,8 +496,8 @@ def main():
     if args.op == "retirement-check":
         try:
             return retirement_check(args.live, args.restored, *args.supplements, details=args.details)
-        except (OSError, RuntimeError, ValueError):
-            if args.details:
+        except (OSError, RuntimeError, ValueError) as error:
+            if args.details or isinstance(error, _RetirementError):
                 raise
             raise ValueError("Cannot compare these trees. Check the physical paths and stop writers. "
                              "Use --details only in private") from None

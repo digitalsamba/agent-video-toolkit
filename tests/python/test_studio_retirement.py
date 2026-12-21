@@ -87,6 +87,10 @@ class RetirementCheck(unittest.TestCase):
         linked.symlink_to(self.restored, target_is_directory=True)
         with self.assertRaises(ValueError):
             storage.retirement_check(self.live, linked)
+        parent_alias = self.work / "parent-alias"
+        parent_alias.symlink_to(self.restored.parent, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "physical path"):
+            storage.retirement_check(self.live, parent_alias / self.restored.name)
         for folder in (self.live, self.restored):
             link = folder / "dangling"
             link.symlink_to(self.work / "missing")
@@ -134,3 +138,11 @@ class RetirementCheck(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertTrue(result.stderr)
         self.assertNotIn("private-missing-path", result.stderr)
+        self.assertIn("physical path", result.stderr)
+
+    def test_refusal_explains_overlap_without_showing_paths(self):
+        result = self.cli(self.live)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("overlapping", result.stderr)
+        self.assertNotIn(str(self.live), result.stderr)
+        self.assertEqual(result.stdout, "")

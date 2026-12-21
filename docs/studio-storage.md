@@ -72,7 +72,8 @@ Restore creates a new production folder. Review the archived scratch records sep
 At sign-off, keep the approved films, editable sources, original media, permissions,
 receipts and decisions. Check dependencies outside the project. Another film may still
 load a rig or voice from this folder. Give each finished version one verified archive
-and record its ID privately. Add later work to a new version or a documented supplement.
+and record its ID privately. Use a documented supplement for additional paths. When
+a file changes at an existing path, save a new version to avoid conflicting restores.
 
 **Test recovery against the live files.** Archive verification checks what was saved.
 It can succeed even when a newer film is missing. In one test over 9,000 files matched
@@ -93,7 +94,8 @@ uv run tools/studio_storage.py retirement-check "$LIVE_PROJECT" "$RESTORED_PROJE
 ```
 
 The check is read-only. Use distinct real directories, including their parent paths.
-On macOS, use the physical path printed by `pwd -P` if a parent is a symbolic link.
+Use the exact physical paths. On macOS, `pwd -P` resolves a linked parent. Compare
+before browsing in Finder, which can add a `.DS_Store` file to the restore.
 Keep linked projects for separate review. The command refuses links and files shared
 by hard links across the inputs.
 
