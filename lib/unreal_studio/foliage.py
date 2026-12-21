@@ -24,6 +24,25 @@ def unreal_row(position, rotation, scale):
     return [x * 100, -y * 100, z * 100, *axes, *scale]
 
 
+def asset_files(folder):
+    """List visible files, and stop on a folder that cannot be read or on any link or junction."""
+    def fail(error):
+        raise error
+
+    root = Path(folder).resolve()
+    found = []
+    for here, folders, files in os.walk(root, onerror=fail):
+        folders[:] = [name for name in folders if not name.startswith(".")]
+        for name in folders + [name for name in files if not name.startswith(".")]:
+            path = Path(here) / name
+            # A symbolic link or a Windows junction resolves to somewhere else.
+            if path.is_symlink() or path.resolve() != path:
+                raise ValueError("Copy linked assets into the folder first")
+            if path.is_file():
+                found.append((path.relative_to(root).as_posix(), path))
+    return sorted(found)
+
+
 def pack(folder, archive):
     """Tar a folder of assets without links, hidden files or the ._ files macOS tar adds.
 
@@ -34,29 +53,21 @@ def pack(folder, archive):
         raise ValueError("The asset folder does not exist")
     if archive.resolve().is_relative_to(folder.resolve()):
         raise ValueError("Write the archive outside the asset folder")
-    names = []
+    files = asset_files(folder)
     handle, draft = tempfile.mkstemp(dir=archive.parent, prefix=archive.name, suffix=".part")
     try:
         with open(handle, "wb") as target, tarfile.open(fileobj=target, mode="w") as tar:
-            for path in sorted(folder.rglob("*")):
-                inside = path.relative_to(folder)
-                if any(part.startswith(".") for part in inside.parts):
-                    continue
-                if path.is_symlink():
-                    raise ValueError("Copy linked assets into the folder first")
-                if not path.is_file():
-                    continue
+            for name, path in files:
                 data = path.read_bytes()
-                entry = tarfile.TarInfo(inside.as_posix())
+                entry = tarfile.TarInfo(name)
                 entry.size = len(data)
                 tar.addfile(entry, io.BytesIO(data))
-                names.append(entry.name)
         # A failed run leaves the last good archive alone.
         os.replace(draft, archive)
     except BaseException:
         os.unlink(draft)
         raise
-    return names
+    return [name for name, _ in files]
 
 
 def transform(ue, row):

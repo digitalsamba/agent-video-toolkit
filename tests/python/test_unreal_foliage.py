@@ -6,6 +6,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/unreal_studio"))
 import foliage
@@ -52,6 +53,36 @@ class FoliageTest(unittest.TestCase):
                 foliage.pack(root, out)
             self.assertEqual(out.read_bytes(), before)
             self.assertEqual(list(Path(tmp).glob("*.part")), [])
+
+    def test_pack_stops_when_a_folder_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "pack"
+            (root / "sub").mkdir(parents=True)
+            out = Path(tmp) / "pack.tar"
+            out.write_bytes(b"last good")
+            scan = os.scandir
+
+            def locked(path):
+                if Path(path).name == "sub":
+                    raise PermissionError("locked")
+                return scan(path)
+
+            with mock.patch("os.scandir", locked), self.assertRaises(PermissionError):
+                foliage.pack(root, out)
+            self.assertEqual(out.read_bytes(), b"last good")
+
+    @unittest.skipUnless(os.name == "nt", "Junctions are a Windows feature")
+    def test_pack_refuses_a_windows_junction(self):
+        import _winapi
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, other = Path(tmp) / "pack", Path(tmp) / "private"
+            root.mkdir()
+            other.mkdir()
+            (other / "notes.txt").write_bytes(b"private")
+            _winapi.CreateJunction(str(other), str(root / "linked"))
+            with self.assertRaises(ValueError):
+                foliage.pack(root, Path(tmp) / "pack.tar")
 
     def test_pack_never_writes_through_a_hard_link_to_an_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
