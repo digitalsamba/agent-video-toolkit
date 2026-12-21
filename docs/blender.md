@@ -66,7 +66,7 @@ its own page, so read the one the job needs.
 | The cast, characters on their feet, a character fitted from a generated 3D model (the fit's settings, the neck join, hands, faces), refining a rig and a character | [blender/characters.md](blender/characters.md) |
 | A cloak or cape as cloth, a long dress whose skirt is cloth | [blender/cloth.md](blender/cloth.md) |
 | A 3D head from one picture, a generated head on a generated body, a held drawing that moves | [blender/generated-models.md](blender/generated-models.md) |
-| 3D in front of painted plates, lit 3D that reads as paint, a parametric human | [blender/painted-world.md](blender/painted-world.md) |
+| 3D in front of painted plates, staging a look and a point for the lens, lit 3D that reads as paint, a parametric human | [blender/painted-world.md](blender/painted-world.md) |
 | A presenter at a chalkboard: the hall, the opening, closer shots | [blender/lecture.md](blender/lecture.md) |
 | A kitchen, a living room, a pub, a video call, a fireside and a Christmas living room with a TV over the fire | [blender/sets.md](blender/sets.md) |
 | A brand's ident from its SVG logo | [blender/ident.md](blender/ident.md) |

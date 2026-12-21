@@ -89,6 +89,15 @@ minutes, and the same body and settings reuse the cache.
     of three, and the three were the same file byte for byte on a quiet machine.
   Friction 12 was there to do the pins' job: once the cloth is held, high friction keeps every fold where the
   arm left it.
+- **An arm out at shoulder height makes a sail of an open cloak, so stage the point.** Before the fronts were
+  sewn, one pointing shot took seven tries. With the arm rising inside the shot the cloth went over the
+  shoulders and stayed, or 11 cm through the body. With the arm straight out to the side, a wind of 600 or more
+  put the whole cloak behind her (a cloak that hangs takes 1,800 to 2,500 for a breeze, above). What held: the
+  chest turned so the arm goes out 60 degrees forward of her side, the arm already up when the shot opens (it
+  rises during the simulation's lead-in), the fronts pinned, a wind of 300 and air damping 8. Sewn fronts have
+  since held a point that rises in shot, in a run with no wind.
+- **One cloth cache a shot, not a render.** The draft, the 16:9 and the 9:16 are the same acting, so hang the
+  vertical lens from the same staging and keep the cache by shot.
 - **The cheap test is the one to tune on.** Standing, two seconds, no wind, 72 columns at 2.4 cm a row: 30 to
   45 s for the simulation alone with stills of the lead-in, a minute with a render. At 150 columns the same
   failure took 25 minutes to show.

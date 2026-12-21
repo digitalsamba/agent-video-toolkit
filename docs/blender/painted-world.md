@@ -49,7 +49,13 @@ First tried on "Ireland in the Telling" (the first sight of land from a boat:
 - **A face and what it looks at cannot both face a camera that sees both.** From behind her, looking at the
   coast she looks at, the best a camera gets is a lost profile (cheek, brow, the line of the nose): about 130
   degrees from her face's direction, whatever the lens. Plan a reverse shot for the expression, and check it
-  there.
+  there. For a look in which the eyes lead the head, that reverse is three-quarter front, from outboard: the
+  thing she sees is then not in the shot at all, which suits the beat (her face first, then a cut to what she
+  sees). Read it off the frames: here the eyes had come to rest 11 frames before the head moved.
+- **A pointing arm reads from a lens it points across, not along.** With the target behind her, the arm that
+  points at it points away from the lens and is a stub. Put the lens where the person she speaks to stands.
+- **A hand on a rail she faces sits higher than on a rail beside her.** The wrist 3.8 cm above the rail put
+  the fingers 3 cm into it when she turned to face it; at 7.8 cm they lie on top.
 - **Blender 5 keyframes are in layered actions:** `action.fcurves` is gone; read them as `lib/blender/kit.fcurves`
   does (layers, strips, channelbags) to make keys linear.
 
@@ -116,7 +122,14 @@ the plates, toward a style frame the owner supplied. The modules are project-lev
   the painting is seen as its painter saw it. A near shore painted from the beach filled the frame with
   trees: at 0.62 it is a coast further off, and the painted sea below eye level is behind the 3D sea anyway.
   A plate may be mirrored to put its land where the shot wants it. Check both of its edges against the frame
-  through the whole move, and hang the same sky again, larger and further, for what shows past them.
+  through the whole move, and hang the same sky again, larger and further, for what shows past them. A lens
+  turned right away from the plates needs a sky of its own: the plates hang along one direction, and the
+  reverse shot's frame was the world's flat grey. A far card of the painting's cloud along that lens, fading to
+  the haze at the horizon, with two mist banks in front, filled it.
+- **A tile seam in a painted plate is a straight line, and a straight line reads as a wall.** When an image
+  editor grows canopy over open ground in a plate tile by tile, use one tile taller than the patch so no seam
+  crosses it. Look at every plate at full size before it goes in a shot: pale streaks of grass on a far
+  headland read as terraces once they are small in frame.
 - **The Ocean modifier's cost is its repeats, not the frame size.** A 40 m tile repeated 20 by 20 took 7 s a
   frame at 640x360 and at 960x540 alike; 8 by 8 (320 m, all a hazed sea shows) took 2.3 s at 1280x720.
 - **A painted sea is banded light too, not a mirror:** the same bands on the waves, foam from the modifier's
