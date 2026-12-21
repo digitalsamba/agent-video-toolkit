@@ -59,7 +59,7 @@ twelve slower ones all touched the handle on the first frame after it.
 | Build and check all 240 frames | 17 |
 | Render 240 frames at 1280 by 720 in three processes | 72 |
 
-Two builds gave the same digest over every measurement. That covers this machine and Blender version. It does
+Two builds gave the same digest over every row and the body report. That covers this machine and Blender version. It does
 not claim identical pixels or another platform.
 
 ## Limits
@@ -73,5 +73,7 @@ failed. He starts with a hand 39 mm inside the first stand, and his fingers cros
 hold. The checks carried over. The numbers did not. Search the grip and move the stands for each character.
 
 The wrist of this fit shows
-torn skin at the cuff in a close shot, and the free hand hangs with its fingers spread. The movement still needs
-a person to watch it at playback speed.
+torn skin at the cuff in a close shot, and the free hand hangs with its fingers spread. The view check asks only
+that the mug and the character are in frame with nothing in front. In this profile her mouth is mostly turned
+away, and nothing here judges whether the face reads. The movement still needs a person to watch it at
+playback speed.

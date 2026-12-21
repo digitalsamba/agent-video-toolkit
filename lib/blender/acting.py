@@ -625,8 +625,8 @@ def put_down(p, ob_hand, ob_table, spot, f0: int, f1: int, hand: str = "left", l
     if _stood_before(ob_table, f1):
         # (it was picked up from somewhere: it goes on standing there until then, and here only from now on)
         for attr, value in (("location", spot), ("rotation_euler", turn)):
-            key(ob_table, attr, f1)
-            key(ob_table, attr, f1 + 1, value)
+            key(ob_table, attr, f1 - 1)
+            key(ob_table, attr, f1, value)  # (while it is hidden: its scale grows from here to the next frame)
         for fc in kit.fcurves(ob_table):
             if fc.data_path in ("location", "rotation_euler"):
                 for point in fc.keyframe_points:

@@ -19,8 +19,12 @@ LIMITS = {
 }
 
 
-def judge(rows, limits=None):
+def judge(rows, limits=None, *, goal=None):
     """Return named failures, each with its worst frame, value and frame count.
+
+    Without `goal` the rows may be part of a take. For a whole one pass where the
+    middle of the prop should end up: it must then stand, be held once and stand
+    again within 5 mm of that point.
 
     An empty result means these samples passed. It cannot speak for frames that
     were not sampled, or for how the acting looks.
@@ -65,23 +69,35 @@ def judge(rows, limits=None):
         for name, share in row.get("seen", {}).items():
             if not share >= limit["seen"]:
                 fail(f"{name} hidden", row, 1 - share)
+    if goal is not None:
+        stages = [r["held"] for i, r in enumerate(rows) if not i or r["held"] != rows[i - 1]["held"]]
+        if stages != [False, True, False]:
+            fail("not one whole carry", rows[-1], len(stages))
+        missed = 1000 * math.dist(rows[-1]["at"], goal)
+        if not missed <= 5:
+            fail("wrong place", rows[-1], missed)
     return found
 
 
-def hooked(joints, near, far, half):
+def hooked(joints, wall, centre, radius):
     """Whether a digit goes through a handle, given its joints in the prop's own space.
 
-    The loop lies in the XZ plane, from the wall at `near` out to the bar at `far`,
-    `half` its height either way. A digit beside the handle, or one that only
-    touches it, never crosses that opening.
+    The handle is an arc in the XZ plane about (`centre`, 0), `radius` to the inside
+    of its bar, closed by the prop's wall at x = `wall`. A digit beside the handle,
+    or one that only touches that plane, does not go through.
     """
-    for a, b in zip(joints, joints[1:]):
-        if (a[1] > 0) == (b[1] > 0):
-            continue
-        t = a[1] / (a[1] - b[1])
-        x, z = (a[i] + t * (b[i] - a[i]) for i in (0, 2))
-        if near < x < far and abs(z) < half:
-            return True
+    side, last = 0, None
+    for point in joints:
+        if last is not None:
+            a, b = last, point
+            if side and b[1] * side < 0:
+                t = a[1] / (a[1] - b[1])
+                x, z = (a[i] + t * (b[i] - a[i]) for i in (0, 2))
+                if x > wall and math.hypot(x - centre, z) < radius:
+                    return True
+        if point[1]:
+            side = math.copysign(1, point[1])
+        last = point
     return False
 
 
@@ -93,7 +109,7 @@ def sample(context, body, rig, held, standing, supports, frames, *, side="left",
     `<root>_body`, `<root>_handle` and `<root>_rim`, with the handle on the body's
     +X side and its radius in `rim` on the root, as the kitchen's mug has them. `supports` maps names to the
     objects it stands on, level boxes. `watch` maps names to objects that the camera
-    must see. Needs a toolkit fitted hand. The scene is left on its original frame.
+    must see, None for the prop itself. Needs a toolkit fitted hand. The scene is left on its original frame.
     """
     import bpy
     import numpy as np
@@ -122,11 +138,12 @@ def sample(context, body, rig, held, standing, supports, frames, *, side="left",
     torso = patch({i for i, name in enumerate(strongest) if name in ("spine", "pelvis", "hips", "neck")})
     if not torso[0]:
         raise ValueError(f"No torso on {body.name}")
-    # How far out the bar is, off the mesh: `handle` on the root is where the hand is told to hold it.
+    # The opening, off the mesh: `handle` on the root is only where the hand is told to hold the bar.
     bar = bpy.data.objects[f"{held.name}_handle"]
-    reach = max((bar.matrix_basis @ v.co).x for v in bar.data.vertices)
+    opening = held["rim"], bar.location.x, min(math.hypot(v.co.x, v.co.z) for v in bar.data.vertices)
     original = scene.frame_current, scene.frame_subframe
     anchors = rest = before = None
+    marks_on = [Vector(v) for v in ((.1, 0, 0), (0, .1, 0), (0, 0, .1))]
     try:
         for frame in frames:
             scene.frame_set(frame)
@@ -171,40 +188,38 @@ def sample(context, body, rig, held, standing, supports, frames, *, side="left",
                 row["slip_mm"] = 1000 * max(relative_drift(matrix, p, a) for p, a in zip(marks, anchors, strict=True))
                 row["gap_mm"] = 1000 * min(parts[k].measure([points[i] for i in digits])["gap"] for k in ("body", "handle"))
                 row["tilt_deg"] = math.degrees(matrix.to_3x3().col[2].angle(Vector((0, 0, 1))))
-                near, far = prop["rim"], reach
                 back = matrix.inverted() @ rig.matrix_world
                 row["hooked"] = [d for d in patches if hooked(
                     [back @ rig.pose.bones[f"{d}.a.{suffix}"].head, back @ rig.pose.bones[f"{d}.a.{suffix}"].tail,
-                     back @ rig.pose.bones[f"{d}.b.{suffix}"].tail], near, far, far - near)]
+                     back @ rig.pose.bones[f"{d}.b.{suffix}"].tail], *opening)]
                 rest = None
             else:
                 if rest is None:
                     rest = matrix.copy()
-                row["rest_move_mm"] = 1000 * max(((matrix @ v) - (rest @ v)).length
-                                                 for v in map(Vector, ((.1, 0, 0), (0, .1, 0), (0, 0, .1))))
+                row["rest_move_mm"] = 1000 * max((matrix @ v - rest @ v).length for v in marks_on)
                 row["rest_gap_mm"] = 1000 * min(gaps, key=abs) if gaps else math.inf
                 anchors = None
             if before and before[0] != row["held"]:
-                row["handoff_mm"] = 1000 * (matrix.translation - before[1]).length
-            before = row["held"], matrix.translation.copy()
+                # Points away from the middle, so a prop that turns on the spot shows too.
+                row["handoff_mm"] = 1000 * max((matrix @ v - before[1] @ v).length for v in marks_on)
+            before = row["held"], matrix.copy()
             if watch and (frame - scene.frame_start) % look_every == 0:
                 eye = scene.camera.evaluated_get(graph).matrix_world.translation
                 row["seen"] = {}
                 for name, ob in watch.items():
-                    if name == "prop":
-                        ob = bpy.data.objects[f"{prop.name}_body"]
+                    mine = {ob.name} if ob else {o.name for o in prop.children_recursive}
+                    ob = ob or bpy.data.objects[f"{prop.name}_body"]
                     some, _ = geometry(ob, graph)
-                    some = some[::max(1, len(some) // 40)]
+                    some = some[::max(1, len(some) // 40) | 1]  # (odd, or a cylinder gives one ring only)
                     count = 0
                     for p in some:
                         view = world_to_camera_view(scene, scene.camera, p)
                         if not (0 <= view.x <= 1 and 0 <= view.y <= 1 and view.z > 0):
                             continue
                         way = p - eye
-                        hit, at, *_ = scene.ray_cast(graph, eye, way.normalized(), distance=way.length + .01)
-                        # (the far side of a solid is behind its own near side, which still counts as seeing it)
-                        size = max(ob.dimensions) * 1.1
-                        count += bool(hit) and (at - p).length <= size
+                        # (its own near side in front of a far point is still the thing. No hit means nothing is in the way)
+                        hit, _, _, _, first, _ = scene.ray_cast(graph, eye, way.normalized(), distance=way.length + .01)
+                        count += not hit or first.name in mine
                     row["seen"][name] = round(count / len(some), 3)
             yield row
     finally:

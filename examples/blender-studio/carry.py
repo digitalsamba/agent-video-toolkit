@@ -114,7 +114,7 @@ def route(who, first, last, up):
 def measure(who, stands, frames):
     objects = bpy.data.objects
     return list(carry_check.sample(bpy.context, who.body, who.rig, objects["cup_hand"], objects["cup_table"],
-                                   stands, frames, watch={"prop": None, "face": who.mouth}))
+                                   stands, frames, watch={"prop": None, "character": who.body}, look_every=8))
 
 
 def body_failures(who, stands, frames):
@@ -145,10 +145,11 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "carry.blend"))
     built = time.monotonic()
     rows = measure(who, stands, range(first, last + 1))
-    failures = carry_check.judge(rows)
+    whole = (first, last) == (1, plan["frames"])
+    failures = carry_check.judge(rows, goal=(*plan["to"], TOP + Mug.MUG_H / 2 + .001) if whole else None)
     wrong, body = body_failures(who, stands, range(first, last + 1))
     failures.update(wrong)
-    digest = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([rows, body], sort_keys=True, default=str).encode()).hexdigest()
     checked = time.monotonic()
     if args.stills:
         closeup(scene, out, [int(f) for f in args.stills.split(",")])

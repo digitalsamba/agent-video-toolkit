@@ -61,11 +61,23 @@ class JudgeTest(unittest.TestCase):
                 judge(part)
 
     def test_only_a_digit_through_the_loop_counts(self):
-        loop = (.058, .108, .05)
+        loop = (.058, .054, .0465)
         self.assertTrue(hooked([(.12, -.04, 0), (.08, -.01, 0), (.08, .02, 0)], *loop))
         self.assertFalse(hooked([(.12, -.04, 0), (.08, -.02, 0), (.08, -.01, 0)], *loop))  # beside it
         self.assertFalse(hooked([(.13, -.04, 0), (.13, .02, 0)], *loop))  # past the bar
         self.assertFalse(hooked([(.08, -.04, .07), (.08, .02, .07)], *loop))  # over the top
+        self.assertFalse(hooked([(.095, -.04, .04), (.095, .02, .04)], *loop))  # outside the arc's corner
+        self.assertFalse(hooked([(.05, -.04, 0), (.05, .02, 0)], *loop))  # inside the wall
+        self.assertFalse(hooked([(.08, .02, 0), (.08, 0, 0), (.08, .02, 0)], *loop))  # touches and returns
+        self.assertTrue(hooked([(.08, .02, 0), (.08, 0, 0), (.08, -.02, 0)], *loop))
+
+    def test_a_whole_take_ends_where_it_should(self):
+        rows = take()
+        for row in rows:
+            row["at"] = (1, 0, 1)
+        self.assertEqual(judge(rows, goal=(1, 0, 1)), {})
+        self.assertEqual(list(judge(rows[:3], goal=(1, 0, 1))), ["not one whole carry"])
+        self.assertEqual(list(judge(rows, goal=(1, .02, 1))), ["wrong place"])
 
 
 @unittest.skipUnless(BLENDER, "Blender required")
@@ -98,8 +110,11 @@ standing.location = a
 acting.take_up(who, held, standing, 5, 25, "left")
 turned = standing.rotation_euler.copy()
 acting.put_down(who, held, standing, b, 50, 70, "left")
-acting.mug_handoffs(held, standing)
 scene = bpy.context.scene
+# A pub or a lecture hall has no mug_handoffs. The new copy must not grow at the old place.
+scene.frame_set(70, subframe=.5)
+assert (standing.matrix_world.translation - b).length < 1e-5, standing.location
+acting.mug_handoffs(held, standing)
 for f in range(1, 90):
     scene.frame_set(f)
     if 25 <= f <= 70:
@@ -115,6 +130,64 @@ print("carry passed")
         result = subprocess.run([*RUN, "--python-expr", script], cwd=ROOT, capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertIn("carry passed", result.stdout)
+
+    def test_a_hidden_or_turned_prop_is_caught(self):
+        script = """
+import math, sys
+sys.path[:0] = ["lib/blender", "examples/blender-studio"]
+import bpy
+import carry_check, kit
+from carry import Mug
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+kit.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+names = ["hand.L", "spine"] + [f"{d}.{p}.L" for d in ("thumb", "index", "middle", "ring", "little") for p in "ab"]
+for name in names:
+    bone = rig.data.edit_bones.new(name)
+    bone.head, bone.tail = (0, 3, 0), (0, 3, .1)
+bpy.ops.object.mode_set(mode="OBJECT")
+body = bpy.data.objects.new("body", bpy.data.meshes.new("body"))
+kit.link(body)
+body.data.from_pydata([(i * .1 + j, 3 + k, 0) for i in range(len(names)) for j, k in ((0, 0), (.05, 0), (0, .05))], [],
+                      [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(names))])
+for i, name in enumerate(names):
+    body.vertex_groups.new(name=name).add([3 * i, 3 * i + 1, 3 * i + 2], 1, "REPLACE")
+room = Mug()
+held, standing = room._mug("cup_hand"), room._mug("cup_table")
+stand = kit.box("stand", (.2, .2, 1), None, loc=(0, 0, .5))
+for ob in (held, standing):
+    ob.location = (0, 0, 1 + room.MUG_H / 2 + .001)
+for f, on in ((1, 0), (2, 1), (3, 0)):
+    kit.key(held, "scale", f, (on,) * 3)
+    kit.key(standing, "scale", f, (1 - on,) * 3)
+kit.key(standing, "rotation_euler", 2, (0, 0, 0))
+kit.key(standing, "rotation_euler", 3, (0, 0, math.pi))
+camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+kit.link(camera)
+camera.location, camera.rotation_euler = (0, -2, 1.06), (math.pi / 2, 0, 0)
+scene.camera = camera
+
+
+def rows():
+    return list(carry_check.sample(bpy.context, body, rig, held, standing, {"stand": stand}, (1, 2, 3),
+                                   watch={"prop": None}, look_every=1))
+
+
+seen = rows()
+assert all(r["seen"]["prop"] > .9 for r in seen), seen
+assert seen[1]["handoff_mm"] < .01 and seen[2]["handoff_mm"] > 190, seen
+kit.box("panel", (1, .01, 1), None, loc=(0, -.12, 1))  # just in front of the mug
+assert all(r["seen"]["prop"] == 0 for r in rows())
+print("caught")
+"""
+        result = subprocess.run([*RUN, "--python-expr", script], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
+        self.assertIn("caught", result.stdout)
 
     def test_the_example_passes_and_its_faults_fail(self):
         fixture = ROOT / "tests/fixtures/blender-fitted"
