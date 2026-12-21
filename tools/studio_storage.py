@@ -281,17 +281,13 @@ def _registered(root):
     return entries
 
 
-def _tree_data(folder, registered, seen, device):
+def _tree_data(folder, registered, identities, seen, device):
     """Count local files. Flag incomplete reads and separate nested checkouts."""
     total = nested = 0
     complete = True
     pending = [folder]
     while pending:
         path = pending.pop()
-        if path in registered:
-            nested += 1
-            complete = False
-            continue
         try:
             info = path.lstat()
         except FileNotFoundError:
@@ -299,6 +295,11 @@ def _tree_data(folder, registered, seen, device):
                 complete = False
             continue
         except OSError:
+            complete = False
+            continue
+        if path in registered or (stat.S_ISDIR(info.st_mode)
+                                  and (info.st_dev, info.st_ino) in identities):
+            nested += 1
             complete = False
             continue
         if stat.S_ISLNK(info.st_mode):
@@ -329,7 +330,8 @@ def worktree_usage(root, details=False):
     """Count project and scratch data in registered checkouts, current one first."""
     entries = _registered(root)
     rows = []
-    seen = set()
+    scans = []
+    identities = set()
     for folder in sorted(entries, key=lambda p: (p != root, str(p))):
         flags = entries[folder]
         row = dict(current=folder == root, locked=b"locked" in flags,
@@ -340,6 +342,8 @@ def worktree_usage(root, details=False):
         try:
             info = folder.lstat()
             row["exists"] = True
+            if stat.S_ISDIR(info.st_mode) and info.st_ino:
+                identities.add((info.st_dev, info.st_ino))
             if b"bare" in flags:
                 row["status"] = "bare"
                 continue
@@ -354,9 +358,14 @@ def worktree_usage(root, details=False):
             continue
         except (OSError, RuntimeError):
             continue
+        scans.append((folder, info.st_dev, row))
+
+    # Git and the filesystem can spell one directory with different case or Unicode forms.
+    seen = set()
+    for folder, device, row in scans:
         row.update(status="measured", nested_checkouts=0)
         for name in ("projects", "scratch"):
-            size, complete, nested = _tree_data(folder / name, entries, seen, info.st_dev)
+            size, complete, nested = _tree_data(folder / name, entries, identities, seen, device)
             row[name + "_bytes"] = size
             row["nested_checkouts"] += nested
             if not complete:

@@ -13,8 +13,10 @@ run this from a trusted toolkit checkout.
 uv run tools/studio_storage.py worktrees
 ```
 
-Add `--details` to see private paths locally. The command asks Git for registered
-worktrees, then reads filesystem metadata under each one's `projects/` and `scratch/`.
+Use a Git version that supports `git worktree list --porcelain -z`. Check for `-z`
+in `git worktree list -h`. Add `--details` to the storage command to see private
+paths locally. It asks Git for registered worktrees, then reads filesystem
+metadata under each one's `projects/` and `scratch/`.
 It starts no editors, takes no stage locks and removes nothing. It does not search for
 other repositories, application caches or archives outside these folders.
 

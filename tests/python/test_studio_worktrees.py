@@ -60,6 +60,33 @@ class WorktreeStorage(unittest.TestCase):
         self.assertEqual(report["measured_bytes"], allocated(item) + allocated(separate))
         self.assertNotIn(str(self.root), json.dumps(report))
 
+    def test_nested_directory_identity_survives_case_variation(self):
+        actual = self.root / "scratch/Private"
+        spelling = self.root / "scratch/private"
+        self.put(actual / "tracked.bin")
+        film = self.put(actual / "projects/film.mov")
+        listing = self.record(self.root) + self.record(spelling)
+        # Simulate both spellings on a case-sensitive test volume.
+        original = Path.lstat
+        resolve = Path.resolve
+        iterdir = Path.iterdir
+
+        def on_disk(path):
+            if path.parts[:len(spelling.parts)] == spelling.parts:
+                return actual / path.relative_to(spelling)
+            return path
+
+        with patch.object(subprocess, "check_output", return_value=listing), \
+                patch.object(Path, "lstat", lambda p: original(on_disk(p))), \
+                patch.object(Path, "iterdir", lambda p: iterdir(on_disk(p))), \
+                patch.object(Path, "resolve", lambda p, **kw: p if p == spelling else resolve(p, **kw)):
+            report = storage.worktree_usage(self.root)
+        outer, inner = report["worktrees"]
+        self.assertEqual(outer["status"], "partial")
+        self.assertEqual(outer["nested_checkouts"], 1)
+        self.assertEqual(outer["scratch_bytes"], 0)
+        self.assertEqual(inner["projects_bytes"], allocated(film))
+
     def test_nul_records_keep_path_and_hide_lock_reason(self):
         folder = self.work / "name\nworktree private"
         listing = self.record(self.root) + self.record(folder, b"locked secret\nworktree fake")
