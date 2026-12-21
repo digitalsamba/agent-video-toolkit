@@ -29,13 +29,20 @@ class FoliageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "pack"
             (root / "sub").mkdir(parents=True)
-            for name in ("fern.fbx", "._fern.fbx", ".DS_Store", "sub/bark.jpg", "sub/._bark.jpg"):
+            (root / ".git").mkdir()
+            for name in ("fern.fbx", "._fern.fbx", ".DS_Store", "sub/bark.jpg", "sub/._bark.jpg", ".git/config"):
                 (root / name).write_bytes(name.encode())
             out = Path(tmp) / "pack.tar"
             self.assertEqual(foliage.pack(root, out), ["fern.fbx", "sub/bark.jpg"])
             with tarfile.open(out) as tar:
                 self.assertEqual(tar.getnames(), ["fern.fbx", "sub/bark.jpg"])
                 self.assertEqual(tar.extractfile("sub/bark.jpg").read(), b"sub/bark.jpg")
+            with self.assertRaises(ValueError):
+                foliage.pack(root, root / "sub/pack.tar")
+            before = out.read_bytes()
+            with self.assertRaises(ValueError):
+                foliage.pack(Path(tmp) / "missing", out)
+            self.assertEqual(out.read_bytes(), before)
             try:
                 (root / "link.fbx").symlink_to(root / "fern.fbx")
             except OSError:

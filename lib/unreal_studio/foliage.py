@@ -23,20 +23,27 @@ def unreal_row(position, rotation, scale):
 
 
 def pack(folder, archive):
-    """Tar a folder of assets without links or the ._ files that macOS tar slips in.
+    """Tar a folder of assets without links, hidden files or the ._ files macOS tar adds.
 
     The editor tries to import those ._ files as pictures and meshes, and the batch fails.
     """
-    folder = Path(folder)
+    folder, archive = Path(folder), Path(archive)
+    if not folder.is_dir():
+        raise ValueError("The asset folder does not exist")
+    if archive.resolve().is_relative_to(folder.resolve()):
+        raise ValueError("Write the archive outside the asset folder")
     names = []
     with tarfile.open(archive, "w") as tar:
         for path in sorted(folder.rglob("*")):
+            inside = path.relative_to(folder)
+            if any(part.startswith(".") for part in inside.parts):
+                continue
             if path.is_symlink():
                 raise ValueError("Copy linked assets into the folder first")
-            if not path.is_file() or path.name.startswith("."):
+            if not path.is_file():
                 continue
             data = path.read_bytes()
-            entry = tarfile.TarInfo(path.relative_to(folder).as_posix())
+            entry = tarfile.TarInfo(inside.as_posix())
             entry.size = len(data)
             tar.addfile(entry, io.BytesIO(data))
             names.append(entry.name)
