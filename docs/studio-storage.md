@@ -30,6 +30,7 @@ other repositories, application caches or archives outside these folders.
   before estimating what removal might free.
 - The scan skips symbolic links. A linked data root, a read failure, a different
   device or a Windows reparse point such as a cloud placeholder makes the row
+  `partial`. Files without an inode number count separately and also mark the row
   `partial`. Treat partial totals as incomplete.
 - Git can flag a checkout as `prunable` while its files still exist. The tool measures
   those files when it can. A `missing`, `aliased`, `unavailable` or `bare` checkout

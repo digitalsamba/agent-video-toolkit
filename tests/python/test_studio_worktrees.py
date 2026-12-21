@@ -135,6 +135,24 @@ class WorktreeStorage(unittest.TestCase):
         self.assertEqual(row["status"], "unavailable")
         self.assertIsNone(row["exists"])
 
+    def test_missing_file_identity_never_collapses_different_files(self):
+        first = self.put(self.root / "projects/first")
+        second = self.put(self.root / "projects/second")
+        original = Path.lstat
+
+        def metadata(path):
+            info = original(path)
+            if path in (first, second):
+                return SimpleNamespace(st_mode=info.st_mode, st_dev=info.st_dev,
+                                       st_ino=0, st_size=info.st_size)
+            return info
+
+        with patch.object(subprocess, "check_output", return_value=self.record(self.root)), \
+                patch.object(Path, "lstat", metadata):
+            report = storage.worktree_usage(self.root)
+        self.assertEqual(report["worktrees"][0]["status"], "partial")
+        self.assertEqual(report["measured_bytes"], first.stat().st_size + second.stat().st_size)
+
     def test_reparse_points_and_foreign_devices_are_partial(self):
         film = self.put(self.root / "projects/film.mov")
         original = Path.lstat

@@ -320,7 +320,9 @@ def _tree_data(folder, registered, identities, seen, device):
             complete = False
         elif stat.S_ISREG(info.st_mode):
             key = info.st_dev, info.st_ino
-            if key not in seen:
+            if not info.st_ino:
+                complete = False
+            if not info.st_ino or key not in seen:
                 seen.add(key)
                 total += info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
     return total, complete, nested
