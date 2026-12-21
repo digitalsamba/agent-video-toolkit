@@ -14,6 +14,28 @@ Run `uv run tools/studio_storage.py audit` at handoff and before retiring a work
 
 Default warnings are 10 GiB of extra scratch and less than 50 GiB free. Set `STUDIO_SCRATCH_GIB` and `STUDIO_FREE_GIB` to change them. Set `STUDIO_STORAGE_AUDIT=0` to silence the session hooks. Audit counts each inode once across projects and scratch, assigning shared files to projects first. Stage rows are standalone estimates. Copy-on-write sharing, sparse files and filesystem snapshots affect actual free space. Warnings do not stop work. The hooks do not hash, archive or remove files.
 
+## Check a Remotion bundle before clearing it
+
+A bundle can hold an earlier take after the project has moved on. We checked ten bundles.
+In nine, every file under `out/bundle/public/` matched the current file at the same path
+under `public/`. In the tenth, three files had no counterpart there and four had different
+contents. We kept that bundle.
+
+For this layout, stop any writers and check that both trees contain only ordinary files and
+directories. If either path includes a symbolic link, inspect its target separately. For
+trees without links, run this read-only comparison from the project directory on macOS or Linux.
+
+```sh
+diff -qr out/bundle/public public
+```
+
+Exit 0 means the trees match. Exit 1 means they differ. Check which side each file is on.
+A file only in the current project may be a later addition. Keep the bundle for review if
+a file exists only in the bundle, the contents differ or the comparison fails.
+
+This checks the copied assets alone. Check the rest of the bundle for work you still need,
+including the exact build used for a render. Get approval before removing anything.
+
 ## Save a private version
 
 Stop writers first. Choose a trusted checkout. The default destination is `~/VideoStudio/archives`. Keep that directory private. The contents can include local configuration, scripts and billing records. Never commit or upload the whole archive.
