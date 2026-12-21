@@ -10,6 +10,7 @@ Living specification and implementation plan, 15 December 2026. Target UE 5.9.0.
 | Edit a performance in Sequencer | Add a layered head turn or manual focus keys to a clip | [Native take comparisons](unreal/discoveries/native-takes.md) |
 | Check moving contacts and sequence features | [Physical acting](unreal/discoveries/physical-acting.md) | [Character finishes](unreal/discoveries/character-finishes.md) |
 | Prove a pickup, carry and release before moving it to Unreal | [Carry a mug between two stands](blender/discoveries/carry-shot.md) | Local Blender only. The action has not been imported into Unreal |
+| Render scanned trees and ground plants with wind | [An oak wood at dawn](unreal/discoveries/oak-wood.md) | `lib/unreal_studio/foliage.py` packs assets, places instances and sets the wind |
 | Compare a jointed performance | [Beacon walkthrough](../examples/unreal-studio/README.md#compare-two-beacon-performances) | [Timing checks](unreal/discoveries/beacon.md) |
 | Direct a fresh product shot | [Blank stage and selection journal](../examples/unreal-studio/README.md#direct-a-new-radio-shot) | [Managed authoring trials](unreal/discoveries/managed-authoring.md) |
 | Reuse one set across episodes | [Shared set timings and review](unreal/discoveries/short-series.md) | Separate restore, editor, capture and retrieval time. |

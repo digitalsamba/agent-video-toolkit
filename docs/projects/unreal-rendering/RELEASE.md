@@ -101,6 +101,14 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [ ] Watch the shot at playback speed.
 - [ ] Repeat on a second fitted body and in Unreal.
 
+## U19 Oak wood
+
+- [x] [Oak wood](../../unreal/discoveries/oak-wood.md) records timings, estimated cost, failures and limits.
+- [x] Checked all 300 frames of the 4K clip for jumps and brightness steps. Tested wind with a locked camera.
+- [x] Rental deleted and the stored asset copy removed.
+- [ ] Watch the shot at playback speed.
+- [ ] Reconcile the bill.
+
 ## Season One
 
 - [x] Completed eight 1080p24 follow ups. Checked the 60 second exports, audio and sampled frames. Saved an upload response and release timestamp for each.

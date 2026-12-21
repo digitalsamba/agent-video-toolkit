@@ -27,3 +27,5 @@ For future work use one phase per goal. Mark IN_PROGRESS. Run the [offline suite
 [Season One](../../unreal/discoveries/season-one.md) has eight scheduled video IDs after the pilot. Check the private season tracker and recovery log before making changes. Never duplicate an upload to repair a missing cover, playlist entry or caption. Keep the approved schedule and inspect outstanding items individually.
 
 [The carry shot](../../blender/discoveries/carry-shot.md) completed U18 offline in local Blender. Run it from the [walkthrough](../../../examples/blender-studio/README.md#carry-a-mug-between-two-stands). Next, have the owner watch it at normal speed, repeat it on a second fitted body, then try the same action in Unreal under a fresh budget. Season One is paused, so ignore the schedule above. Do not restart its release scripts.
+
+[Oak wood](../../unreal/discoveries/oak-wood.md) completed U19 with one of the two approved sessions. The native map was not saved, so rebuild from the private layout and scripts. Next, have the owner watch it at normal speed. Agree a fresh budget before renting again.

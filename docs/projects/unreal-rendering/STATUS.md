@@ -1,5 +1,7 @@
 # Unreal offline rendering, 21 December 2026
 
+U19 DELIVERED. [Oak wood](../../unreal/discoveries/oak-wood.md) is one ten second 4K move with scanned oaks, ferns, wind and mist, rendered in 176 s during a 30 minute rental. Estimated spend USD 0.46 of an approved USD 2. Playback review by the owner remains open.
+
 U18 DONE offline. [Carry shot](../../blender/discoveries/carry-shot.md) passed all 240 frames for slip, clipping, grip and a steady prop. Both planted faults were caught. One correction previews in 8.3 seconds. No GPU spend. Playback review by the owner and import into Unreal remain open.
 
 Season One PAUSED on 21 December. The public pilot stays up. The other episodes are private with no release dates. Wildlife production waits for a convincing contact shot. The rest of this entry records the earlier schedule. The pilot and eight more [animated wildlife films](../../unreal/discoveries/season-one.md) were set for 19 December to 4 January. Upload responses confirmed all dates. Quota limits left six caption tracks, five covers and five playlist additions pending.
