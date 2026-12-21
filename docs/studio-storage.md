@@ -20,12 +20,19 @@ other repositories, application caches or archives outside these folders.
 
 - The current checkout comes first. Each file counts once by device and inode. Hard links
   count toward the first tree that contains the file. A nested checkout has its own row.
+  Its parent reports the number of skipped checkouts in `nested_checkouts` and reads
+  `partial`. Files outside the nested checkout's two data folders are excluded from both
+  rows. Inspect the entire checkout before removing a parent folder.
 - The total estimates storage across the measured directories. Shared APFS blocks can
   appear more than once. Use [the Mac storage check](blender/discoveries/shared-storage.md)
   before estimating what removal might free.
-- Links are skipped. A linked data root or a read failure marks a row partial.
-  Unavailable, bare and prunable entries have no byte estimate. Git's locked flag
-  describes the worktree. Check for running processes separately.
+- The scan skips symbolic links. A linked data root, a read failure, a different
+  device or a Windows reparse point such as a cloud placeholder makes the row
+  `partial`. Treat partial totals as incomplete.
+- Git can flag a checkout as `prunable` while its files still exist. The tool measures
+  those files when it can. A `missing`, `aliased`, `unavailable` or `bare` checkout
+  has no estimate. Check `exists` (`null` if unknown) and inspect it separately.
+  Git's locked flag describes the worktree. Check for running processes separately.
 - A large or detached worktree can contain the only copy of a film. Follow the
   [retirement checks](#retire-a-project) before removing it.
 

@@ -3,10 +3,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
@@ -50,6 +52,10 @@ class WorktreeStorage(unittest.TestCase):
         self.assertTrue(first["current"])
         self.assertEqual(first["projects_bytes"], allocated(item))
         self.assertEqual(first["scratch_bytes"], 0)
+        self.assertEqual(first["nested_checkouts"], 1)
+        self.assertEqual(first["status"], "partial")
+        self.assertEqual(second["nested_checkouts"], 0)
+        self.assertEqual(second["status"], "measured")
         self.assertEqual(second["scratch_bytes"], allocated(separate))
         self.assertEqual(report["measured_bytes"], allocated(item) + allocated(separate))
         self.assertNotIn(str(self.root), json.dumps(report))
@@ -62,19 +68,62 @@ class WorktreeStorage(unittest.TestCase):
         self.assertEqual(len(report["worktrees"]), 2)
         second = report["worktrees"][1]
         self.assertEqual(second["path"], str(folder))
-        self.assertEqual(second["status"], "unavailable")
+        self.assertEqual(second["status"], "missing")
+        self.assertFalse(second["exists"])
         self.assertTrue(second["locked"])
         self.assertNotIn("secret", json.dumps(report))
 
-    def test_bare_and_prunable_paths_are_not_scanned(self):
-        self.put(self.second / "projects/file")
+    def test_bare_is_skipped_and_prunable_with_files_is_measured(self):
+        self.put(self.work / "bare/projects/unused")
+        film = self.put(self.second / "projects/file")
         listing = (self.record(self.root) + self.record(self.second, b"prunable message")
                    + self.record(self.work / "bare", b"bare"))
         with patch.object(subprocess, "check_output", return_value=listing):
             report = storage.worktree_usage(self.root)
-        self.assertEqual(report["measured_bytes"], 0)
-        self.assertEqual({row["status"] for row in report["worktrees"]},
-                         {"prunable", "bare", "measured"})
+        self.assertEqual(report["measured_bytes"], allocated(film))
+        _, bare, prunable = report["worktrees"]
+        self.assertEqual(bare["status"], "bare")
+        self.assertTrue(bare["exists"])
+        self.assertTrue(prunable["prunable"])
+        self.assertTrue(prunable["exists"])
+        self.assertEqual(prunable["projects_bytes"], allocated(film))
+
+    @unittest.skipUnless(os.name == "posix", "requires symbolic links")
+    def test_aliased_checkout_is_distinct_from_missing(self):
+        self.put(self.second / "projects/movie")
+        link = self.work / "alias"
+        link.symlink_to(self.work, target_is_directory=True)
+        listing = self.record(self.root) + self.record(link / self.second.name)
+        with patch.object(subprocess, "check_output", return_value=listing):
+            report = storage.worktree_usage(self.root)
+        row = report["worktrees"][1]
+        self.assertTrue(row["exists"])
+        self.assertEqual(row["status"], "aliased")
+        self.assertNotIn("projects_bytes", row)
+
+    def test_unknown_existence_when_checkout_cannot_be_read(self):
+        with patch.object(subprocess, "check_output", return_value=self.record(self.root)), \
+                patch.object(Path, "lstat", side_effect=PermissionError):
+            row = storage.worktree_usage(self.root)["worktrees"][0]
+        self.assertEqual(row["status"], "unavailable")
+        self.assertIsNone(row["exists"])
+
+    def test_reparse_points_and_foreign_devices_are_partial(self):
+        film = self.put(self.root / "projects/film.mov")
+        original = Path.lstat
+        device = self.root.stat().st_dev
+        for dev, attributes in ((device, stat.FILE_ATTRIBUTE_REPARSE_POINT), (device + 1, 0)):
+            def metadata(path):
+                if path == film:
+                    return SimpleNamespace(st_mode=stat.S_IFREG, st_dev=dev,
+                                           st_file_attributes=attributes)
+                return original(path)
+
+            with patch.object(subprocess, "check_output", return_value=self.record(self.root)), \
+                    patch.object(Path, "lstat", metadata):
+                report = storage.worktree_usage(self.root)
+            self.assertEqual(report["worktrees"][0]["status"], "partial")
+            self.assertEqual(report["measured_bytes"], 0)
 
     @unittest.skipUnless(os.name == "posix", "requires symbolic links")
     def test_links_do_not_pull_in_other_directories(self):
@@ -103,12 +152,24 @@ class WorktreeStorage(unittest.TestCase):
         with patch.object(subprocess, "check_output", side_effect=FileNotFoundError), self.assertRaises(ValueError):
             storage.worktree_usage(self.root)
 
+    def test_cli_missing_git_fails_without_paths_or_traceback(self):
+        result = subprocess.run([sys.executable, storage.__file__, "worktrees"], cwd=self.root,
+                                env={**os.environ, "PATH": str(self.work / "empty")},
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot list worktrees", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn(str(self.root), result.stderr)
+
     @unittest.skipUnless(shutil.which("git"), "requires Git")
     def test_actual_linked_checkout_and_locked_worktree(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+
         def git(*args):
             subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                             "-c", "commit.gpgSign=false", "-c", "core.hooksPath=" + str(self.work / "none"),
-                            *args], cwd=self.root, capture_output=True, check=True)
+                            *args], cwd=self.root, env=env, capture_output=True, check=True)
 
         git("init")
         git("commit", "--allow-empty", "-m", "fixture")
@@ -116,7 +177,9 @@ class WorktreeStorage(unittest.TestCase):
         git("worktree", "lock", "--reason", "private fixture", str(self.second))
         film = self.put(self.second / "projects/test/film.mov")
         before = film.stat().st_mtime_ns
-        report = storage.worktree_usage(self.root)
+        with patch.dict(os.environ, {"GIT_DIR": str(self.work / "wrong-repository"),
+                                     "GIT_WORK_TREE": str(self.work / "wrong-worktree")}):
+            report = storage.worktree_usage(self.root)
         self.assertEqual(len(report["worktrees"]), 2)
         self.assertTrue(report["worktrees"][1]["locked"])
         self.assertEqual(report["measured_bytes"], allocated(film))

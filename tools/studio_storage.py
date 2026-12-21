@@ -263,6 +263,7 @@ def _registered(root):
         data = subprocess.check_output(
             ["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"],
             cwd=root, stderr=subprocess.PIPE,
+            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError("Cannot list worktrees. Run in a Git checkout with worktree -z support") from exc
@@ -280,14 +281,16 @@ def _registered(root):
     return entries
 
 
-def _tree_data(folder, registered, seen):
-    """Exclude nested checkouts. Return the bytes counted and a completeness flag."""
-    total = 0
+def _tree_data(folder, registered, seen, device):
+    """Count local files. Flag incomplete reads and separate nested checkouts."""
+    total = nested = 0
     complete = True
     pending = [folder]
     while pending:
         path = pending.pop()
         if path in registered:
+            nested += 1
+            complete = False
             continue
         try:
             info = path.lstat()
@@ -298,11 +301,14 @@ def _tree_data(folder, registered, seen):
         except OSError:
             complete = False
             continue
-        if stat.S_ISLNK(info.st_mode) or (
-            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-        ):
+        if stat.S_ISLNK(info.st_mode):
             if path == folder:
                 complete = False
+            continue
+        if info.st_dev != device or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            complete = False
             continue
         if stat.S_ISDIR(info.st_mode):
             try:
@@ -316,7 +322,7 @@ def _tree_data(folder, registered, seen):
             if key not in seen:
                 seen.add(key)
                 total += info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
-    return total, complete
+    return total, complete, nested
 
 
 def worktree_usage(root, details=False):
@@ -326,24 +332,33 @@ def worktree_usage(root, details=False):
     seen = set()
     for folder in sorted(entries, key=lambda p: (p != root, str(p))):
         flags = entries[folder]
-        row = dict(current=folder == root, locked=b"locked" in flags)
+        row = dict(current=folder == root, locked=b"locked" in flags,
+                   prunable=b"prunable" in flags, exists=None, status="unavailable")
         if details:
             row["path"] = str(folder)
         rows.append(row)
-        if b"bare" in flags or b"prunable" in flags:
-            row["status"] = "bare" if b"bare" in flags else "prunable"
-            continue
         try:
-            if folder.resolve(strict=True) != folder or not folder.is_dir():
-                row["status"] = "unavailable"
+            info = folder.lstat()
+            row["exists"] = True
+            if b"bare" in flags:
+                row["status"] = "bare"
                 continue
-        except (OSError, RuntimeError):
-            row["status"] = "unavailable"
+            if stat.S_ISLNK(info.st_mode) or folder.resolve(strict=True) != folder:
+                row["status"] = "aliased"
+                continue
+            if not stat.S_ISDIR(info.st_mode):
+                continue
+        except FileNotFoundError:
+            if row["exists"] is None:
+                row.update(exists=False, status="missing")
             continue
-        row["status"] = "measured"
+        except (OSError, RuntimeError):
+            continue
+        row.update(status="measured", nested_checkouts=0)
         for name in ("projects", "scratch"):
-            size, complete = _tree_data(folder / name, entries, seen)
+            size, complete, nested = _tree_data(folder / name, entries, seen, info.st_dev)
             row[name + "_bytes"] = size
+            row["nested_checkouts"] += nested
             if not complete:
                 row["status"] = "partial"
     total = sum(row.get(key, 0) for row in rows for key in ("projects_bytes", "scratch_bytes"))

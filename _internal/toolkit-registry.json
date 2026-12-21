@@ -1228,7 +1228,7 @@
     },
     "studio_storage": {
       "path": "tools/studio_storage.py",
-      "description": "Measure project and scratch storage across worktrees, verify private archives, compare test restores and review duplicate Unreal frames",
+      "description": "Audit local storage across worktrees, verify private archives, compare test restores and review duplicate Unreal frames",
       "usage": "uv run tools/studio_storage.py audit",
       "status": "experimental",
       "env": ["STUDIO_STORAGE_AUDIT", "STUDIO_SCRATCH_GIB", "STUDIO_FREE_GIB"]
