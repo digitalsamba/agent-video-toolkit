@@ -94,6 +94,13 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] Verified the private archive. All 68 files under the revision and share directories outside Python caches matched its inventory.
 - [ ] Review the wing beat and foot retraction at playback speed.
 
+## U18 Contact proof
+
+- [x] [Carry results](../../blender/discoveries/carry-shot.md) cover 240 frames of one take, two planted faults, one pose correction and a repeated build with the same digest.
+- [x] No rental, upload or wildlife work.
+- [ ] Watch the shot at playback speed.
+- [ ] Repeat on a second fitted body and in Unreal.
+
 ## Season One
 
 - [x] Completed eight 1080p24 follow ups. Checked the 60 second exports, audio and sampled frames. Saved an upload response and release timestamp for each.

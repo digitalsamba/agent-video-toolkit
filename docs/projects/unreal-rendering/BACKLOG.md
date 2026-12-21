@@ -100,6 +100,12 @@ DELIVERED. Review the eyes, neck, wings and foot contact in the U16 launch again
 
 See [matched results](../../unreal/discoveries/gannet.md). Fable preferred the revised takeoff in the final still comparison. The bird remains stylised.
 
+## U18  Contact proof
+
+DONE offline. A ten second shot of the existing test character picking up, carrying and setting down a mug. Detect a planted slip and a planted clip, correct one pose, preview it quickly and rebuild the same take. No GPU spend and no wildlife production.
+
+See [carry results](../../blender/discoveries/carry-shot.md). Made in local Blender, since there is no local Unreal installation. Moving the action into Unreal remains open, as does an owner review at playback speed.
+
 ## Season One
 
 SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.

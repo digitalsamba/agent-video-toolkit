@@ -2151,7 +2151,7 @@
     },
     "blender-studio": {
       "path": "examples/blender-studio/",
-      "description": "A fitted character hearing something as she reaches for tea. Compare neck motion, lens, light and timing in a persistent Blender session",
+      "description": "A fitted character hearing something as she reaches for tea. Compare neck motion, lens, light and timing in a persistent Blender session. Also a ten second carry between two stands, checked for slip, clipping and grip",
       "complexity": "intermediate",
       "created": "2026-12-14"
     },

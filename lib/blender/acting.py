@@ -473,14 +473,17 @@ def mug_handoffs(hand, table):
     # Before stepping visibility both copies have nonzero scale at the
     # midpoint. Read the hand's world turn without the shrinking scale.
     frame, sub = scene.frame_current, scene.frame_subframe
-    rest = table.location.copy(), table.rotation_euler.copy()
     poses = {}
     pour = next((child for child in hand.children if child.name.endswith("_pour")), hand)
     for mid in sorted(switches):
+        # The mug can stand somewhere else after a carry: read its rest on each side of the switch.
+        for near in (mid - .5, mid + .5):
+            scene.frame_set(int(near))
+            poses[near] = table.location.copy(), table.rotation_euler.copy()
+        standing = mid + .5 if table.scale.x > .5 else mid - .5
         scene.frame_set(math.floor(mid), subframe=.5)
         world = pour.matrix_world.copy()
-        poses[mid] = world.translation, world.to_euler("XYZ", rest[1])
-        poses[mid - .5] = poses[mid + .5] = rest
+        poses[mid] = world.translation, world.to_euler("XYZ", poses[standing][1])
     for fc in kit.fcurves(hand) + kit.fcurves(table):
         if fc.data_path != "scale":
             continue
@@ -521,6 +524,12 @@ def carry(p, ob, f: int, hand: str = "left", radius: float = 0.04):
     p.carry_spans.setdefault(s, []).append([f, 10 ** 9])
     p.carrying[s] = {"ob": ob, "wrist": Vector(wrist), "pole": pole, "lay": _carry_lay(p, s)}
     p.carried_all.append(p.carrying[s])
+
+
+def _stood_before(ob, f) -> bool:
+    """Whether a table copy was already in view on some key before frame f."""
+    return any(fc.data_path == "scale" and any(k.co.x < f and k.co.y > .5 for k in fc.keyframe_points)
+               for fc in kit.fcurves(ob))
 
 
 def put_down(p, ob_hand, ob_table, spot, f0: int, f1: int, hand: str = "left", lean: float = 9.0, rest=None):
@@ -611,9 +620,19 @@ def put_down(p, ob_hand, ob_table, spot, f0: int, f1: int, hand: str = "left", l
     key(ob_hand, "scale", f1 + 1, (0, 0, 0))
     sc.frame_set(f1)
     bpy.context.view_layer.update()
-    ob_table.location = spot
-    ob_table.rotation_euler = (ob_table.rotation_euler.x, ob_table.rotation_euler.y,
-                               ob_hand.matrix_world.to_euler().z if ob_hand.get("handle") else p.root.matrix_world.to_euler().z)
+    turn = (ob_table.rotation_euler.x, ob_table.rotation_euler.y,
+            ob_hand.matrix_world.to_euler().z if ob_hand.get("handle") else p.root.matrix_world.to_euler().z)
+    if _stood_before(ob_table, f1):
+        # (it was picked up from somewhere: it goes on standing there until then, and here only from now on)
+        for attr, value in (("location", spot), ("rotation_euler", turn)):
+            key(ob_table, attr, f1)
+            key(ob_table, attr, f1 + 1, value)
+        for fc in kit.fcurves(ob_table):
+            if fc.data_path in ("location", "rotation_euler"):
+                for point in fc.keyframe_points:
+                    point.interpolation = "CONSTANT"
+    else:
+        ob_table.location, ob_table.rotation_euler = spot, turn
     p.carrying.pop(s, None)
     key(ob_table, "scale", f1, (0, 0, 0))
     key(ob_table, "scale", f1 + 1, (1, 1, 1))
