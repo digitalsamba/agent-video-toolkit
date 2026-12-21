@@ -63,6 +63,7 @@ uv run tools/ideogram4.py --prompt "Thumbnail: 'SHIP FASTER' bold" --output thum
 | Atmospheric/abstract backgrounds, problem/solution illustrations, presenter backdrops | **FLUX.2** presets |
 | Finished graphic where typography is the design, thumbnails, quote cards, in-scene signage | **Ideogram 4** |
 | Edit an existing photo (clothing, reframe, style, background) | **image_edit** (neither generator edits) |
+| A run of pictures that must hold one painted look (storyboards from a style frame) | **FLUX.2** with the frame as `--input`; see [Storyboards that hold one look](series.md#storyboards-that-hold-one-look) |
 
 Ideogram 4 chains with the processors like any generator: `ideogram4 → upscale.py` (crisp 4K),
 `ideogram4 → ltx2.py --input` (animate the still), or drop the PNG straight into Remotion `<Img>`.
