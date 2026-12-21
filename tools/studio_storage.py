@@ -199,6 +199,43 @@ def restore(folder, target, full_copy=False):
     return dict(project=name, restored=len(entries), destination=str(target))
 
 
+def _project_manifest(folder):
+    """Fingerprint ordinary files in a stopped, trusted production folder."""
+    if not folder.is_dir() or folder.resolve(strict=True) != folder:
+        raise ValueError(f"Choose a project directory without links: {folder}")
+    manifest = {p.relative_to(folder).as_posix(): fingerprint(p) for p in files(folder)}
+    if not manifest:
+        raise ValueError(f"No project files: {folder}")
+    return manifest
+
+
+def retirement_check(live, restored):
+    """Compare a working project and a test restore. Never authorise removal."""
+    live, restored = (p.expanduser().absolute() for p in (live, restored))
+    if live.is_relative_to(restored) or restored.is_relative_to(live):
+        raise ValueError("Choose separate, non-overlapping project directories")
+
+    left = _project_manifest(live)
+    right = _project_manifest(restored)
+    if {v[:2] for v in left.values()}.intersection(v[:2] for v in right.values()):
+        raise ValueError("The live project and restore share files. Make an independent restore")
+
+    common = left.keys() & right.keys()
+    changed = [
+        key for key in sorted(common)
+        if left[key][2] != right[key][2]
+        or digest(regular(live / key)) != digest(regular(restored / key))
+    ]
+    if left != _project_manifest(live) or right != _project_manifest(restored):
+        raise ValueError("Files changed during comparison. Stop writers and retry")
+
+    live_only = sorted(left.keys() - right.keys())
+    restored_only = sorted(right.keys() - left.keys())
+    return dict(live=str(live), restored=str(restored), matched_files=len(common) - len(changed),
+                only_in_live=live_only, only_in_restore=restored_only, different_contents=changed,
+                project_files_match=not (live_only or restored_only or changed))
+
+
 def usage(folder, seen):
     total = 0
     if not folder.is_dir() or folder.is_symlink() or folder.resolve() != folder:
@@ -421,6 +458,9 @@ def main():
     recover.add_argument("archive", type=Path)
     recover.add_argument("destination", type=Path)
     recover.add_argument("--full-copy", action="store_true")
+    compare = sub.add_parser("retirement-check", help="Compare project files with a fresh restore")
+    compare.add_argument("live", type=Path)
+    compare.add_argument("restored", type=Path)
     for op in ("verify", "duplicates", "cleanup"):
         command = sub.add_parser(op)
         command.add_argument("archive", type=Path)
@@ -431,6 +471,8 @@ def main():
     args = parser.parse_args()
     if args.op == "audit":
         return audit(ROOT, args.scratch_gib, args.free_gib)
+    if args.op == "retirement-check":
+        return retirement_check(args.live, args.restored)
     if args.op == "archive":
         return archive(ROOT, args.base.expanduser().absolute(), args.project, args.full_copy)
     folder = args.archive.expanduser().absolute()
@@ -451,6 +493,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main(), indent=2))
+        report = main()
+        print(json.dumps(report, indent=2))
+        if report.get("project_files_match") is False:
+            sys.exit(1)
     except (OSError, RuntimeError, ValueError, KeyError) as exc:
         sys.exit(f"Storage check failed: {exc}")

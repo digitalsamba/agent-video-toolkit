@@ -1228,7 +1228,7 @@
     },
     "studio_storage": {
       "path": "tools/studio_storage.py",
-      "description": "Audit local studio storage, create and verify private archives and review duplicate Unreal render frames",
+      "description": "Audit local storage, verify private archives, compare a test restore with live project files and review duplicate Unreal frames",
       "usage": "uv run tools/studio_storage.py audit",
       "status": "experimental",
       "env": ["STUDIO_STORAGE_AUDIT", "STUDIO_SCRATCH_GIB", "STUDIO_FREE_GIB"]

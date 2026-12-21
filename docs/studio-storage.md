@@ -67,6 +67,48 @@ The default project is `projects/unreal-studio`. Its archive also covers the man
 
 Restore creates a new production folder. Review the archived scratch records separately. Never revive stale sessions or blindly replace a newer ledger. Before any new spending, reconcile live provider state and restore the correct private budget history. For editable takes use the [Unreal snapshot procedure](unreal/discoveries/portable-replay.md).
 
+## Retire a project
+
+At sign-off, keep the approved films, editable sources, original media, permissions,
+receipts and decisions. List dependencies outside the project. Another film may still
+load a rig or voice from this folder. Give each finished version one verified archive
+and record its ID privately. Add later work to a new version or a documented supplement.
+Check the supplement during recovery too.
+
+**Test recovery against the live files.** Archive verification checks what was saved.
+It can succeed even when a newer film is missing. In one checkout a test restore matched
+9,348 files but missed a later movie. Restoring the supplement closed the gap.
+
+Stop writers. Use the archive and restore steps above with a fresh destination outside
+the checkout. Run this read-only check on the two project folders. Keep the report private.
+
+```sh
+uv run tools/studio_storage.py retirement-check "$LIVE_PROJECT" "$RESTORED_PROJECT"
+```
+
+A match requires exit 0 and `project_files_match` set to true. A mismatch returns a
+nonzero exit and lists files found only on one side or with different contents. Treat any
+error as an incomplete check. Use ordinary directories without links. The check compares
+relative file paths and bytes. It skips empty directories and does not check permissions,
+timestamps, external dependencies or scratch space. Play the restored films, reopen
+the edit and check the independent backup before releasing a working copy.
+
+**Review working files separately.** Run the audit in the checkout you intend to retire.
+Keep unique renders, unfinished saves and any material needed to rebuild a scene. Review
+old drafts, generated bundles and caches with the owner. Stop the editor and check the
+stage locks before touching generated data. Use the [frame review](#review-retention)
+for numbered renders and [check shared disk space](blender/discoveries/shared-storage.md)
+before estimating savings on macOS. A match in a history inventory alone does not put a
+frame in the cleanup plan. Use the verified archive of that production version.
+
+**Retire the checkout last.** Confirm the commits are preserved and check
+`git status --short --ignored` in the old worktree. Inspect ignored directories, including
+scratch, and check for other users of those paths. Save the exact cleanup plan and
+recovery instructions privately. Get approval for the specific removals. Use
+`git worktree remove` from another checkout only when the old worktree is idle and
+everything needed has a verified recovery path. Stop if Git refuses. Recheck the
+retained files and record the space recovered.
+
 ## Review retention
 
 ```sh
