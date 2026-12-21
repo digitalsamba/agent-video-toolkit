@@ -59,41 +59,77 @@ with missing targets. One project and its sibling pinned different Remotion
 versions. A sixth project had a working link, but the installed version differed
 from the one in the lockfile.
 
+### Record dependencies before cleanup
+
 From the toolkit root on macOS or Linux, list direct links in `projects/*/node_modules`.
-Run this in each relevant checkout. Keep the output private.
+Run this in each relevant checkout. Keep paths and command output private.
 
 ```sh
-find projects -mindepth 2 -maxdepth 2 -name node_modules -type l -exec ls -ld {} +
+test -d projects && test ! -L projects &&
+  find projects -mindepth 2 -maxdepth 2 -name node_modules -type l -exec ls -ld {} +
 ```
 
+Check the exit status. Stop on failure, including a linked `projects` directory.
 This lists broken links too. Resolve relative targets from the directory containing
-the link. Check linked project roots, nested projects, workspaces and other consumers
-separately. Stop if the listing fails. For each working link, record the installed
-version before changing anything. From the consumer's project directory, run the
-`node` command below. Keep the existing installation if you still need to reproduce
-a build and the versions disagree.
+the link. **An empty list cannot rule out other consumers.** Check linked project
+roots, nested projects, workspaces, individual package links, `file:` dependencies
+and lockfile entries with `"link": true`. Node can load a package from a parent
+directory or through `NODE_PATH`.
 
-For each standalone npm project, keep its `package.json` and matching
-`package-lock.json`. Prefer the project's own lockfile. If only a sibling has one,
-compare both sets of dependencies, including development packages and exact
-Remotion versions. Check registry and install settings too. Investigate any
-mismatch before using that lockfile.
-
-For a standalone project with trusted registry packages, test each consumer in a
-**fresh private directory outside the checkout**. Copy in only its manifest and
-the candidate lockfile. Run these commands there, one at a time. Stop on any error.
-Running `npm ci` in a working project can remove an existing installation.
+Record these results from each consumer's project directory before changing anything.
+The two Node commands show the resolved entry point and the local package version.
 
 ```sh
-npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-npm ls --depth=0
+node -v
+npm -v
+node -p "require.resolve('remotion')"
 node -p "require('./node_modules/remotion/package.json').version"
+npm ls --all
 ```
 
-Compare the installed version with the project's pinned version. Keep the
-tested lockfile with the project and record its source. This test skips install
-scripts and checks package resolution only. Verify a real build separately.
-Review the affected projects and get approval before removing any shared folder.
+Check the resolved path against the folder under review. Use `pwd -P` inside that
+folder to see its physical path. If resolution fails or the local copy is missing,
+keep the project for investigation. Record missing or invalid packages. Keep any
+installation needed to reproduce a build.
+
+### Test a lockfile separately
+
+For a standalone project with trusted registry packages, prefer the project's own
+`package-lock.json`. If only a sibling has one, first compare dependencies, development
+packages and exact version pins. Match Node and npm versions. Review relevant
+`.npmrc` keys privately and reproduce registry and dependency settings, including
+peer dependency flags. Keep tokens out of copies, commands and reports.
+
+Run this whole block from the consumer directory. Set `lock` to the candidate file.
+It creates a fresh private directory under `/tmp`. Never run the install line on its
+own in a working project. It can remove an existing installation used by others.
+
+```sh
+(
+  set -e
+  lock=package-lock.json
+  trial=$(mktemp -d /tmp/remotion-check.XXXXXXXX)
+  printf 'Private test directory %s\n' "$trial"
+  cp package.json "$trial/package.json"
+  cp "$lock" "$trial/package-lock.json"
+  cd "$trial"
+  test ! -e node_modules && test ! -L node_modules || exit 1
+  npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+  npm ls --all
+  node -p "require.resolve('remotion')"
+  node -p "require('./node_modules/remotion/package.json').version"
+)
+```
+
+Stop on any error. Confirm resolution stays in the test directory. Inspect
+`remotion` and every `@remotion/*` package throughout the tree. Investigate duplicate
+installations and version differences. Compare with the exact pins in `package.json`
+and with the original installation. Keep the tested lockfile with the project and
+record its source. Remove only your own temporary copy after the check.
+
+This test skips install scripts and checks package resolution only. Verify a real
+build separately. Review the affected projects and get approval before removing
+any shared folder.
 
 ## Check a Remotion bundle before clearing it
 
