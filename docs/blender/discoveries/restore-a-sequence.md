@@ -103,22 +103,27 @@ had separate acceptance checks.
    If a review folder used links to select takes, check the recorded
    mapping to the original source paths. Several takes may have the same
    frame numbers. Keep conflicting copies separate.
-4. Restore to a new private directory. Reject unexpected paths and links
-   in incoming files. Compare each restored file with its original digest.
-   Reconstruct the project there using verified copies of the surviving
-   files. Recreate only known internal links after checking their targets
-   stay inside the restore directory.
+4. Restore to a new private directory. Reject unexpected paths, symbolic
+   links and files with a link count other than one. Compare each restored
+   file with its original digest. Reconstruct the project there using verified
+   copies of the surviving files. Recreate only known internal links after
+   checking their targets stay inside the restore directory.
 5. Confirm the original verifier resolves every inventory path inside the
    restore directory. Stop if it reads from the working project, a backup
    or another copy. Run the original delivery check on the reconstruction.
    Keep gaps visible. Give a new render or a frame decoded from a movie
    its own record if its bytes differ.
 6. Return only recorded files whose destination paths are still absent.
-   Check the physical parent directories and use exclusive creation to
-   prevent overwrites. Stop and report conflicts to the owner. Verify each
-   returned file's hash in place and repeat the original delivery check
-   on the working project. Confirm a fresh backup contains the restored
-   files before releasing the private recovery copy.
+   Check the physical parent directories. Recreate only missing directories
+   on recorded paths. Prepare and verify each file in private staging on
+   the same volume. Install it atomically without replacement. On POSIX,
+   `link()` can create the new name exclusively. Remove the staging name
+   after verifying the installed file. Stop and report any conflict or
+   failed check to the owner.
+7. Verify each returned file's hash in place and repeat the original delivery
+   check on the working project. Once it passes, the owner can resume
+   writers and sync. Confirm a fresh backup contains the restored files
+   before releasing the independent recovery copy.
 
 ## Check the remote copy
 
