@@ -2,6 +2,33 @@
 
 Run `uv run tools/studio_storage.py audit` at handoff and before retiring a worktree. This is a local filesystem tool. It starts no editors and makes no provider calls.
 
+## Locate work in other checkouts
+
+A local audit sees only the current checkout. In one storage review an editor's data
+folder held a second checkout with over 30 GiB of project and scratch files. The
+session logs accounted for a much smaller share. Before clearing application data,
+run this from a trusted toolkit checkout.
+
+```sh
+uv run tools/studio_storage.py worktrees
+```
+
+Add `--details` to see private paths locally. The command asks Git for registered
+worktrees, then reads filesystem metadata under each one's `projects/` and `scratch/`.
+It starts no editors, takes no stage locks and removes nothing. It does not search for
+other repositories, application caches or archives outside these folders.
+
+- The current checkout comes first. Each file counts once by device and inode. Hard links
+  count toward the first tree that contains the file. A nested checkout has its own row.
+- The total estimates storage across the measured directories. Shared APFS blocks can
+  appear more than once. Use [the Mac storage check](blender/discoveries/shared-storage.md)
+  before estimating what removal might free.
+- Links are skipped. A linked data root or a read failure marks a row partial.
+  Unavailable, bare and prunable entries have no byte estimate. Git's locked flag
+  describes the worktree. Check for running processes separately.
+- A large or detached worktree can contain the only copy of a film. Follow the
+  [retirement checks](#retire-a-project) before removing it.
+
 ## What survives
 
 | Event | Behaviour |

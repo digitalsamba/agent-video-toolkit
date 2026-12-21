@@ -131,7 +131,7 @@ Keep private decisions with the project. Promote repeatable lessons to tests, he
 
 ## Local studio storage
 
-For Unreal and Blender studio sessions, run `uv run tools/studio_storage.py audit` at handoff. Keep the latest verified archive ID in private continuity notes. At project sign-off, [test a fresh restore against the live project](docs/studio-storage.md#retire-a-project). Report counts only. Review ignored work and shared dependencies before retiring a worktree. Review duplicate plans with the user before deleting any files.
+For Unreal and Blender studio sessions, run `uv run tools/studio_storage.py audit` at handoff. Run `uv run tools/studio_storage.py worktrees` to locate large project and scratch folders in other checkouts. Keep the latest verified archive ID in private continuity notes. At project sign-off, [test a fresh restore against the live project](docs/studio-storage.md#retire-a-project). Report counts only. Review ignored work and shared dependencies before retiring a worktree. Review duplicate plans with the user before deleting any files.
 
 ## Unreal Engine (experimental)
 

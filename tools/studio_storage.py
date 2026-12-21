@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -256,6 +257,99 @@ def retirement_check(live, restored, *supplements, details=False):
     return report
 
 
+def _registered(root):
+    """Ask the current repository only. Preserve unusual path characters and lock flags."""
+    try:
+        data = subprocess.check_output(
+            ["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"],
+            cwd=root, stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError("Cannot list worktrees. Run in a Git checkout with worktree -z support") from exc
+    entries = {}
+    for record in data.split(b"\0\0"):
+        if not record:
+            continue
+        first, *rest = record.split(b"\0")
+        folder = Path(os.fsdecode(first.removeprefix(b"worktree ")))
+        if not first.startswith(b"worktree ") or not folder.is_absolute():
+            raise ValueError("Unexpected Git worktree record")
+        entries[folder] = {field.partition(b" ")[0] for field in rest}
+    if root not in entries:
+        raise ValueError("The toolkit directory is not a registered worktree")
+    return entries
+
+
+def _tree_data(folder, registered, seen):
+    """Exclude nested checkouts. Return the bytes counted and a completeness flag."""
+    total = 0
+    complete = True
+    pending = [folder]
+    while pending:
+        path = pending.pop()
+        if path in registered:
+            continue
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            if path != folder:
+                complete = False
+            continue
+        except OSError:
+            complete = False
+            continue
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            if path == folder:
+                complete = False
+            continue
+        if stat.S_ISDIR(info.st_mode):
+            try:
+                pending.extend(path.iterdir())
+            except OSError:
+                complete = False
+        elif path == folder:
+            complete = False
+        elif stat.S_ISREG(info.st_mode):
+            key = info.st_dev, info.st_ino
+            if key not in seen:
+                seen.add(key)
+                total += info.st_blocks * 512 if hasattr(info, "st_blocks") else info.st_size
+    return total, complete
+
+
+def worktree_usage(root, details=False):
+    """Count project and scratch data in registered checkouts, current one first."""
+    entries = _registered(root)
+    rows = []
+    seen = set()
+    for folder in sorted(entries, key=lambda p: (p != root, str(p))):
+        flags = entries[folder]
+        row = dict(current=folder == root, locked=b"locked" in flags)
+        if details:
+            row["path"] = str(folder)
+        rows.append(row)
+        if b"bare" in flags or b"prunable" in flags:
+            row["status"] = "bare" if b"bare" in flags else "prunable"
+            continue
+        try:
+            if folder.resolve(strict=True) != folder or not folder.is_dir():
+                row["status"] = "unavailable"
+                continue
+        except (OSError, RuntimeError):
+            row["status"] = "unavailable"
+            continue
+        row["status"] = "measured"
+        for name in ("projects", "scratch"):
+            size, complete = _tree_data(folder / name, entries, seen)
+            row[name + "_bytes"] = size
+            if not complete:
+                row["status"] = "partial"
+    total = sum(row.get(key, 0) for row in rows for key in ("projects_bytes", "scratch_bytes"))
+    return dict(worktrees=rows, measured_bytes=total)
+
+
 def usage(folder, seen):
     total = 0
     if not folder.is_dir() or folder.is_symlink() or folder.resolve() != folder:
@@ -467,6 +561,8 @@ def apply_plan(root, folder, days, approved):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="op", required=True)
+    worktrees = sub.add_parser("worktrees", help="Count local data across registered Git worktrees")
+    worktrees.add_argument("--details", action="store_true", help="Include private worktree paths")
     check = sub.add_parser("audit")
     check.add_argument("--scratch-gib", type=float, default=os.getenv("STUDIO_SCRATCH_GIB", "10"))
     check.add_argument("--free-gib", type=float, default=os.getenv("STUDIO_FREE_GIB", "50"))
@@ -491,6 +587,8 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--approve", metavar="REVIEWED_SHA256")
     args = parser.parse_args()
+    if args.op == "worktrees":
+        return worktree_usage(ROOT, args.details)
     if args.op == "audit":
         return audit(ROOT, args.scratch_gib, args.free_gib)
     if args.op == "retirement-check":
