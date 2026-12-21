@@ -10,9 +10,9 @@
       "status": "stable",
       "upstream": "https://github.com/remotion-dev/skills",
       "created": "2026-02-19",
-      "updated": "2026-12-15",
+      "updated": "2026-12-21",
       "upstreamPath": "skills/remotion-best-practices",
-      "upstreamVersion": "4.0.550"
+      "upstreamVersion": "4.0.551"
     },
     "remotion": {
       "path": ".claude/skills/remotion/",
@@ -1231,7 +1231,11 @@
       "description": "Audit local storage, measure projects across worktrees, verify private archives, compare test restores and review duplicate Unreal frames",
       "usage": "uv run tools/studio_storage.py audit",
       "status": "experimental",
-      "env": ["STUDIO_STORAGE_AUDIT", "STUDIO_SCRATCH_GIB", "STUDIO_FREE_GIB"]
+      "env": [
+        "STUDIO_STORAGE_AUDIT",
+        "STUDIO_SCRATCH_GIB",
+        "STUDIO_FREE_GIB"
+      ]
     },
     "unreal": {
       "path": "tools/unreal_controller.py",
@@ -1268,7 +1272,9 @@
       "description": "Quote a Runpod editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
       "usage": "uv run tools/unreal_cloud.py quote",
       "status": "experimental",
-      "env": ["RUNPOD_API_KEY"]
+      "env": [
+        "RUNPOD_API_KEY"
+      ]
     },
     "unreal_benchmark": {
       "path": "tools/unreal_benchmark.py",
