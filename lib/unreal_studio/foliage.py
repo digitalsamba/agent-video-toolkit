@@ -1,0 +1,105 @@
+"""Place scanned trees and ground plants in an editor stage, with wind that reaches the render.
+
+The first half is plain Python and runs on the laptop. The second half needs the editor.
+"""
+
+import io
+from pathlib import Path
+import tarfile
+
+
+def unreal_row(position, rotation, scale):
+    """Turn a right-handed, Z up placement in metres into centimetres and Unreal axes.
+
+    rotation is a 3 by 3 matrix as rows. Unreal mirrors Y, and so does its FBX import, so the
+    mirror goes on both sides of the rotation. Returns position, forward, right, up and scale.
+    """
+    axes = [
+        rotation[r][k] * (-1 if (r == 1) != (k == 1) else 1)
+        for k in range(3) for r in range(3)
+    ]
+    x, y, z = position
+    return [x * 100, -y * 100, z * 100, *axes, *scale]
+
+
+def pack(folder, archive):
+    """Tar a folder of assets without links or the ._ files that macOS tar slips in.
+
+    The editor tries to import those ._ files as pictures and meshes, and the batch fails.
+    """
+    folder = Path(folder)
+    names = []
+    with tarfile.open(archive, "w") as tar:
+        for path in sorted(folder.rglob("*")):
+            if path.is_symlink():
+                raise ValueError("Copy linked assets into the folder first")
+            if not path.is_file() or path.name.startswith("."):
+                continue
+            data = path.read_bytes()
+            entry = tarfile.TarInfo(path.relative_to(folder).as_posix())
+            entry.size = len(data)
+            tar.addfile(entry, io.BytesIO(data))
+            names.append(entry.name)
+    return names
+
+
+def transform(ue, row):
+    axes = [ue.Vector(*row[i:i + 3]) for i in (3, 6, 9)]
+    return ue.Transform(
+        location=ue.Vector(*row[:3]),
+        rotation=ue.MathLibrary.make_rotation_from_axes(*axes),
+        scale=ue.Vector(*row[12:15]),
+    )
+
+
+def instances(ue, actors, cls, label):
+    """Spawn an actor that carries one instanced component, and return the component."""
+    actor = actors.spawn_actor_from_class(ue.StaticMeshActor, ue.Vector(0, 0, 0))
+    actor.set_actor_label(label)
+    actor.root_component.set_mobility(ue.ComponentMobility.MOVABLE)
+    system = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)
+    parent = system.k2_gather_subobject_data_for_instance(actor)[0]
+    _, reason = system.add_new_subobject(
+        ue.AddNewSubobjectParams(parent_handle=parent, new_class=cls, blueprint_context=None)
+    )
+    component = actor.get_component_by_class(cls)
+    if component is None:
+        raise RuntimeError(f"No instanced component: {reason}")
+    return component
+
+
+def trees(ue, actors, asset, mesh_path, rows, label):
+    """Place Nanite foliage trees that Dynamic Wind can move. Plain mesh actors stay still."""
+    mesh = ue.load_asset(mesh_path)
+    if mesh is None:
+        raise RuntimeError("Missing tree mesh")
+    component = instances(ue, actors, ue.InstancedSkinnedMeshComponent, label)
+    component.set_skinned_asset_and_update(mesh)
+    wind = "/Game/" + label + "_Wind"
+    if not asset.does_asset_exist(wind):
+        ue.AssetToolsHelpers.get_asset_tools().create_asset(
+            label + "_Wind", "/Game", ue.DynamicWindData, ue.DynamicWindDataFactory()
+        )
+    component.set_editor_property("transform_provider", ue.load_asset(wind))
+    for row in rows:
+        component.add_instance(transform(ue, row), 0, True)
+    return component
+
+
+def set_wind(ue, world, direction, speed, amplitude=1.0):
+    """Set the wind in one world. Movie Render Queue plays a copy, so call this on that copy too.
+
+    get_editor_subsystem(UnrealEditorSubsystem).get_game_world() returns the copy while it plays.
+    """
+    values = ue.DynamicWindParameters()
+    values.set_editor_property("wind_direction", ue.Vector(*direction))
+    values.set_editor_property("wind_speed", float(speed))
+    values.set_editor_property("wind_amplitude", float(amplitude))
+    prefix = world.get_path_name() + ":"
+    found = [
+        s for s in ue.ObjectIterator(ue.DynamicWindSubsystem)
+        if s.get_path_name().startswith(prefix)
+    ]
+    if len(found) != 1:
+        raise RuntimeError("Expected one wind subsystem in this world")
+    found[0].update_wind_parameters(values)

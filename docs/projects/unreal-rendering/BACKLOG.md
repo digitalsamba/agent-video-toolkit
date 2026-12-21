@@ -106,6 +106,12 @@ DONE offline. A ten second shot of the existing test character picking up, carry
 
 See [carry results](../../blender/discoveries/carry-shot.md). Made in local Blender, since there is no local Unreal installation. Moving the action into Unreal remains open, as does an owner review at playback speed.
 
+## U19  Oak wood
+
+DELIVERED. One ten second 4K shot of an oak wood at dawn, all rendered in Unreal, to show what a short rental can do. USD 2 ceiling and at most two sessions. One was used.
+
+See [Oak wood](../../unreal/discoveries/oak-wood.md) for timings, failures and limits. Deeper bark on near trunks, steadier sun shafts and sound remain open.
+
 ## Season One
 
 SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.
