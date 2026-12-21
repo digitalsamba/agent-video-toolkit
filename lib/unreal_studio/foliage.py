@@ -4,8 +4,10 @@ The first half is plain Python and runs on the laptop. The second half needs the
 """
 
 import io
+import os
 from pathlib import Path
 import tarfile
+import tempfile
 
 
 def unreal_row(position, rotation, scale):
@@ -33,20 +35,27 @@ def pack(folder, archive):
     if archive.resolve().is_relative_to(folder.resolve()):
         raise ValueError("Write the archive outside the asset folder")
     names = []
-    with tarfile.open(archive, "w") as tar:
-        for path in sorted(folder.rglob("*")):
-            inside = path.relative_to(folder)
-            if any(part.startswith(".") for part in inside.parts):
-                continue
-            if path.is_symlink():
-                raise ValueError("Copy linked assets into the folder first")
-            if not path.is_file():
-                continue
-            data = path.read_bytes()
-            entry = tarfile.TarInfo(inside.as_posix())
-            entry.size = len(data)
-            tar.addfile(entry, io.BytesIO(data))
-            names.append(entry.name)
+    handle, draft = tempfile.mkstemp(dir=archive.parent, prefix=archive.name, suffix=".part")
+    try:
+        with open(handle, "wb") as target, tarfile.open(fileobj=target, mode="w") as tar:
+            for path in sorted(folder.rglob("*")):
+                inside = path.relative_to(folder)
+                if any(part.startswith(".") for part in inside.parts):
+                    continue
+                if path.is_symlink():
+                    raise ValueError("Copy linked assets into the folder first")
+                if not path.is_file():
+                    continue
+                data = path.read_bytes()
+                entry = tarfile.TarInfo(inside.as_posix())
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+                names.append(entry.name)
+        # A failed run leaves the last good archive alone.
+        os.replace(draft, archive)
+    except BaseException:
+        os.unlink(draft)
+        raise
     return names
 
 

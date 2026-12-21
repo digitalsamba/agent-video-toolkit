@@ -1,4 +1,5 @@
 import math
+import os
 from pathlib import Path
 import sys
 import tarfile
@@ -49,6 +50,21 @@ class FoliageTest(unittest.TestCase):
                 return
             with self.assertRaises(ValueError):
                 foliage.pack(root, out)
+            self.assertEqual(out.read_bytes(), before)
+            self.assertEqual(list(Path(tmp).glob("*.part")), [])
+
+    def test_pack_never_writes_through_a_hard_link_to_an_asset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "pack"
+            root.mkdir()
+            (root / "fern.fbx").write_bytes(b"fern")
+            out = Path(tmp) / "pack.tar"
+            try:
+                os.link(root / "fern.fbx", out)
+            except OSError:
+                self.skipTest("No hard links here")
+            foliage.pack(root, out)
+            self.assertEqual((root / "fern.fbx").read_bytes(), b"fern")
 
     def test_wind_goes_to_the_world_that_is_rendering(self):
         def thing(path):
