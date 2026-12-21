@@ -101,19 +101,29 @@ packages and exact version pins. Match Node and npm versions. Review relevant
 peer dependency flags. Keep tokens out of copies, commands and reports.
 
 Run this whole block from the consumer directory. Set `lock` to the candidate file.
-It creates a fresh private directory under `/tmp`. Never run the install line on its
-own in a working project. It can remove an existing installation used by others.
+Use this only for registry dependencies with a lockfile that lists `packages`.
+Stop if either file names a local dependency or a workspace. The block creates
+a private directory under `/tmp` and prints its physical path. Never run the install
+line alone in a working project. It can remove an installation used by others.
 
 ```sh
 (
   set -e
+  unset NODE_PATH
   lock=package-lock.json
   trial=$(mktemp -d /tmp/remotion-check.XXXXXXXX)
-  printf 'Private test directory %s\n' "$trial"
+  printf 'Private test directory %s\n' "$(cd "$trial" && pwd -P)"
   cp package.json "$trial/package.json"
   cp "$lock" "$trial/package-lock.json"
   cd "$trial"
   test ! -e node_modules && test ! -L node_modules || exit 1
+  node -e '
+    const project = require("./package.json")
+    const lock = require("./package-lock.json")
+    const data = JSON.stringify([project, lock])
+    if (project.workspaces || !lock.packages ||
+        /"link":true|"(file|link|workspace):/i.test(data)) process.exit(1)
+  '
   npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
   npm ls --all
   node -p "require.resolve('remotion')"
