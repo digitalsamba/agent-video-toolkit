@@ -210,11 +210,15 @@ def generate_audio(
                 return {"success": False, "error": "ref_text is required for voice cloning"}
 
             ref_audio_url, ref_r2_key = upload_to_storage(ref_audio, "qwen3-tts/input")
+            ref_audio_b64 = None
             if not ref_audio_url:
-                return {"success": False, "error": "Failed to upload reference audio"}
+                # Free upload hosts are down or R2 is not set up: send the (small) sample inline
+                if Path(ref_audio).stat().st_size > 3_000_000:
+                    return {"success": False, "error": "Failed to upload reference audio"}
+                ref_audio_b64 = base64.b64encode(Path(ref_audio).read_bytes()).decode()
             if ref_r2_key:
                 r2_keys_to_cleanup.append(ref_r2_key)
-            else:
+            elif ref_audio_url:
                 # no bucket of your own: the recording went to a public temporary file host
                 print(
                     "Warning: the voice recording was uploaded to a public temporary file host, because no R2\n"
@@ -243,7 +247,10 @@ def generate_audio(
         }
 
         if mode == "clone":
-            payload["input"]["ref_audio_url"] = ref_audio_url
+            if ref_audio_url:
+                payload["input"]["ref_audio_url"] = ref_audio_url
+            else:
+                payload["input"]["ref_audio_base64"] = ref_audio_b64
             payload["input"]["ref_text"] = ref_text
         elif mode == "voice_design":
             payload["input"]["instruct"] = design_instruct

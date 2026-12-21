@@ -441,7 +441,7 @@ def cloud_project_number(client_secrets: Optional[str]) -> Optional[str]:
     from config import get_youtube_client_secrets_file
     path = client_secrets or get_youtube_client_secrets_file()
     try:
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         cid = (data.get("installed") or data.get("web") or {}).get("client_id", "")
     except (OSError, ValueError, TypeError):
         return None
@@ -693,8 +693,10 @@ def add_to_playlist(youtube, video_id: str, playlist_id: str) -> bool:
 def read_description(args) -> str:
     if args.description_file:
         if args.description_file == "-":
-            return sys.stdin.read()
-        return Path(args.description_file).read_text()
+            return sys.stdin.buffer.read().decode("utf-8-sig")
+        # UTF-8 whatever the OS codepage (Windows read German umlauts as mojibake);
+        # -sig drops the BOM PowerShell's Out-File writes.
+        return Path(args.description_file).read_text(encoding="utf-8-sig")
     return args.description or ""
 
 
