@@ -202,38 +202,54 @@ def restore(folder, target, full_copy=False):
 def _project_manifest(folder):
     """Fingerprint ordinary files in a stopped, trusted production folder."""
     if not folder.is_dir() or folder.resolve(strict=True) != folder:
-        raise ValueError(f"Choose a project directory without links: {folder}")
+        raise ValueError(f"Use a real directory with no linked ancestors: {folder}")
     manifest = {p.relative_to(folder).as_posix(): fingerprint(p) for p in files(folder)}
     if not manifest:
         raise ValueError(f"No project files: {folder}")
     return manifest
 
 
-def retirement_check(live, restored):
-    """Compare a working project and a test restore. Never authorise removal."""
-    live, restored = (p.expanduser().absolute() for p in (live, restored))
-    if live.is_relative_to(restored) or restored.is_relative_to(live):
-        raise ValueError("Choose separate, non-overlapping project directories")
+def retirement_check(live, restored, *supplements, details=False):
+    """Compare project files with independent restores. Never authorise removal."""
+    roots = [p.expanduser().absolute() for p in (live, restored, *supplements)]
+    manifests = []
+    inodes = set()
+    for i, folder in enumerate(roots):
+        if any(folder.is_relative_to(p) or p.is_relative_to(folder) for p in roots[:i]):
+            raise ValueError("Choose separate, non-overlapping project directories")
+        inventory = _project_manifest(folder)
+        identities = {fp[:2] for fp in inventory.values()}
+        if not inodes.isdisjoint(identities):
+            raise ValueError("Project directories share files. Make independent restores")
+        inodes.update(identities)
+        manifests.append(inventory)
 
-    left = _project_manifest(live)
-    right = _project_manifest(restored)
-    if {v[:2] for v in left.values()}.intersection(v[:2] for v in right.values()):
-        raise ValueError("The live project and restore share files. Make an independent restore")
+    # Hash each root separately. A conflicting supplement must never mask a stale file.
+    original = {}
+    recovered = {}
+    conflicts = set()
+    for index, (folder, manifest) in enumerate(zip(roots, manifests)):
+        for key in manifest:
+            sha = digest(regular(folder / key))
+            if index == 0:
+                original[key] = sha
+            elif recovered.setdefault(key, sha) != sha:
+                conflicts.add(key)
 
-    common = left.keys() & right.keys()
-    changed = [
-        key for key in sorted(common)
-        if left[key][2] != right[key][2]
-        or digest(regular(live / key)) != digest(regular(restored / key))
-    ]
-    if left != _project_manifest(live) or right != _project_manifest(restored):
+    if any(_project_manifest(folder) != before for folder, before in zip(roots, manifests)):
         raise ValueError("Files changed during comparison. Stop writers and retry")
 
-    live_only = sorted(left.keys() - right.keys())
-    restored_only = sorted(right.keys() - left.keys())
-    return dict(live=str(live), restored=str(restored), matched_files=len(common) - len(changed),
-                only_in_live=live_only, only_in_restore=restored_only, different_contents=changed,
-                project_files_match=not (live_only or restored_only or changed))
+    common = (original.keys() & recovered.keys()) - conflicts
+    changed = {key for key in common if original[key] != recovered[key]}
+    issues = dict(only_in_live=sorted(original.keys() - recovered.keys()),
+                  only_in_restore=sorted(recovered.keys() - original.keys()),
+                  different_contents=sorted(changed), restore_conflicts=sorted(conflicts))
+    report = dict(matched_files=len(common) - len(changed),
+                  project_files_match=not any(issues.values()),
+                  counts={key: len(paths) for key, paths in issues.items()})
+    if details:
+        report["paths"] = issues
+    return report
 
 
 def usage(folder, seen):
@@ -461,6 +477,8 @@ def main():
     compare = sub.add_parser("retirement-check", help="Compare project files with a fresh restore")
     compare.add_argument("live", type=Path)
     compare.add_argument("restored", type=Path)
+    compare.add_argument("supplements", type=Path, nargs="*")
+    compare.add_argument("--details", action="store_true", help="Include private relative paths")
     for op in ("verify", "duplicates", "cleanup"):
         command = sub.add_parser(op)
         command.add_argument("archive", type=Path)
@@ -472,7 +490,13 @@ def main():
     if args.op == "audit":
         return audit(ROOT, args.scratch_gib, args.free_gib)
     if args.op == "retirement-check":
-        return retirement_check(args.live, args.restored)
+        try:
+            return retirement_check(args.live, args.restored, *args.supplements, details=args.details)
+        except (OSError, RuntimeError, ValueError):
+            if args.details:
+                raise
+            raise ValueError("Cannot compare these trees. Check the physical paths and stop writers. "
+                             "Use --details only in private") from None
     if args.op == "archive":
         return archive(ROOT, args.base.expanduser().absolute(), args.project, args.full_copy)
     folder = args.archive.expanduser().absolute()
@@ -495,7 +519,7 @@ if __name__ == "__main__":
     try:
         report = main()
         print(json.dumps(report, indent=2))
-        if report.get("project_files_match") is False:
-            sys.exit(1)
+        if isinstance(report, dict) and report.get("project_files_match") is False:
+            sys.exit(3)
     except (OSError, RuntimeError, ValueError, KeyError) as exc:
         sys.exit(f"Storage check failed: {exc}")

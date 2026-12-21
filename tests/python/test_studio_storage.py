@@ -41,6 +41,19 @@ class Storage(unittest.TestCase):
     def save(self):
         return Path(storage.archive(self.root, self.base, "unreal-studio", True)["archive"])
 
+    def test_retirement_check_uses_the_restored_unreal_project_alone(self):
+        receipts = self.root / "scratch/unreal-leases"
+        receipts.mkdir()
+        (receipts / "receipt.json").write_text("{}")
+        archive = self.save()
+        self.assertIn("scratch/unreal-leases/receipt.json", storage.inventory(archive)["files"])
+        restored = self.work / "recovered"
+        storage.restore(archive, restored, True)
+        result = storage.retirement_check(self.project, restored)
+        self.assertTrue(result["project_files_match"])
+        self.assertEqual(result["matched_files"], 1)
+        self.assertFalse((restored / "scratch").exists())
+
     def test_archive_survives_checkout_and_restores_project_only(self):
         self.assertEqual(self.archive, self.save())
         self.original.write_bytes(b"revised")

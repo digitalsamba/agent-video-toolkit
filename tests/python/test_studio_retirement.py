@@ -28,9 +28,9 @@ class RetirementCheck(unittest.TestCase):
         self.restored = self.work / "test restore"
         storage.restore(self.archive, self.restored, full_copy=True)
 
-    def cli(self):
+    def cli(self, *args):
         return subprocess.run(
-            [sys.executable, storage.__file__, "retirement-check", self.live, self.restored],
+            [sys.executable, storage.__file__, "retirement-check", self.live, self.restored, *args],
             capture_output=True, text=True,
         )
 
@@ -41,28 +41,32 @@ class RetirementCheck(unittest.TestCase):
         (self.live / "later.mov").write_bytes(b"new")
         self.assertTrue(storage.verify(self.archive)["verified"])
         result = self.cli()
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 3)
+        self.assertNotIn("later.mov", result.stdout)
+        self.assertNotIn(str(self.live), result.stdout)
+        self.assertEqual(json.loads(result.stdout)["counts"]["only_in_live"], 1)
+        result = self.cli("--details")
         report = json.loads(result.stdout)
         self.assertFalse(report["project_files_match"])
-        self.assertEqual(report["only_in_live"], ["later.mov"])
-        self.assertEqual(report["only_in_restore"], [])
+        self.assertEqual(report["paths"]["only_in_live"], ["later.mov"])
+        self.assertEqual(report["paths"]["only_in_restore"], [])
         self.assertFalse((self.restored / "later.mov").exists())
 
     def test_changed_bytes_hidden_files_and_extra_restore(self):
         self.movie.write_bytes(b"take two")
         (self.live / ".notes").unlink()
         (self.live / ".draft").write_bytes(b"keep")
-        result = storage.retirement_check(self.live, self.restored)
-        self.assertEqual(result["different_contents"], ["cut.mov"])
-        self.assertEqual(result["only_in_live"], [".draft"])
-        self.assertEqual(result["only_in_restore"], [".notes"])
+        result = storage.retirement_check(self.live, self.restored, details=True)
+        self.assertEqual(result["paths"]["different_contents"], ["cut.mov"])
+        self.assertEqual(result["paths"]["only_in_live"], [".draft"])
+        self.assertEqual(result["paths"]["only_in_restore"], [".notes"])
         self.assertFalse(result["project_files_match"])
 
     def test_file_replaced_by_directory(self):
         self.movie.unlink()
         self.movie.mkdir()
-        result = storage.retirement_check(self.live, self.restored)
-        self.assertEqual(result["only_in_restore"], ["cut.mov"])
+        result = storage.retirement_check(self.live, self.restored, details=True)
+        self.assertEqual(result["paths"]["only_in_restore"], ["cut.mov"])
         self.assertFalse(result["project_files_match"])
 
     def test_refuse_identical_nested_missing_or_empty_roots(self):
@@ -100,3 +104,33 @@ class RetirementCheck(unittest.TestCase):
         with patch.object(storage, "digest", side_effect=write_during_read):
             with self.assertRaisesRegex(ValueError, "changed"):
                 storage.retirement_check(self.live, self.restored)
+
+    def test_supplement_restored_from_a_separate_archive(self):
+        later = self.live / "audio/later.wav"
+        later.parent.mkdir()
+        later.write_bytes(b"take")
+        extra = self.work / "source/projects/extra/audio"
+        extra.mkdir(parents=True)
+        (extra / "later.wav").write_bytes(b"take")
+        data = storage.archive(self.work / "source", self.work / "private", "extra", True)
+        destination = self.work / "supplement"
+        storage.restore(Path(data["archive"]), destination, True)
+        result = self.cli(destination)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["matched_files"], 3)
+        # Repeated identical content agrees, a stale version never wins by order.
+        (destination / "cut.mov").write_bytes(b"take one")
+        self.assertEqual(self.cli(destination).returncode, 0)
+        (destination / "cut.mov").write_bytes(b"take two")
+        for a, b in ((self.restored, destination), (destination, self.restored)):
+            conflict = storage.retirement_check(self.live, a, b, details=True)
+            self.assertFalse(conflict["project_files_match"])
+            self.assertEqual(conflict["paths"]["restore_conflicts"], ["cut.mov"])
+            self.assertEqual(conflict["matched_files"], 2)
+
+    def test_cli_invalid_input_fails_without_exposing_paths(self):
+        result = self.cli(self.work / "private-missing-path")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertTrue(result.stderr)
+        self.assertNotIn("private-missing-path", result.stderr)

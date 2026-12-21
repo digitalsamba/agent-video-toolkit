@@ -70,28 +70,41 @@ Restore creates a new production folder. Review the archived scratch records sep
 ## Retire a project
 
 At sign-off, keep the approved films, editable sources, original media, permissions,
-receipts and decisions. List dependencies outside the project. Another film may still
+receipts and decisions. Check dependencies outside the project. Another film may still
 load a rig or voice from this folder. Give each finished version one verified archive
 and record its ID privately. Add later work to a new version or a documented supplement.
-Check the supplement during recovery too.
 
 **Test recovery against the live files.** Archive verification checks what was saved.
-It can succeed even when a newer film is missing. In one checkout a test restore matched
-9,348 files but missed a later movie. Restoring the supplement closed the gap.
+It can succeed even when a newer film is missing. In one test over 9,000 files matched
+but a later movie was missing. Restoring a saved supplement closed the gap.
 
-Stop writers. Use the archive and restore steps above with a fresh destination outside
-the checkout. Run this read-only check on the two project folders. Keep the report private.
+Stop writers. Verify each archive you plan to retain against its recorded ID. Restore
+each into a separate fresh directory outside the checkout. Use the root of the restored
+project, where the film and source paths begin. An Unreal restore leaves scratch records
+in the archive. For a supplement stored separately, verify its recorded checksums and
+restore it with the original project-relative paths. Never fill gaps from the live tree.
+If anything is missing, save and verify the missing work, then repeat the restore.
+
+Run the first command for a single restore or the second for a base and a supplement.
 
 ```sh
 uv run tools/studio_storage.py retirement-check "$LIVE_PROJECT" "$RESTORED_PROJECT"
+uv run tools/studio_storage.py retirement-check "$LIVE_PROJECT" "$RESTORED_PROJECT" "$EXTRA"
 ```
 
-A match requires exit 0 and `project_files_match` set to true. A mismatch returns a
-nonzero exit and lists files found only on one side or with different contents. Treat any
-error as an incomplete check. Use ordinary directories without links. The check compares
-relative file paths and bytes. It skips empty directories and does not check permissions,
-timestamps, external dependencies or scratch space. Play the restored films, reopen
-the edit and check the independent backup before releasing a working copy.
+The check is read-only. Use distinct real directories, including their parent paths.
+On macOS, use the physical path printed by `pwd -P` if a parent is a symbolic link.
+Keep linked projects for separate review. The command refuses links and files shared
+by hard links across the inputs.
+
+A match requires exit 0 and `project_files_match` set to true. Exit 3 means the comparison
+found missing, extra or changed files, or two restores disagreed on a path. Treat any
+other failure as incomplete. The command prints counts. Add `--details` only for private
+inspection of relative paths. Share counts alone.
+
+A match covers file paths and bytes. It skips empty directories and does not check
+permissions, timestamps, external dependencies or scratch space. Play the restored
+films, reopen the edit and check the independent backup before releasing a working copy.
 
 **Review working files separately.** Run the audit in the checkout you intend to retire.
 Keep unique renders, unfinished saves and any material needed to rebuild a scene. Review
