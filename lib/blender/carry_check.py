@@ -101,6 +101,15 @@ def hooked(joints, wall, centre, radius):
     return False
 
 
+def moved(before, after):
+    """How far a prop went between two poses, turning on the spot included, in scene units."""
+    from mathutils import Vector
+
+    # The middle too: a turn can cancel part of a shift at every point away from it.
+    points = [Vector(v) for v in ((0, 0, 0), (.1, 0, 0), (0, .1, 0), (0, 0, .1))]
+    return max((after @ p - before @ p).length for p in points)
+
+
 def sample(context, body, rig, held, standing, supports, frames, *, side="left", watch=None, look_every=4):
     """Measure every frame of a carry. Yields one row per frame, in order.
 
@@ -143,7 +152,6 @@ def sample(context, body, rig, held, standing, supports, frames, *, side="left",
     opening = held["rim"], bar.location.x, min(math.hypot(v.co.x, v.co.z) for v in bar.data.vertices)
     original = scene.frame_current, scene.frame_subframe
     anchors = rest = before = None
-    marks_on = [Vector(v) for v in ((.1, 0, 0), (0, .1, 0), (0, 0, .1))]
     try:
         for frame in frames:
             scene.frame_set(frame)
@@ -196,12 +204,11 @@ def sample(context, body, rig, held, standing, supports, frames, *, side="left",
             else:
                 if rest is None:
                     rest = matrix.copy()
-                row["rest_move_mm"] = 1000 * max((matrix @ v - rest @ v).length for v in marks_on)
+                row["rest_move_mm"] = 1000 * moved(rest, matrix)
                 row["rest_gap_mm"] = 1000 * min(gaps, key=abs) if gaps else math.inf
                 anchors = None
             if before and before[0] != row["held"]:
-                # Points away from the middle, so a prop that turns on the spot shows too.
-                row["handoff_mm"] = 1000 * max((matrix @ v - before[1] @ v).length for v in marks_on)
+                row["handoff_mm"] = 1000 * moved(before[1], matrix)
             before = row["held"], matrix.copy()
             if watch and (frame - scene.frame_start) % look_every == 0:
                 eye = scene.camera.evaluated_get(graph).matrix_world.translation

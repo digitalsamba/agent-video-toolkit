@@ -138,7 +138,7 @@ sys.path[:0] = ["lib/blender", "examples/blender-studio"]
 import bpy
 import carry_check, kit
 from carry import Mug
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -181,6 +181,8 @@ def rows():
 seen = rows()
 assert all(r["seen"]["prop"] > .9 for r in seen), seen
 assert seen[1]["handoff_mm"] < .01 and seen[2]["handoff_mm"] > 190, seen
+shift = Matrix.Translation((.0008, -.0013, .0008)) @ Matrix.Rotation(.008, 4, Vector((-1, 0, 1)).normalized())
+assert abs(carry_check.moved(Matrix(), shift) - shift.translation.length) < 1e-7
 kit.box("panel", (1, .01, 1), None, loc=(0, -.12, 1))  # just in front of the mug
 assert all(r["seen"]["prop"] == 0 for r in rows())
 print("caught")
