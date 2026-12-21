@@ -42,6 +42,52 @@ on each frame, yet the faces crossed it. Fitted patches include only
 faces whose vertices all belong to that finger. Check the web and palm
 separately. Keep vertex order and face connectivity stable during evaluation.
 
+## Carry a mug between two stands
+
+Ten seconds. Mara picks a mug up, walks and sets it down somewhere else. The example checks every frame for
+slipping, clipping, grip and a steady prop, and ships two broken takes that must fail. Fit her once.
+
+```bash
+mkdir -p scratch/carry/fit
+cp tests/fixtures/blender-fitted/mara.json scratch/carry/fit/
+uv run tools/blender_render.py fit --model tests/fixtures/blender-fitted/mara.glb \
+  --fit tests/fixtures/blender-fitted/fit.json --out scratch/carry/fit/mara-fitted.blend
+carry() { blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P examples/blender-studio/carry.py -- scratch/carry/fit "$@"; }
+carry scratch/carry/clean                # no failures
+carry scratch/carry/slip --take slip     # exits with 3, the mug slides 12 mm
+carry scratch/carry/clip --take clip     # exits with 3, a finger through the handle
+```
+
+Each output directory must be new. It gets `carry.blend` and `report.json`, with a row for every frame and a
+digest to compare two builds.
+
+**Preview a correction.** Edit `grip.curl` in [carry.json](carry.json), two angles in degrees for each finger,
+then check a few held frames and render a close still. The range needs frames from before the pickup (44) or
+after the release (190). Run two takes at once to compare them in about eight seconds.
+
+```bash
+carry scratch/carry/before --take clip --frames 40-50 --stills 100 &
+carry scratch/carry/after --frames 40-50 --stills 100 & wait
+ffmpeg -i scratch/carry/before/close-0100.png -i scratch/carry/after/close-0100.png \
+  -filter_complex hstack scratch/carry/compare.png
+```
+
+![The ring finger cuts through the handle, then goes round it](carry.jpg)
+
+**Render the checked scene.** Ranges can run at the same time. Watch the movie at normal speed before
+accepting it. It is silent, so `qc.py --render` reports the missing audio.
+
+```bash
+for r in "1 80" "81 160" "161 240"; do set -- $(echo $r)
+  blender -b --disable-autoexec scratch/carry/clean/carry.blend -s $1 -e $2 -a & done; wait
+ffmpeg -framerate 24 -start_number 1 -i scratch/carry/clean/frames/carry-%04d.png \
+  -c:v libx264 -pix_fmt yuv420p -crf 16 scratch/carry/carry.mp4
+```
+
+For another prop, name its meshes as [carry_check.py](../../lib/blender/carry_check.py) describes. Read
+[what went wrong](../../docs/blender/discoveries/carry-shot.md) before changing the grip or the stands.
+
 ## Direct the session yourself
 
 Leave the start terminal open. Wait for ready. In a second terminal run the following. The first request on a fresh process measures a cold frame. The next 17 measure repeated edits.

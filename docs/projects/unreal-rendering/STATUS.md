@@ -1,6 +1,8 @@
-# Unreal offline rendering, 20 December 2026
+# Unreal offline rendering, 21 December 2026
 
-Season One SCHEDULED. The public pilot and eight more [animated wildlife films](../../unreal/discoveries/season-one.md) cover 19 December to 4 January. Upload responses confirmed all dates. Quota limits left six caption tracks, five covers and five playlist additions pending.
+U18 DONE offline. [Carry shot](../../blender/discoveries/carry-shot.md) passed all 240 frames for slip, clipping, grip and a steady prop. Both planted faults were caught. One correction previews in 8.3 seconds. No GPU spend. Playback review by the owner and import into Unreal remain open.
+
+Season One PAUSED on 21 December. The public pilot stays up. The other episodes are private with no release dates. Wildlife production waits for a convincing contact shot. The rest of this entry records the earlier schedule. The pilot and eight more [animated wildlife films](../../unreal/discoveries/season-one.md) were set for 19 December to 4 January. Upload responses confirmed all dates. Quota limits left six caption tracks, five covers and five playlist additions pending.
 
 U17 DELIVERED. [Gannet revision](../../unreal/discoveries/gannet.md) replaced 18 seconds of U16. All other UHD frames and the original audio matched. No new cloud spend. Fable reviewed selected frames in three rounds. Full playback review remains open.
 

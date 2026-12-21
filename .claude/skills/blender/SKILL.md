@@ -402,6 +402,10 @@ Test the cup wall and rim against the head and mouth separately.
 When the actor [arrives holding the mug](../../../docs/blender/discoveries/grasp-contact.md#carry-a-mug-into-the-room),
 check the shirt through the walk and the empty hand on its return.
 Measure stretch and dent together before choosing a smoothing count.
+For a prop picked up in one place and set down in another, start from the
+[carry example](../../../docs/blender/discoveries/carry-shot.md). Its checks
+separate slip, clipping, grip and a steady prop. Key `breathe` before
+`take_up` when you call the actor directly.
 
 If the grip clears but the sleeve stretches, inspect the shoulder and
 cuff at the frame in `checks.json`. A fitted cast member can try

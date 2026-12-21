@@ -43,3 +43,5 @@
 19 December 2026. U17 revisited the portrait and takeoff in [the gannet revision](../../unreal/discoveries/gannet.md). Added gaze changes, overlapping wing feathers, webbed feet and a ledge contact check. Revised flight exposure and foot retraction after Fable compared stills. Reconciled U15 at USD 1.149953.
 
 20 December 2026. Scheduled eight [Season One](../../unreal/discoveries/season-one.md) films after the pilot. Recorded overlap corrections, local animation, transfer screening and partial success when YouTube limited metadata requests.
+
+21 December 2026. U18 proved a pickup, carry and release with the existing test character in local Blender. Fixed a mug that stood at its destination before it was carried there. Added separate checks for slip, clipping and grip, with two faults that must fail. See [carry results](../../blender/discoveries/carry-shot.md). Season One paused, with the later episodes private.
