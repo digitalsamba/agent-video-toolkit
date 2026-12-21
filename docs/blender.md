@@ -41,6 +41,7 @@ its own page, so read the one the job needs.
 | Timing repeated object creation before rendering | [Sphere build benchmark](blender/benchmarks/spheres.md) |
 | Local Blender exits before an Eevee still | [Mac graphics and startup checks](blender/discoveries/local-checks.md) |
 | Checking disk space before keeping duplicate scenes | [Measure shared blocks on APFS](blender/discoveries/shared-storage.md) |
+| Archiving intermediate frames | [Check a restored sequence against the original](blender/discoveries/restore-a-sequence.md) |
 | Checking a small feature in a saved orthographic shot | [Render a detail](blender/discoveries/ortho-detail.md) |
 | A swept mesh disappears at a flat rim | [Repeated ring centres](blender/discoveries/sweep-endpoints.md) |
 | Paint breaks into patches along a tapered lock | [Grain that follows a sweep](blender/discoveries/longitudinal-grain.md) |
