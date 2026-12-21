@@ -51,6 +51,50 @@ other repositories, application caches or archives outside these folders.
 
 Default warnings are 10 GiB of extra scratch and less than 50 GiB free. Set `STUDIO_SCRATCH_GIB` and `STUDIO_FREE_GIB` to change them. Set `STUDIO_STORAGE_AUDIT=0` to silence the session hooks. Audit counts each inode once across projects and scratch, assigning shared files to projects first. Stage rows are standalone estimates. Copy-on-write sharing, sparse files and filesystem snapshots affect actual free space. Warnings do not stop work. The hooks do not hash, archive or remove files.
 
+## Check shared Remotion dependencies
+
+A finished project can supply another project's `node_modules` through a symbolic
+link. Removing the shared folder leaves the link in place. We found five projects
+with missing targets. One project and its sibling pinned different Remotion
+versions. A sixth project had a working link, but the installed version differed
+from the one in the lockfile.
+
+From the toolkit root on macOS or Linux, list direct links in `projects/*/node_modules`.
+Run this in each relevant checkout. Keep the output private.
+
+```sh
+find projects -mindepth 2 -maxdepth 2 -name node_modules -type l -exec ls -ld {} +
+```
+
+This lists broken links too. Resolve relative targets from the directory containing
+the link. Check linked project roots, nested projects, workspaces and other consumers
+separately. Stop if the listing fails. For each working link, record the installed
+version before changing anything. From the consumer's project directory, run the
+`node` command below. Keep the existing installation if you still need to reproduce
+a build and the versions disagree.
+
+For each standalone npm project, keep its `package.json` and matching
+`package-lock.json`. Prefer the project's own lockfile. If only a sibling has one,
+compare both sets of dependencies, including development packages and exact
+Remotion versions. Check registry and install settings too. Investigate any
+mismatch before using that lockfile.
+
+For a standalone project with trusted registry packages, test each consumer in a
+**fresh private directory outside the checkout**. Copy in only its manifest and
+the candidate lockfile. Run these commands there, one at a time. Stop on any error.
+Running `npm ci` in a working project can remove an existing installation.
+
+```sh
+npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+npm ls --depth=0
+node -p "require('./node_modules/remotion/package.json').version"
+```
+
+Compare the installed version with the project's pinned version. Keep the
+tested lockfile with the project and record its source. This test skips install
+scripts and checks package resolution only. Verify a real build separately.
+Review the affected projects and get approval before removing any shared folder.
+
 ## Check a Remotion bundle before clearing it
 
 A bundle can hold an earlier take after the project has moved on. We checked ten bundles.
@@ -107,10 +151,12 @@ Restore creates a new production folder. Review the archived scratch records sep
 ## Retire a project
 
 At sign-off, keep the approved films, editable sources, original media, permissions,
-receipts and decisions. Check dependencies outside the project. Another film may still
-load a rig or voice from this folder. Give each finished version one verified archive
-and record its ID privately. Use a documented supplement for additional paths. When
-a file changes at an existing path, save a new version to avoid conflicting restores.
+receipts and decisions. Check dependencies outside the project, including
+[shared Remotion installations](#check-shared-remotion-dependencies) and other
+projects that load a rig or voice from this folder. Give each finished version one
+verified archive and record its ID privately. Use a documented supplement for
+additional paths. When a file changes at an existing path, save a new version to
+avoid conflicting restores.
 
 **Test recovery against the live files.** Archive verification checks what was saved.
 It can succeed even when a newer film is missing. In one test over 9,000 files matched
