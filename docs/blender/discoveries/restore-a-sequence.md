@@ -82,6 +82,34 @@ This checks the two copies. Also compare the original files to the
 recorded hashes. The same incorrect frame could be present in both.
 Verify the archive on independent storage before retiring the originals.
 
+## Recover frames missing from the working copy
+
+In one recovery, all 101 review movies decoded and all 915 files in the
+portable review matched their hashes. The original delivery inventory
+still showed 4,753 missing PNGs. The movies and the source sequences
+had separate acceptance checks.
+
+1. Keep the original inventory and verifier. Check their recorded hashes
+   before using them. A new inventory of the current folder would omit
+   the missing paths. Preserve the surviving files and stop writers.
+2. Check when the backup last finished and whether the next sync can
+   propagate deletions. Look for a read-only snapshot that predates the
+   loss. A snapshot can expire or capture a transfer in progress. Verify
+   the needed files in it and record its identifier privately.
+3. Match the exact path, byte length and SHA-256 of each missing frame.
+   If a review folder used links to select takes, check the recorded
+   mapping to the original source paths. Several takes may have the same
+   frame numbers. Keep conflicting copies separate.
+4. Restore to a new private directory. Reject unexpected paths and links
+   in incoming files. Compare every restored file with its original
+   digest. Reconstruct the project there using verified copies of the
+   surviving files. Recreate only known internal links after checking their
+   targets stay inside the test directory.
+5. Run the original delivery check on that reconstruction. Keep any gaps
+   visible. A new render or a frame decoded from a movie needs its own
+   record if its bytes differ. Protect newer work when returning verified
+   files to the project. Keep a durable copy before a snapshot expires.
+
 ## Check the remote copy
 
 A synced folder on a Mac can contain both a local download and a
