@@ -37,7 +37,9 @@ The following read-only check is for two trusted directories on an idle
 machine. The example uses a take with files named `f_0001.png` through
 `f_0120.png`. Supply the first and last numbers from the original record.
 Compare the original and restored files directly. Leave manifests and
-other files outside the two frame directories.
+other files outside the two frame directories. An extra file, including
+`.DS_Store`, stops the check. Supply direct paths without symbolic links.
+On a Mac this can mean using `/private/tmp` in place of `/tmp`.
 
 ```sh
 python3 - original/shot restored/shot 1 120 <<'PY'
