@@ -89,26 +89,36 @@ portable review matched their hashes. The original delivery inventory
 still showed 4,753 missing PNGs. The movies and the source sequences
 had separate acceptance checks.
 
-1. Keep the original inventory and verifier. Check their recorded hashes
-   before using them. A new inventory of the current folder would omit
-   the missing paths. Preserve the surviving files and stop writers.
-2. Check when the backup last finished and whether the next sync can
-   propagate deletions. Look for a read-only snapshot that predates the
-   loss. A snapshot can expire or capture a transfer in progress. Verify
-   the needed files in it and record its identifier privately.
+1. Protect the backup first. If a sync can propagate deletions, have the
+   backup owner pause it or protect a version outside its reach before
+   proceeding. Preserve the surviving project files and stop writers.
+   Keep the original inventory and verifier. Check their recorded hashes.
+   A new inventory of the current folder would omit the missing paths.
+2. Check when the backup finished. Look for a read-only snapshot that
+   predates the loss and record its identifier privately. A snapshot can
+   expire or capture a transfer in progress. Confirm it will remain
+   available during recovery. Verify the needed files, copy them promptly
+   to independent private storage and verify that copy.
 3. Match the exact path, byte length and SHA-256 of each missing frame.
    If a review folder used links to select takes, check the recorded
    mapping to the original source paths. Several takes may have the same
    frame numbers. Keep conflicting copies separate.
 4. Restore to a new private directory. Reject unexpected paths and links
-   in incoming files. Compare every restored file with its original
-   digest. Reconstruct the project there using verified copies of the
-   surviving files. Recreate only known internal links after checking their
-   targets stay inside the test directory.
-5. Run the original delivery check on that reconstruction. Keep any gaps
-   visible. A new render or a frame decoded from a movie needs its own
-   record if its bytes differ. Protect newer work when returning verified
-   files to the project. Keep a durable copy before a snapshot expires.
+   in incoming files. Compare each restored file with its original digest.
+   Reconstruct the project there using verified copies of the surviving
+   files. Recreate only known internal links after checking their targets
+   stay inside the restore directory.
+5. Confirm the original verifier resolves every inventory path inside the
+   restore directory. Stop if it reads from the working project, a backup
+   or another copy. Run the original delivery check on the reconstruction.
+   Keep gaps visible. Give a new render or a frame decoded from a movie
+   its own record if its bytes differ.
+6. Return only recorded files whose destination paths are still absent.
+   Check the physical parent directories and use exclusive creation to
+   prevent overwrites. Stop and report conflicts to the owner. Verify each
+   returned file's hash in place and repeat the original delivery check
+   on the working project. Confirm a fresh backup contains the restored
+   files before releasing the private recovery copy.
 
 ## Check the remote copy
 
