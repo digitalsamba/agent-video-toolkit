@@ -1,7 +1,7 @@
 """Settle a walk made on a flat floor onto uneven ground.
 
 The walk verbs plant feet at floor level. `settle` reads the finished walk, lifts each foot by the
-ground under it and carries the body on a smooth line between the two. Call it after the walk and
+ground under it and carries the body on a smooth line that follows the two. Call it after the walk and
 before a hand is solved onto anything, because it moves the shoulders.
 """
 
@@ -12,7 +12,8 @@ def lifts(left, right, height, smooth=21, low=0.6):
     """How far to raise each foot and the body on every frame.
 
     `left` and `right` are (frames, 2) places on the floor and `height(x, y)` is the ground. The body
-    keeps nearer the lower foot (`low`), or that leg has to stretch. `smooth` is in frames and odd.
+    keeps nearer the lower foot (`low`), or that leg has to stretch. `smooth` is in frames and odd. Smoothing
+    can carry the body a little above or below both feet for a few frames where the ground changes quickly.
     """
     if smooth < 1 or smooth % 2 == 0 or not 0.5 <= low <= 1:
         raise ValueError("Use an odd number of frames and a share from a half to one")

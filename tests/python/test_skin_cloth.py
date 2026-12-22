@@ -52,7 +52,12 @@ class SkinClothTest(unittest.TestCase):
         self.assertAlmostEqual(off.mean(), got["error_mm"]["mean"], places=6)
         np.testing.assert_allclose(np.linalg.det(got["turn"]), 1)
 
+    def test_a_short_clip_is_fitted_on_more_than_its_rest_frame(self):
+        self.assertLess(cloth.fit(sheet(3), COLS, ROWS, 7, 5, rest_frame=0)["error_mm"]["mean"], 0.5)
+
     def test_wrong_shapes_are_refused(self):
+        with self.assertRaises(ValueError):
+            cloth.fit(sheet(3), COLS, ROWS, 4, 3, passes=0)
         with self.assertRaises(ValueError):
             cloth.fit(np.zeros((3, 10, 3)), COLS, ROWS, 4, 3)
         with self.assertRaises(ValueError):

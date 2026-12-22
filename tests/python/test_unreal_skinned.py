@@ -13,8 +13,8 @@ class HoldRateTest(unittest.TestCase):
         for frames in (2, 48, 300, 5000):
             length = frames - 1
             at = (frames - 1) * skinned.hold_rate(frames)
-            self.assertLess(at % length, length)
-            self.assertAlmostEqual(at % length, length - 0.3)
+            self.assertLess(at, length)
+            self.assertAlmostEqual(at, length - 0.3)
             self.assertEqual((frames - 1) % length, 0)  # what the plain rate does: back to the start
 
     def test_bad_lengths_are_refused(self):

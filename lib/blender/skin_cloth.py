@@ -70,6 +70,8 @@ def fit(points, cols, rows, across, down, rest_frame=None, passes=4, sample=5):
     points = np.asarray(points, float)
     if points.ndim != 3 or points.shape[1:] != (cols * rows, 3) or not np.isfinite(points).all():
         raise ValueError("Expected finite points shaped (frames, cols * rows, 3)")
+    if passes < 1 or sample < 1:
+        raise ValueError("Use at least one pass and a sample step of at least one frame")
     rest = points[len(points) // 2 if rest_frame is None else rest_frame]
     bones, place, home = nodes(cols, rows, across, down)
     far = np.abs(place[:, None] - home[None])
@@ -81,7 +83,8 @@ def fit(points, cols, rows, across, down, rest_frame=None, passes=4, sample=5):
         w = np.exp(-1.2 * distance[:, b])
         s = w > 0.02
         turn[:, b], move[:, b] = rigid(rest[s], points[:, s], w[s])
-    frames = np.arange(0, len(points), max(1, sample))
+    # Weights come from every `sample`th frame, but never from fewer than 24 when the clip has them.
+    frames = np.arange(0, len(points), min(sample, max(1, len(points) // 24)))
     best = None
     for step in range(passes):
         part = weigh(rest, points[frames], turn[frames], move[frames], near)
@@ -100,11 +103,14 @@ def fit(points, cols, rows, across, down, rest_frame=None, passes=4, sample=5):
             if len(s) < 4:
                 continue
             w = weights[s, b]
+            every = np.where(weights[:, b] > 0)[0]
+            old = np.einsum("fij,nj->fni", turn[:, b], rest[every]) + move[:, b][:, None]
             own = np.einsum("fij,nj->fni", turn[:, b], rest[s]) + move[:, b][:, None]
             want = own + (points[:, s] - now[:, s]) / w[None, :, None]
             turn[:, b], move[:, b] = rigid(rest[s], want, w ** 2)
-            new = np.einsum("fij,nj->fni", turn[:, b], rest[s]) + move[:, b][:, None]
-            now[:, s] += w[None, :, None] * (new - own)
+            # Every vertex that follows this bone has moved, including those too light to steer it.
+            new = np.einsum("fij,nj->fni", turn[:, b], rest[every]) + move[:, b][:, None]
+            now[:, every] += weights[every, b][None, :, None] * (new - old)
     return best
 
 

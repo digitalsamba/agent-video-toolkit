@@ -22,16 +22,18 @@ for release.
 
 Unreal can play a point cache, but it needs its own plugin and importer. `lib/blender/skin_cloth.py` turns the
 simulation into a skinned mesh instead: a grid of bones over the cloth, each moved to fit the sheet on every frame,
-with up to six bones to a vertex. It then exports as an ordinary skeletal FBX.
+with up to six bones to a vertex. It returns the weights and the motion. For this shot a separate private script
+built the armature from them, keyed it and exported an ordinary skeletal FBX.
 
 | Bones | Average error | 99th percentile | Time to fit |
 |-------|---------------|-----------------|-------------|
-| 253 | 10.4 mm | 38 mm | first version, not repeated |
-| 703 | 6.4 mm | 25 mm | 9 s |
-| 1,595 | 3.4 mm | 15 mm | 16 s |
-| 2,886 | 1.6 mm | 8 mm | 22 s |
+| 253 | 10.1 mm | 36 mm | 14 s |
+| 703 | 6.4 mm | 25 mm | 13 s |
+| 1,595 | 3.4 mm | 15 mm | 21 s |
+| 2,886 | 1.6 mm | 8 mm | 27 s |
 
-This was for a cloak of 6,270 points over 300 frames. Below about 700 bones the folds went soft. The shot used 703:
+This was for a cloak of 6,270 points over 300 frames, with the four fits running side by side on a laptop.
+The shot itself used an earlier, slower version of the same fit, which is why its error above is slightly lower. Below about 700 bones the folds went soft. The shot used 703:
 at 1,595 the brooch, which rides one point of the cloth, came off the shoulder and more of the clothes showed
 through. Look at the cloth as well as the number. Only 703 bones have been tried inside Unreal.
 
