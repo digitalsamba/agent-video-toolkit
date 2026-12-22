@@ -120,6 +120,13 @@ minutes, and the same body and settings reuse the cache.
 - **Open:** no collar (the cloth cannot fold over itself at the nape under the bun), no self-collision (off: at
   5 mm between columns it reads as stretch), and the dress's neckline shows inside the cloak's.
 
+## Sending a cloak to a game engine
+
+`lib/blender/skin_cloth.py` turns a finished simulation into a mesh carried by bones and reports the error in
+millimetres. [A cloaked walker](../unreal/discoveries/cloaked-walker.md) has the bone counts that held the folds and
+what still went wrong in Unreal. For an arm that reaches out, turn the opening of the cloak toward that shoulder
+before simulating.
+
 ## A generated figure in a long dress: the skirt as cloth
 
 A generator's rig weights a skirt to the legs, so it walks like trousers, and weights long hair to whichever

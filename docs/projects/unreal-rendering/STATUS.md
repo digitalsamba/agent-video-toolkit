@@ -1,4 +1,6 @@
-# Unreal offline rendering, 21 December 2026
+# Unreal offline rendering, 22 December 2026
+
+U20 DELIVERED. [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) brought a soft character and a simulated cloak from Blender into the oak wood: ten seconds in 4K, with feet planted on uneven ground and a hand resting on a stone. One 49 minute rental, estimated USD 0.74 of an approved USD 2. Playback review by the owner remains open.
 
 U19 DELIVERED. [Oak wood](../../unreal/discoveries/oak-wood.md) is one ten second 4K move with scanned oaks, ferns, wind and mist, rendered in 176 s during a 30 minute rental. Estimated spend USD 0.46 of an approved USD 2. Playback review by the owner remains open.
 
