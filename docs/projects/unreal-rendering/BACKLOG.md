@@ -112,6 +112,12 @@ DELIVERED. One ten second 4K shot of an oak wood at dawn, all rendered in Unreal
 
 See [Oak wood](../../unreal/discoveries/oak-wood.md) for timings, failures and limits. Deeper bark on near trunks, steadier sun shafts and sound remain open.
 
+## U20  A cloaked walker
+
+DELIVERED. One ten second 4K shot of a hooded, cloaked character walking into the U19 wood and laying a hand on a stone. USD 2 ceiling and at most two sessions.
+
+See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) for measurements, failures and limits. Closer shots need a face that acts. Finer cloth inside Unreal, wool fibre and sound remain open.
+
 ## Season One
 
 SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.

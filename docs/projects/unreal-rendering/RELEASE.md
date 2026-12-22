@@ -109,6 +109,14 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [ ] Watch the shot at playback speed.
 - [ ] Reconcile the bill.
 
+## U20 A cloaked walker
+
+- [x] [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) records measurements, failures and limits.
+- [x] Compared bones inside Unreal with Blender. Checked every frame of the final clip for jumps.
+- [x] Rental deleted, stored copies removed and the native scene saved privately.
+- [ ] Watch the shot at playback speed.
+- [ ] Reconcile the bill.
+
 ## Season One
 
 - [x] Completed eight 1080p24 follow ups. Checked the 60 second exports, audio and sampled frames. Saved an upload response and release timestamp for each.

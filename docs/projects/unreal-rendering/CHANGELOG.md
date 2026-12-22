@@ -47,3 +47,5 @@
 21 December 2026. U18 proved a pickup, carry and release with the existing test character in local Blender. Fixed a mug that stood at its destination before it was carried there. Added separate checks for slip, clipping and grip, with two faults that must fail. See [carry results](../../blender/discoveries/carry-shot.md). Season One paused, with the later episodes private.
 
 21 December 2026. U19 rendered a ten second oak wood at dawn in 4K with scanned plants, Dynamic Wind and volumetric mist. Added `lib/unreal_studio/foliage.py` with tests. See [Oak wood](../../unreal/discoveries/oak-wood.md).
+
+22 December 2026. U20 brought a soft character and a simulated cloak from Blender into the oak wood in 4K. Added `lib/blender/skin_cloth.py`, `lib/blender/ground.py` and `lib/unreal_studio/skinned.py` with tests. See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md).

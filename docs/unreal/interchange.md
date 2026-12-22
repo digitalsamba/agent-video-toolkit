@@ -14,6 +14,9 @@ Use [Interchange](https://dev.epicgames.com/documentation/unreal-engine/intercha
 
 Blender is right-handed and Unreal left-handed. Both commonly use Z up. Establish scale with a metre cube and labelled axes. One metre must measure 100 Unreal units under the default cm convention. Inspect pivot, positive yaw, side of the dial and camera forward after importer conversion. Do not apply a second axis correction blindly. Check a camera with the same filmback, focal length, shift, clipping, target and framing chart. Bake constraints to transforms and compare projected corners. Convert source times to seconds before resampling at 30 fps. Use exclusive end frame 150 for five seconds.
 
+A soft character and a cloth cloak have now crossed as two skeletal meshes with baked clips. Read
+[a cloaked walker](discoveries/cloaked-walker.md) for the measurements and the two faults that only show in Unreal.
+
 ## Performance handoff to test next
 
 The [Beacon comparison](../../examples/unreal-studio/README.md#compare-two-beacon-performances) covers a stationary mechanical rig with a baked blink, turn and wave. The separate [step and touch trial](discoveries/step-contact.md) covers a moving root, four lateral steps and timed hand contact on a mechanical rig. The [cross-host comparison](discoveries/managed-step.md#mac-and-linux-comparison) checks both locked readings on Mac and Linux. Human gait and facial shapes remain open.
