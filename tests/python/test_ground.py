@@ -41,6 +41,13 @@ class GroundTest(unittest.TestCase):
         self.assertLess(outside.max(), 0.03)
         self.assertLess(np.abs(np.diff(body)).max(), np.abs(np.diff(b)).max())
 
+    def test_a_sharp_step_cannot_sink_or_lift_the_body(self):
+        left, right = self.walk()
+        for stray in (0.0, 0.03):
+            a, b, body = ground.lifts(left, right, lambda x, y: 0.2 * (x > 0.6), stray=stray)
+            outside = np.maximum(np.minimum(a, b) - body, body - np.maximum(a, b))
+            self.assertLessEqual(outside.max(), stray + 1e-9)
+
     def test_flat_ground_changes_nothing_but_the_level(self):
         left, right = self.walk(20)
         for part in ground.lifts(left, right, lambda x, y: 0.4):

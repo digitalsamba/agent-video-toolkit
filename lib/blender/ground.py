@@ -8,19 +8,20 @@ before a hand is solved onto anything, because it moves the shoulders.
 import numpy as np
 
 
-def lifts(left, right, height, smooth=21, low=0.6):
+def lifts(left, right, height, smooth=21, low=0.6, stray=0.03):
     """How far to raise each foot and the body on every frame.
 
     `left` and `right` are (frames, 2) places on the floor and `height(x, y)` is the ground. The body
     keeps nearer the lower foot (`low`), or that leg has to stretch. `smooth` is in frames and odd. Smoothing
-    can carry the body a little above or below both feet for a few frames where the ground changes quickly.
+    may carry the body above or below both feet where the ground changes quickly, by at most `stray` metres.
     """
-    if smooth < 1 or smooth % 2 == 0 or not 0.5 <= low <= 1:
-        raise ValueError("Use an odd number of frames and a share from a half to one")
+    if smooth < 1 or smooth % 2 == 0 or not 0.5 <= low <= 1 or stray < 0:
+        raise ValueError("Use an odd number of frames, a share from a half to one and a stray of zero or more")
     feet = [np.array([float(height(x, y)) for x, y in side]) for side in (left, right)]
     body = np.minimum(*feet) * low + np.maximum(*feet) * (1 - low)
     window = np.hanning(smooth + 2)[1:-1]
     body = np.convolve(np.pad(body, smooth // 2, mode="edge"), window / window.sum(), mode="valid")
+    body = np.clip(body, np.minimum(*feet) - stray, np.maximum(*feet) + stray)
     return feet[0], feet[1], body
 
 
