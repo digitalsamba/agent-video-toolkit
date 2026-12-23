@@ -48,11 +48,19 @@ mode of a session would then use. The other modes set their own width and sample
 | Time | 60 to 14400 seconds, 1000 frames a request | 600 seconds at most, approval valid for up to an hour |
 | Money | `--budget-usd`, `--project-budget-usd`, `--max-hourly-usd` and `--authorize-spend` | A preview first, then `--approve-start` with its digest |
 | Blender | The Pod must match your local version | The job must match the pinned version and build |
-| Assets outside the `.blend` | `.blend .png .jpg .jpeg .exr .hdr .webp` | Those, plus `.tif .tiff .ttf .otf .abc .vdb .mdd .pc2 .bphys .obj .ply .stl` |
-| Refused | Movie textures, tiled (UDIM) images, symbolic links, absolute paths, anything above the scene's folder | The same, plus image sequences, embedded scripts, unbaked simulation |
+| Assets outside the `.blend` | `.blend .png .jpg .jpeg .exr .hdr .webp .mp4` | Those except `.mp4`, plus `.tif .tiff .ttf .otf .abc .vdb .mdd .pc2 .bphys .obj .ply .stl` |
+| Refused | Image sequences, tiled (UDIM) images, symbolic links, absolute paths, anything above the scene's folder | The same, plus movie textures, embedded scripts, unbaked simulation |
 
-**Image sequences on a Pod.** A session does not refuse one. It uploads only the file the sequence names, so the other frames are missing.
-Do not send a scene that has one. Packing does not help: Blender skips movies and sequences.
+**Moving pictures on a Pod.** A texture that is an MP4 travels with the scene: keep it beside the `.blend`, because Blender does not
+pack movies. A session refuses an image sequence, since only its first file would be sent. Make it a video. A transparent one becomes
+two, colour and mask (Non-Color, into the mix that hides it). Convert the colour to BT.709 and tag it. A test frame then matched its
+PNG within one level of 255.
+
+**What a furnished room costs.** A living room with 19 lights, a fitted character and a fire on video took 8.1 s a frame at 1920x1080 and
+64 Cycles samples on an RTX 4090 at USD 0.89 an hour, with the transfer. With the denoiser on the GPU as well
+(`scene.cycles.denoising_use_gpu = True` in the saved file) the same room took 3.2 s a frame over 400 frames: about USD 0.80 for 1,000.
+The shots differ, so read that as a large gain and not an exact ratio. An M4 Mac's GPU took about 22 s a frame, and 4 s in EEVEE. In a
+40 frame test, still surfaces moved by 0.06 levels of 255 at the median.
 
 **Pictures on a screen, a phone or a card.** `check` saves `out/scene.blend`, and those pictures sit one folder above it. The Pod
 upload and `batch prepare` both refuse them. Save a packed copy of the delivery file above and start the session from that:
@@ -63,7 +71,8 @@ blender -b --factory-startup path/to/out/delivery.blend --python-exit-code 1 --p
 ```
 
 For a batch, pass the copy to [`batch package`](projects/cloud-rendering/OPERATIONS.md#authored-cycles-scenes) with a `shots` list in the config.
-That film has no sound. A scene that plays a video on a screen stays on your own machine.
+That film has no sound. A batch refuses a scene that plays a video. For a session, copy the
+MP4 beside the `.blend`, point the image at it and save.
 
 ## What success means
 

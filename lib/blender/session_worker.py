@@ -91,6 +91,14 @@ def changes(scene, edits):
             raise ValueError(f"Unsupported property {key}")
 
 
+def dependencies():
+    """Files the open scene reads. Appended data remembers the file it came from, which it no longer needs."""
+    linked = {item.filepath for item in bpy.data.libraries}
+    origins = {ref.filepath for item in bpy.data.all_ids
+               if (ref := getattr(item, "library_weak_reference", None))} if hasattr(bpy.data, "all_ids") else set()
+    return sorted(set(bpy.utils.blend_paths(packed=False)) - (origins - linked))
+
+
 def gpu_evidence():
     # A configured device is not proof of kernel execution. Record compute context separately.
     try:
@@ -267,7 +275,10 @@ if __name__ == "__main__":
             device=device(gpu, backend),
             peak_mib=memory(),
             frames=[scene.frame_start, scene.frame_end],
-            dependencies=sorted(set(bpy.utils.blend_paths(packed=False))),
+            dependencies=dependencies(),
+            sequences=sorted(
+                i.name for i in [*bpy.data.images, *bpy.data.movieclips] if i.source in {"SEQUENCE", "TILED"}
+            ),
             controls=[
                 o.name for o in scene.objects if o.type in ("CAMERA", "LIGHT") or o.name.endswith("_neck")
             ],

@@ -6,8 +6,8 @@
 
 The aim was a soft character with a cloth cloak, acted in Blender and rendered in Unreal. A hooded man walks away
 from the camera through the [oak wood](oak-wood.md), stops at a standing stone and rests his hand on it: ten
-seconds, 300 frames at 3840 by 2160. The frames stay private because the trees are licensed and the character is not
-for release.
+seconds, 300 frames at 3840 by 2160. The trees' licence covers rendered pictures. The tree
+and character files stay out of the repo.
 
 ## What carried over
 
