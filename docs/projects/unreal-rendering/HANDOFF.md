@@ -32,4 +32,6 @@ For future work use one phase per goal. Mark IN_PROGRESS. Run the [offline suite
 
 [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) completed U20. The native scene is saved privately without the licensed trees, so restore those from the owner's own copy. At full speed the walk read as stunted.
 
-[A recorded walk](../../blender/discoveries/recorded-walk.md) completed U21 offline. The capture file, its credit and the build scripts are private. Next, have the owner watch the cloaked preview, then agree a budget to render it in Unreal.
+[A recorded walk](../../blender/discoveries/recorded-walk.md) completed U21 offline. The capture file, its credit and the build scripts are private. The owner approved the cloaked preview.
+
+U22 rendered it [in Unreal](../../blender/discoveries/recorded-walk.md#in-unreal) with one of two approved sessions. The native scene was not saved: the private scripts rebuild it in five minutes. Next, have the owner watch it. Agree a fresh budget before renting again.

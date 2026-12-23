@@ -76,8 +76,8 @@ native map, sequence and materials were saved this time, 462 MB without the lice
 ## Played at full speed
 
 The walk read as stunted. It took 3 steps a second on knees that never straightened, and no check looked at that.
-[A recorded walk](../../blender/discoveries/recorded-walk.md) has the cause, the fix and a replacement from motion
-capture.
+[A recorded walk](../../blender/discoveries/recorded-walk.md) has the cause, the fix, a replacement from motion
+capture and how that one rendered here.
 
 ## Not done
 
