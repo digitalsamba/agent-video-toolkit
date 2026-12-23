@@ -23,10 +23,9 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 | What | Where | State |
 |------|-------|-------|
 | Unreal Engine shots (experimental) | [Status](../docs/projects/unreal-rendering/STATUS.md), #340 | The direction being worked on. Paused on 2026-12-23 at a finished shot: a cloaked walker in an oak wood, in 4K with sound |
-| Blender studio and fitted characters (experimental) | #334 | Live sessions, hairstyles, contact checks and offline review pages are in v0.33.0 |
 | Setup for other coding agents | #298 | `scripts/setup_agent.py` covers Codex, Kiro, OpenCode and MCP clients. An `npx` bootstrapper is the open half |
 
-Finished and out of this table: supervised cloud rendering of public Cycles scenes was
+Finished and out of this table: the Blender studio milestones (#334) shipped in v0.33.0, and supervised cloud rendering of public Cycles scenes was
 [accepted on 2026-12-18](../docs/projects/cloud-rendering/FINAL.md). Unattended runs and new Vast.ai starts are
 [deferred](../docs/projects/cloud-rendering/BACKLOG.md).
 

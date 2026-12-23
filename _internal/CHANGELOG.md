@@ -8,6 +8,8 @@ All notable changes to Agent Video Toolkit (claude-code-video-toolkit before v0.
 
 ## Unreleased
 
+## 2026-12-25 (v0.33.0)
+
 A cloned voice that runs offline on a Mac, one script that sets up Codex, Kiro, OpenCode or an MCP client, thumbnails
 judged at phone size, and Chinese and Japanese headlines in the concept explainer short. For people with Blender: a
 scene that stays open while you compare takes, hairstyles for fitted characters, offline review pages, and supervised
@@ -92,6 +94,14 @@ No endpoint has to be deployed again and no new key is required. Eight things be
 - **The easybrandkit add-on has a new address,** reported by its maintainer @EminBudak (#321).
 
 ### Fixed
+
+- **A rented Blender session takes video textures and says when it can't take a picture (experimental).** An MP4 beside the
+  scene is sent with it. An image sequence or a tiled image is refused by name, where only its first file used to be sent. A
+  fitted character's scene is no longer refused for a library it was once copied from. See
+  [moving pictures on a Pod](../docs/blender-cloud-studio.md).
+
+- **The faces on the Christmas tree can be laid out by hand.** `"rows"` sets how many hang in each row, and long names stop
+  short of the next tag.
 
 - **A voice clone survives a failed upload.** `qwen3_tts.py` sends a recording of up to 3 MB inside the request when it cannot be uploaded, and no longer says it went to a public host when it did not. By @atabozkurtyunus-ops (#456).
 
