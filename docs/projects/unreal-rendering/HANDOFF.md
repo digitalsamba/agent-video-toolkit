@@ -34,4 +34,6 @@ For future work use one phase per goal. Mark IN_PROGRESS. Run the [offline suite
 
 [A recorded walk](../../blender/discoveries/recorded-walk.md) completed U21 offline. The capture file, its credit and the build scripts are private. The owner approved the cloaked preview.
 
-U22 rendered it [in Unreal](../../blender/discoveries/recorded-walk.md#in-unreal) with one of two approved sessions. The native scene was not saved: the private scripts rebuild it in five minutes. Next, have the owner watch it. Agree a fresh budget before renting again.
+U22 rendered it [in Unreal](../../blender/discoveries/recorded-walk.md#in-unreal) with one of two approved sessions. The native scene was not saved: the private scripts rebuild it in five minutes. The owner liked it and asked for a refinement.
+
+U23 added a gathered cloak and sound. [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops) has the method. Next, have the owner watch and listen. Agree a fresh budget before renting again.

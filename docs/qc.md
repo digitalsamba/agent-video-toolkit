@@ -119,3 +119,10 @@ or a later gesture can be bigger than the one the sound is for. Keep the cues in
 (`{name, sfx, at, region, kind, window}`, times in the render, regions as `w:h:x:y`; sound paths relative to the
 cue file or the toolkit root) so the check re-runs on every render. Keep the window clear of the shot's dissolve and
 any text that animates in near the movement.
+
+For a walk made in 3D there is no need to look for the movement: read it from the rig. Take the ankle bones on every
+frame, and call it a landing when a foot that was moving more than 30 mm a frame drops under 12 mm. That gave 11
+landings, left and right in turn, for a ten second walk. Cut single steps out of a recording and put one on each, a
+different one each time, a little quieter for the last two. Keep the camera's distance in mind: steps seven metres away
+belong under the birds, not over them. The person who asked for it has to listen, since levels and timing can be
+measured and taste cannot.

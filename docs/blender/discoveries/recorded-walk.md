@@ -99,17 +99,22 @@ pass. A faster start and build account for another 248 s of the difference.
   obstacle, a picture chooses where it goes.
 - **Open the archive before uploading it.** The scene script packed the body under one name and the import script
   asked for another. Listing the archive next to the import code caught it at no cost.
-- **An HD pass does not clear the light in the 4K pass.** Wind moves the leaves differently in each pass. In the 4K
+- **An HD pass does not clear the light in the 4K pass.** The leaves did not move the same way in both. In the 4K
   the brightness of the upper left dropped by a quarter in half a second as a gap in the leaves closed. The HD pass had
-  no such change there. It looks like leaves crossing the sun, so it stayed. Run the frame-to-frame check on the
+  no such change there. It looks like leaves crossing the sun, so it stayed.
+  A second 4K pass on another rental, with the same settings, dipped on the same three frames. So the wind seems to
+  repeat for the same settings and not between sizes or sample counts. Run the frame-to-frame check on the
   final file as well, and look at what moved before calling it a fault.
 - **A refused rental can be tried again, once it is known to be refused.** Seconds after a successful
   quote, the first request returned HTTP 400. The receipt read rejected with nothing reserved and the account listed no machines, and the
   next try worked. The cause was not confirmed. Never retry a request whose outcome is unknown.
 
+The cloak in that render hung flat once the figure stopped. [Folds that stay](../cloth.md#folds-that-stay-when-the-figure-stops)
+has the fix, rendered in a second rental: 2,242 s, estimated USD 0.57. The worker took 1,125 s to be ready and the scene
+470 s to build, against 785 s and 280 s hours earlier, for the same scene. Leave room for that when setting a limit.
+
 ## Not done
 
-- At rest the cloak hangs flat across the back, like a board. It needs softer cloth or a fuller cut.
 
 - A slower walk covers less ground in the same shot, so the start has to move closer, and anything in the foreground
   hides the legs for longer. Look at the new pace through the shot's own camera.

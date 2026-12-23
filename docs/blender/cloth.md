@@ -120,6 +120,29 @@ minutes, and the same body and settings reuse the cache.
 - **Open:** no collar (the cloth cannot fold over itself at the nape under the bun), no self-collision (off: at
   5 mm between columns it reads as stretch), and the dress's neckline shows inside the cloak's.
 
+## Folds that stay when the figure stops
+
+23 December 2026, Blender 5.3. A long cloak cut as a smooth cone had 4.8 m of hem and still hung like a board: a flat
+panel down the back, worst once the figure stood still. Eight versions on the same recorded walk:
+
+| Cut | Bending stiffness | Seen from behind |
+|-----|-------------------|------------------|
+| Smooth cone | 4 | A flat back, sagging to one side by the end |
+| Smooth cone | 0.4 | Softer, still flat |
+| 11 to 15 gathers, 3.5 to 6.5 cm deep | 0.8 to 1.5 | Good folds while walking, washed out at rest |
+| 11 gathers, 8.5 cm deep | 5 | Better at rest, with a stiff flap at one side |
+| 13 gathers, 7.5 cm deep | 12 | Folds and a rolling hem, walking and at rest |
+
+- **Cut the folds into the rest shape.** Push the cone out and in round the neck by a cosine before simulating: nothing
+  for the first 6 cm below the collar, full depth 20 cm further down, spacing a little uneven. Fade it out over the last
+  14% before each front edge, or the edge breaks into points.
+- **Then stiffer cloth holds them.** The solver bends the cloth back toward its rest shape. When that shape is smooth,
+  stiffness flattens it. When it has folds, stiffness keeps them. Softer cloth was the wrong first guess.
+- **What this does not separate.** Depth, number, stiffness and a lighter wind changed together between rows, on one
+  body and one walk. The last row had no frame with more than 0.5% of the cloth inside the body.
+- **Judge it standing, bent by its bones.** The first pick looked right in the raw simulation and flat once it was
+  converted for the engine.
+
 ## Sending a cloak to a game engine
 
 `lib/blender/skin_cloth.py` turns a finished simulation into a mesh carried by bones and reports the error in

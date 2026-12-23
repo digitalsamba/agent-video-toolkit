@@ -130,7 +130,15 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] [In Unreal](../../blender/discoveries/recorded-walk.md#in-unreal) records measurements, failures and limits.
 - [x] Compared bones with Blender. Checked every frame of the final clip for jumps, freezes and black.
 - [x] Rental deleted and stored copies removed.
-- [ ] Watch it at playback speed.
+- [x] Watched at playback speed. The owner liked it.
+- [ ] Reconcile the bill.
+
+## U23 A cloak that hangs like wool
+
+- [x] [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops) records the versions tried and the limits.
+- [x] Checked every frame of the final clip for jumps, freezes and black, and the sound for level and length.
+- [x] Rental deleted and stored copies removed.
+- [ ] Watch and listen at playback speed.
 - [ ] Reconcile the bill.
 
 ## Season One
