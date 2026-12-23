@@ -589,10 +589,10 @@ kit.setup_render(30, [320, 180], engine='eevee', samples=1)
 p = ClayPerson('p', cast.resolve({'id': 'p'}, '.'))
 p.place('stand', (0, 0), -58)
 way = math.radians(-58)
-p.walk(1, 320, (math.sin(way) * 1.6, -math.cos(way) * 1.6), facing=-146)
+p.walk(1, 640, (math.sin(way) * 1.6, -math.cos(way) * 1.6), facing=-146)
 for side in (1, -1):
     path = []
-    for f in range(p.walks[-1][1] + 3, 321):
+    for f in range(p.walks[-1][1] + 5, 641):
         bpy.context.scene.frame_set(f)
         path.append(p.foot_t[side].location.to_2d())
     went, net = sum((b - a).length for a, b in zip(path, path[1:])), (path[-1] - path[0]).length
@@ -910,7 +910,7 @@ class BlenderCheckTests(unittest.TestCase):
         self.assertIn('curve', str(ctx.exception))
 
     def test_a_turn_at_the_end_does_not_eat_the_time_the_walk_was_given(self):
-        """A walk given plenty of time spends it on walking: a turn at the end takes what its steps need, not a
+        """A walk given plenty of time spends it on walking: a turn at the end takes a second and a half, not a
         share of the whole, so the steps come little faster than in the same walk with no turn. The report's
         `steps_s` is checked against the steps themselves, and the turns against where they end up facing."""
         def pace(start, **more):
@@ -938,7 +938,7 @@ class BlenderCheckTests(unittest.TestCase):
                 self.assertEqual(len(turns), 1)
                 self.assertGreater(turns[0]['chest_turn_deg'], 60)
                 self.assertAlmostEqual(turned, usual(landed[own], fps), delta=0.02)
-                self.assertLessEqual(turned, plain * 1.2)
+                self.assertLessEqual(turned, plain * 1.3)            # 1.4 and up when the turn took its share
 
     def test_a_longer_stride_takes_fewer_steps_and_a_whistle_purses_the_lips(self):
         """`stride` makes the same walk in fewer, longer steps; outside 0.3 to 0.85 of a leg it is a named error.

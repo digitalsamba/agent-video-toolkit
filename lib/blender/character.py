@@ -3236,7 +3236,7 @@ class ClayPerson:
         # a leg can't swing round that far in one step (on a curve the path itself turns them, up to a point)
         if abs(yaw_w - self.yaw) > (R(110) if curve else R(30)):
             pivots = 2 * max(1, math.ceil(abs(yaw_w - self.yaw) / R(100)))
-            turned = f0 + (pivots * n(8) if f1 is None else min(pivots * n(8), round((f1 - f0) * 0.3)))
+            turned = f0 + (pivots * n(8) if f1 is None else min(pivots * n(18), round((f1 - f0) * 0.3)))
             self.turn(f0, turned, math.degrees(yaw_w), settle=False)
             f0 = turned
         yaw0 = self.yaw
@@ -3250,9 +3250,9 @@ class ClayPerson:
         after = None  # a big turn at the end is made on the spot too, once they have arrived
         if abs(yaw1 - yaw_w) > R(30):
             pivots = 2 * max(1, math.ceil(abs(yaw1 - yaw_w) / R(100)))
-            # (never longer than its steps need: a share of a long walk left the walk itself too little time, and
-            # they scurried there at three steps a second)
-            after = (pivots * n(8) if f1 is None else min(pivots * n(8), round((f1 - f0) * 0.3)), math.degrees(yaw1))
+            # (three quarters of a second a step is unhurried: a share of a long walk took more, and they scurried
+            # there at three steps a second. Much quicker and a right angle is a spin that throws a hand into the body)
+            after = (pivots * n(8) if f1 is None else min(pivots * n(18), round((f1 - f0) * 0.3)), math.degrees(yaw1))
             f1 = None if f1 is None else f1 - after[0]
             yaw1 = yaw_w
         steps = max(2, math.ceil(dist / (stride * leg)) + 1)  # the last step brings the feet together

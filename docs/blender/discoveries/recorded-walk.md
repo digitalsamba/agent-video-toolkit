@@ -21,9 +21,12 @@ Side by side at full and half speed, the recording was the clear choice.
 The shot gave `walk` 230 frames. It ended in a turn of more than 30 degrees, and a turn took a fixed 30% of the time,
 69 frames for two steps. The walk had to fit in the rest. The character then stood turning slowly at the end.
 
-A turn now takes no longer than its steps need. Each entry of `walks` in `checks.json` also has `steps_s`, the usual
-steps a second of the walk itself, leaving out its turns. A stroll is 1.4 to 2. Near 3 it is a scurry. The bent knee is not fixed: the verb keeps the knee soft all
-through a step, so use a recording when the legs are in view and the walk has to pass for a person's.
+A right angle turn now takes a second and a half at most. The first cap was half that. It passed the new test, but two
+older tests that walk a character with a cup failed: the quick spin threw a hand 4 cm into the body. A shot that was
+already fine keeps its timing with the longer cap. Each entry of `walks` in `checks.json` also has `steps_s`, the
+usual steps a second of the walk itself, leaving out its turns. A stroll is 1.4 to 2. Near 3 it is a scurry. The bent
+knee is not fixed: the verb keeps the knee soft all through a step, so use a recording when the legs are in view and
+the walk has to pass for a person's.
 
 ## The recording
 
