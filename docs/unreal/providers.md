@@ -1,14 +1,34 @@
-# Choosing the first remote editor
+# Choosing a remote editor
 
-Research snapshot, 15 December 2026. **One paid [Vulkan probe](discoveries/runpod-vulkan.md) passed. A [Linux editor](discoveries/linux-stage.md) also rendered and replayed the primitive stage.** Prices are indicative USD before taxes, storage and transfer unless specified. A UK postcode, advertised region or API quote cannot establish stock, latency, driver support or an invoice. Compare total cost from request to verified deletion, including idle time.
+## Where this stands
 
-## Decision 2. Qualify Linux, keep a Windows fallback
+23 December 2026. **Use a RunPod Secure RTX 4090.** It is the only host that has rendered Unreal here.
 
-Start on the Mac for this product shot. The [measured local loop](discoveries/metal-stage.md) already meets the warm still goal. The first reason to rent is to evaluate larger environments, graphics features or sustained throughput. The first Secure Pod passed a synthetic draw after installing libegl1. The editor trial took over nine minutes to extract verified layers. Prefer a bounded warm session for groups of shots. If graphics libraries or persistence fail, prefer a London EC2 G6 workstation with a graphics driver. Use a Windows user desktop if a required plugin or DX12 feature mandates it. Avoid a farm until a second machine can reproduce the stage from a snapshot.
+| Provider | Position for Unreal | What would change it |
+|---|---|---|
+| RunPod Secure | Works. Stills, HD, 4K, restores and two sites at once. USD 0.89 per GPU hour in the quotes recorded from 15 to 19 December 2026, plus about USD 0.024 an hour for 160 GB of temporary disk | |
+| RunPod Community | Not tried. The catalogue returned [no site to pin](discoveries/rain-providers.md#runpod-community) | An eligible account and a confirmed site before the private volume is mounted |
+| Vast | Untested. [Blocked before rental](discoveries/vast-cache.md) because no stop time enforced by the provider was found. Filling an engine cache there would also cost about USD 0.8 to 1.0 in traffic at the 18 and 19 December rates | A stop time that holds if the laptop is lost, bounded storage and a passing Vulkan draw |
+| SaladCloud | Failed. [Two images on three machines](discoveries/salad-vulkan.md) saw the 4090 and could not draw on it | An image with a real Vulkan device, then a repeat on a replacement machine |
+| Modal | Documentation read, nothing run | A graphics test and a cheaper case |
+| AWS, Google, Azure, AirGPU | Documentation read, nothing run. The Windows fallback | A plugin that needs Windows or DX12 |
+
+The [19 December review](discoveries/rain-providers.md) is the latest price check. Blender results on these providers say
+nothing about Unreal, because Cycles needs only GPU compute and Unreal needs graphics.
+
+The rest of this page is the first research, kept for its links and its runbook.
+
+## First research, 15 December 2026
+
+Prices are indicative USD before taxes, storage and transfer unless specified. A UK postcode, advertised region or API quote cannot establish stock, latency, driver support or an invoice. Compare total cost from request to verified deletion, including idle time.
+
+### Decision 2. Qualify Linux, keep a Windows fallback
+
+Use a local editor for the product stage if you have one. The [measured local loop](discoveries/metal-stage.md) already meets the warm still goal. The first reason to rent is to evaluate larger environments, graphics features or sustained throughput. The first Secure Pod passed a synthetic draw after installing libegl1. The editor trial took over nine minutes to extract verified layers. Prefer a bounded warm session for groups of shots. If graphics libraries or persistence fail, prefer a London EC2 G6 workstation with a graphics driver. Use a Windows user desktop if a required plugin or DX12 feature mandates it. A second machine has since [reproduced the edit](discoveries/second-host.md), and [two at once](discoveries/concurrent-delivery.md) were faster and dearer than one warm worker.
 
 | Candidate and primary evidence | Host and graphics path to test | Operations and cost considerations |
 |---|---|---|
-| [Runpod Secure](https://www.runpod.io/gpu-models/rtx-5090), [Pod billing](https://docs.runpod.io/pods/pricing) | RTX 5090 32 GB, advertised $1.39/h. Linux container, CPU and RAM depend on host. No Windows or DX12 assumption. Verify EU stock, Vulkan, render device and encoder separately. | v2 REST, SSH, scheduled stop then delete. Container disk $0.10/GB/month while running and lost on stop. Volume disk $0.10 running, $0.20 stopped. Network volume below 1 TB $0.07/GB/month even without a Pod. Confirm region, transfer policy and retention. |
+| [Runpod Secure](https://www.runpod.io/gpu-models/rtx-5090), [Pod billing](https://docs.runpod.io/pods/pricing) | RTX 5090 32 GB, advertised $1.39/h. Tested later on an RTX 4090 at $0.89/h. Linux container, CPU and RAM depend on host. No Windows or DX12 assumption. Verify EU stock, Vulkan, render device and encoder separately. | v2 REST, SSH, scheduled stop then delete. Container disk $0.10/GB/month while running and lost on stop. Volume disk $0.10 running, $0.20 stopped. Network volume below 1 TB $0.07/GB/month even without a Pod. Confirm region, transfer policy and retention. |
 | [Modal](https://modal.com/pricing), [GPU guide](https://modal.com/docs/guide/gpu) | Linux function with L4 24 GB or L40S 48 GB. No evidence of editor viewport, graphics ICD, session affinity or Windows. Select CPU and memory separately. | GPU task list rates $0.000206/s L4 or $0.000542/s L40S, about $0.74 or $1.95/h before CPU and RAM. Egress $0.04/GiB before allowances. Sandbox pricing differs. Probe a sticky batch with Volume cache and timeouts before considering interactive use. |
 | [AWS EC2 G6](https://aws.amazon.com/ec2/instance-types/g6/), [London and Frankfurt](https://aws.amazon.com/about-aws/whats-new/2024/09/amazon-ec2-g6-instances-additional-regions/) | g6.4xlarge, 16 vCPU, 64 GiB, L4 24 GB. Windows graphics driver with DX12 or Linux Vulkan. Amazon DCV for human review. | EC2 API, EventBridge schedule, EBS persistence. Quote [Windows or Linux compute and egress](https://aws.amazon.com/ec2/pricing/on-demand/) plus [EBS](https://aws.amazon.com/ebs/pricing/) in eu-west-2. Account quota and actual capacity unknown. |
 | [Google G2](https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines), [vWS](https://docs.cloud.google.com/compute/docs/gpus/install-grid-drivers), [zones](https://docs.cloud.google.com/compute/docs/regions-zones/gpu-regions-zones) | g2-standard-16, 16 vCPU, 64 GB, L4 24 GB. Verify eligible EU zone, NVIDIA RTX Virtual Workstation driver, Windows desktop or Linux. | Compute API, instance schedule, persistent disk, [VM rates](https://cloud.google.com/compute/vm-instance-pricing). Add OS, vWS licence, disk and internet egress. Check London by machine family first. |
@@ -19,7 +39,7 @@ The VM rows require fresh regional quotes. No inferred hourly figure from a diff
 
 ## Private deployment runbook
 
-1. **Before authorising anything**, check credential presence locally without printing values. Use the existing read-only `uv run tools/blender_session.py quote --gpu 5090 --max-seconds 600` for current Secure stock and GPU price only. The Blender disk estimate assumes 30 GB. The installed Mac engine here occupies about 45 GiB alone. Obtain an actual private storage and egress quote, ask the director for the all-in ceiling and asset upload approval. Example arithmetic only, using hypothetical storage and transfer allowances for the whole retention period:
+1. **Before authorising anything**, check credential presence locally without printing values. Use the read-only `uv run tools/unreal_cloud.py quote --max-seconds 1800` for current RTX 4090 stock and price, including the 160 GB temporary disk. The Blender quote assumes 30 GB, which is too small for the engine. Obtain an actual private storage and egress quote, ask the director for the all-in ceiling and asset upload approval. Example arithmetic only, using hypothetical storage and transfer allowances for the whole retention period:
 
    ```sh
    uv run tools/unreal_benchmark.py estimate --hourly 1.39 --seconds 600 --storage 0.10 --transfer 0.20 --budget 1

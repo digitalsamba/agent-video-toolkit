@@ -1,5 +1,7 @@
 # Starting a saved take from the laptop
 
+> **Update.** Idle expiry after a client disconnects has since [been tested live](managed-authoring.md#recovery-in-romania). Later starts ranged from about 5 to 19 minutes, so treat 389 seconds as one good run.
+
 15 December 2026. **Verified once end to end** on Runpod Secure EUR-IS-1. The goal was to replay the [two-worker speaker](speaker-leases.md) from a Mac without launching Unreal locally. Follow the [operator instructions](../../../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop). The cache, credentials and trusted snapshot must already exist.
 
 ## What changed

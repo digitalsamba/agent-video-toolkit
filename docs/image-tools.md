@@ -4,14 +4,14 @@ Cloud GPU providers, which image generator to use, image editing, upscaling and 
 
 ## Cloud GPU Providers
 
-All cloud GPU tools support two providers via `--cloud runpod|modal`. RunPod is the default. Modal was added as a reliability fallback after RunPod outages, and offers faster cold starts.
+Most cloud GPU tools run on Modal or RunPod: pass `--cloud modal` or `--cloud runpod`. Qwen3-TTS, FLUX.2, image editing and SadTalker use Modal unless told otherwise. `soulx`, `ltx2` and `ltx_extend` are Modal only. `upscale.py` and `dewatermark.py` have no default, so name the provider. Modal has the faster cold starts.
 
 ```bash
 # --- RunPod setup (automated, one-time per tool) ---
 echo "RUNPOD_API_KEY=your_key_here" >> .env
-uv run tools/image_edit.py --setup
+# image_edit.py has no --setup: create its endpoint by hand (docs/runpod-setup.md) or use Modal
 uv run tools/upscale.py --setup
-uv run tools/qwen3_tts.py --setup
+uv run tools/qwen3_tts.py --setup --cloud runpod
 uv run tools/music_gen.py --setup
 
 # --- Modal setup (deploys + writes each endpoint URL to .env) ---

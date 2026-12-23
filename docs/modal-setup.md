@@ -66,8 +66,8 @@ Reopen your terminal afterwards so new processes inherit it.
 **Make sure `python3` isn't the Microsoft Store stub.** A default Windows install puts
 `C:\Users\<you>\AppData\Local\Microsoft\WindowsApps` ahead of your real Python on
 `PATH`. That directory holds zero-byte App Execution Aliases which fail with
-`Permission denied` — and since this toolkit's docs and commands all invoke
-`python3 tools/...`, everything breaks. Check what resolves:
+`Permission denied`. The toolkit's own commands go through `uv run` and don't meet it, but
+anything else that calls `python3` does. Check what resolves:
 
 ```powershell
 (Get-Command python3).Source
@@ -261,7 +261,7 @@ the pieces.
 
 ## Cloudflare R2 (Recommended)
 
-R2 is free file storage that bridges your local machine and cloud GPUs. Without it, tools fall back to free upload services (slower, less reliable).
+R2 is free file storage that bridges your local machine and cloud GPUs. Without it, or when an upload to it fails, some tools use free public file hosts (slower, less reliable, and anyone with the link can fetch the file until it expires).
 
 **R2 free tier:** 10GB storage, 10 million operations/month, zero egress fees.
 
@@ -418,7 +418,7 @@ The client-side abstraction lives in `tools/cloud_gpu.py`, which routes `call_cl
 
 ## RunPod (Alternative)
 
-RunPod is also supported as a fallback provider. Use `--cloud runpod` on any tool.
+RunPod is also supported as a fallback provider. Use `--cloud runpod` on any tool except `soulx`, `ltx2` and `ltx_extend`, which are Modal only.
 
 | Aspect | Modal | RunPod |
 |--------|-------|--------|
@@ -426,6 +426,6 @@ RunPod is also supported as a fallback provider. Use `--cloud runpod` on any too
 | **Setup** | `tools/modal_setup.py` | `--setup` flag per tool |
 | **Cold start** | Faster (cached layers) | Slower (Docker pull) |
 | **Invocation** | Synchronous POST | Async submit + poll |
-| **Auth** | Token optional for web endpoints | `RUNPOD_API_KEY` required |
+| **Auth** | [Proxy token](#proxy-token) required | `RUNPOD_API_KEY` required |
 
 See [runpod-setup.md](runpod-setup.md) for RunPod-specific instructions.

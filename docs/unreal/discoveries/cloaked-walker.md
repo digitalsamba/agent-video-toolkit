@@ -1,5 +1,7 @@
 # A cloaked walker in the oak wood
 
+> **Update, 23 December 2026.** The walk here was replaced by [a recorded walk](../../blender/discoveries/recorded-walk.md#in-unreal) and the cloak by one with [folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops). Both rendered in Unreal. The method for bringing them across is unchanged.
+
 22 December 2026. Unreal Engine 5.9.0 build 61469031 on Linux Vulkan, one Runpod Secure RTX 4090, Blender 5.3.
 
 The aim was a soft character with a cloth cloak, acted in Blender and rendered in Unreal. A hooded man walks away

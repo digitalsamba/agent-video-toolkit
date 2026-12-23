@@ -21,18 +21,19 @@ Codex can use the toolkit instructions and skills directly from this checkout. I
 command wrappers available across workspaces, install them under `~/.codex/skills/`:
 
 ```bash
-uv run scripts/migrate_to_codex.py --force
+uv run scripts/setup_agent.py --agent codex --dry-run   # list what it would install and change
+uv run scripts/setup_agent.py --agent codex --force
 ```
 
-That installs 25 entries (11 toolkit skills + 13 command wrappers + 1 overview). The script can also sync the full `CLAUDE.md` content into a generated block at the end of this file — re-run `--force` after editing `CLAUDE.md` to keep the synced block fresh. Manual content above the generated block (i.e. everything you're reading now) is preserved.
+That installs every toolkit skill, a wrapper for each command and an overview. It also syncs the full `CLAUDE.md` content into a generated block at the end of this file. Re-run `--force` after editing `CLAUDE.md` to keep the synced block fresh. Manual content above the generated block (i.e. everything you're reading now) is preserved.
 
 To uninstall:
 
 ```bash
-uv run scripts/migrate_to_codex.py --reset
+uv run scripts/setup_agent.py --agent codex --reset --force
 ```
 
-See [README.md § Using with Codex](./README.md#using-with-codex) for details.
+See [docs/codex.md](./docs/codex.md) for details.
 
 If `uv run` fails because the Codex sandbox blocks its cache, use `uv cache dir` to find the cache and
 allow that directory in the sandbox's writable roots. If you can't change those settings, run from the

@@ -1,5 +1,7 @@
 # What can move from the studio to offline rendering?
 
+> **Older page.** It was written before the rented trials. Live results are in the [private reference](runpod-reference.md), the [second host](second-host.md) and [two workers](concurrent-delivery.md). The test counts are from that day.
+
 18 December 2026, main 39c46c7. Repository review and offline regression check. No editor or rental started in this review.
 
 | Evidence | Implication for the [project](../../projects/unreal-rendering/SPEC.md) |

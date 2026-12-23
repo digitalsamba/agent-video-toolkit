@@ -138,4 +138,4 @@ See [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-sto
 
 ## Season One
 
-SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.
+PAUSED on 21 December. Eight more one minute films were finished and uploaded. They are private with no release dates, and some captions and covers were still missing when it paused. See the [local production notes](../../unreal/discoveries/season-one.md).

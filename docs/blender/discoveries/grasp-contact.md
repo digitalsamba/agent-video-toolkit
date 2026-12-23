@@ -47,7 +47,9 @@ modifier, a bevelled curve and a landmark on a moving prop. It skips without Ble
 
 The minimum sampled gap can be close to zero even with a deep crossing.
 For a separate rigid patch in a still, [bracket the exit from the prop](contact-bracket.md)
-when a face cuts through between vertices.
+when a face cuts through between vertices. For a worktop or a second obstacle, [check the
+fingers at the lowest point](finger-clearance.md). To key a wrist to a moving grip, [fit the controls
+first](pose-fit.md). To see which moved first, [look at exact frames](contact-frames.md).
 
 Check depth separately. It estimates inward distance using the nearest face
 normal. Open ends, reversed normals and sparse sampling can mislead it.

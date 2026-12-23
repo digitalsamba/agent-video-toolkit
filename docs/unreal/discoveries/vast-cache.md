@@ -1,5 +1,7 @@
 # Can a private editor cache make Vast economical?
 
+> **Status.** Unreal is still untested on Vast. The [19 December review](rain-providers.md) has later prices and found the same missing stop time.
+
 18 December 2026 UTC, U7 on 944a644 plus the example helpers in this change. Mac controller, Python 3.12. **Blocked before rental.** The extra USD 5 covers a nominal trial. I could not verify independent shutdown within the authorised window on any shortlisted host. No private transfer, GPU probe, endpoint or volume creation. No Vast cold or warm render measurement. Keep the [RunPod Secure reference](concurrent-delivery.md).
 
 ## Why a cheap offer failed

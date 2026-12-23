@@ -12,15 +12,17 @@ This guide will help you create your first video using the agent-video-toolkit.
 
 | Provider | Cost | Setup |
 |----------|------|-------|
-| Qwen3-TTS | Free (self-hosted) | RunPod account + `uv run tools/qwen3_tts.py --setup` |
+| Qwen3-TTS | About a cent a minute on your own cloud GPU | A Modal account (recommended) or RunPod; `/setup` deploys it |
+| Qwen3-TTS on your Mac | Free, offline, clones a recording you have permission to use | Apple silicon and a 1.6 GiB model: [local voice cloning](voiceover.md#local-voice-cloning-on-apple-silicon) |
 | ElevenLabs | Pay-per-use | API key in `.env` |
 
 ### Optional: Full Toolkit
 
-- [Python](https://python.org/) 3.9+ — for audio tools, image editing, upscaling
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.10 or later for you: for audio tools, image editing, upscaling
 - [FFmpeg](https://ffmpeg.org/) — for media conversion and compression
-- [RunPod account](https://runpod.io/) — for cloud GPU processing (TTS, image editing, watermark removal, talking heads)
+- [Modal account](https://modal.com/) (recommended) or [RunPod account](https://runpod.io/): for cloud GPU processing (TTS, images, music, talking heads; video clips are Modal only)
 - [ElevenLabs API key](https://elevenlabs.io/) — for premium AI voices
+- [Blender](blender.md), [Manim](manim.md) and [Unreal Engine](unreal-cloud-studio.md): each only for the videos that use it. Manim and Unreal are experimental
 
 ## Your First Video in 2 Minutes
 
@@ -82,54 +84,9 @@ uv run scripts/setup_agent.py --agent mcp
 uv run scripts/setup_agent.py --agent mcp --target /path/to/mcp.json --force
 ```
 
-Nothing that already exists is overwritten or deleted without first showing the planned changes and receiving `--force` (both for installs and for `--reset`). A reset removes only the skills that still match what this checkout installs. Your own skills, edited ones and those from another toolkit version are kept and listed. For OpenCode, merging into a file you already have adds only the toolkit's server and its own tool permissions, with submit, cancel and resume denied unless you pass `--allow-submit`. Use `--dry-run` to preview and `--json` for machine-readable output. Prerequisite checks only report what is installed; installing Node, `uv` or FFmpeg stays with you.
+Use `--dry-run` first to see what would change. Without `--force` the script creates new files, and stops at one that already exists and differs, showing the change. `--force` applies everything at once, with no question asked, and `--reset` needs it too. A reset removes the entry named `toolkit` (`agent-video-toolkit` for MCP, or your `--server-name`) from an OpenCode or MCP config even if you wrote it yourself, with OpenCode's permissions for its video tools. Of the skills it removes only those that still match what this checkout installs. Your own skills, edited ones and those from another toolkit version are kept and listed. For OpenCode, merging into a file you already have adds only the toolkit's server and its own tool permissions, with submit, cancel and resume denied unless you pass `--allow-submit`. Use `--json` for machine-readable output. Prerequisite checks only report what is installed; installing Node, `uv` or FFmpeg stays with you.
 
-The standalone Codex and Kiro migration scripts (`scripts/migrate_to_codex.py` and `scripts/migrate_to_kiro.py`) keep working as documented below.
-
-## Optional: Codex Setup
-
-If you use Codex instead of Claude Code, install the toolkit's Codex-compatible wrappers and regenerate `AGENTS.md` from `CLAUDE.md`:
-
-```bash
-uv run scripts/migrate_to_codex.py --force
-```
-
-This installs toolkit skills into `~/.codex/skills` and appends or updates a generated Codex block in the repository root `AGENTS.md`.
-
-Resources created or updated by the migration script:
-
-1. Toolkit skills under `~/.codex/skills/`
-2. Command-wrapper skills under `~/.codex/skills/`
-3. A generated Codex block inside repository root `AGENTS.md`
-
-Important:
-
-1. The script manages only a generated block inside the repository root `AGENTS.md`.
-2. Manual `AGENTS.md` content outside that block is preserved.
-3. The generated block is derived from `CLAUDE.md`.
-4. Re-run `uv run scripts/migrate_to_codex.py --force` after updating `CLAUDE.md`.
-
-To remove the installed toolkit skills later:
-
-```bash
-uv run scripts/migrate_to_codex.py --reset
-```
-
-`--reset` removes the generated Codex block from `AGENTS.md`, but does not remove the rest of the file.
-
-## Optional: Kiro CLI Setup
-
-If you use Kiro CLI instead of Claude Code, install the toolkit's Kiro-compatible skills and command wrappers:
-
-```bash
-uv run scripts/migrate_to_kiro.py --force
-```
-
-This installs the toolkit skills and slash-command wrappers into `~/.kiro/skills` and generates `.kiro/steering/video-toolkit.md` from `CLAUDE.md`. `/video`, `/setup`, etc. then work as Kiro slash commands from any directory. See [docs/kiro.md](kiro.md) for details, and re-run with `--force` after `CLAUDE.md` changes. To remove:
-
-```bash
-uv run scripts/migrate_to_kiro.py --reset
-```
+What each one installs, how to refresh it after `CLAUDE.md` changes and how to remove it: [Codex](codex.md), [Kiro CLI](kiro.md) and [OpenCode](opencode.md). The older `scripts/migrate_to_codex.py` and `scripts/migrate_to_kiro.py` still work on their own.
 
 ## Your First Video
 
@@ -141,7 +98,7 @@ The easiest way to create a video is using the `/video` command:
 
 This unified command will:
 1. Scan for existing projects (or start fresh if none found)
-2. Let you choose a template (Sprint Review or Product Demo)
+2. Let you choose a template (Sprint Review, Product Demo and others)
 3. Let you choose a brand (or create one with `/brand`)
 4. Gather your content (paste notes, provide URLs, or describe what you want)
 5. Plan scenes interactively with your input
@@ -186,7 +143,10 @@ If you prefer manual setup:
 | `/template` | List available templates or create new ones |
 | `/record-demo` | Record browser interactions with Playwright |
 | `/generate-voiceover` | Generate AI voiceover from script (supports per-scene mode) |
+| `/voice-clone` | Record, test and save a cloned voice to a brand |
 | `/redub` | Redub existing video with a different voice |
+| `/thumbnail` | Compare thumbnail candidates with their titles at phone size |
+| `/publish` | Publish a finished video to YouTube |
 | `/skills` | List installed skills or create new ones |
 | `/contribute` | Share improvements - issues, PRs, examples |
 | `/versions` | Check dependency versions and toolkit updates |
@@ -253,3 +213,5 @@ Which project? (or 'new' for a new project)
 
 - [Creating Templates](./creating-templates.md) - Build custom video structures
 - [Creating Brands](./creating-brands.md) - Define visual identity
+- [Everything in the toolkit](./features.md) - Every command, template and tool
+- [Thumbnails](./thumbnails.md) - Compare candidates before you publish

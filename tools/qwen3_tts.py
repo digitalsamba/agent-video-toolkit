@@ -3,14 +3,14 @@
 Generate speech using Qwen3-TTS (via cloud GPU).
 
 Supports built-in speakers with emotion control and voice cloning from reference audio.
-Cloud providers: RunPod (default), Modal.
+Cloud providers: Modal (default), RunPod.
 
 Usage:
-    # Built-in speaker (RunPod, default)
+    # Built-in speaker (Modal, the default)
     uv run tools/qwen3_tts.py --text "Hello world" --speaker Ryan --output hello.mp3
 
-    # Using Modal instead of RunPod
-    uv run tools/qwen3_tts.py --text "Hello world" --cloud modal --output hello.mp3
+    # Using RunPod instead
+    uv run tools/qwen3_tts.py --text "Hello world" --cloud runpod --output hello.mp3
 
     # With tone preset
     uv run tools/qwen3_tts.py --text "Hello world" --tone warm --output hello.mp3
@@ -27,16 +27,16 @@ Usage:
     # List built-in voices
     uv run tools/qwen3_tts.py --list-voices
 
-    # Setup endpoint (RunPod)
+    # Setup endpoint (Modal, the default)
     uv run tools/qwen3_tts.py --setup
 
-    # Setup endpoint (Modal)
-    uv run tools/qwen3_tts.py --setup --cloud modal
+    # Setup endpoint (RunPod)
+    uv run tools/qwen3_tts.py --setup --cloud runpod
 
 Setup:
     RunPod:
         1. Create account at runpod.io
-        2. Run: uv run tools/qwen3_tts.py --setup
+        2. Run: uv run tools/qwen3_tts.py --setup --cloud runpod
         3. Or manually deploy docker/runpod-qwen3-tts/ and add endpoint ID to .env
 
     Modal:
@@ -758,11 +758,11 @@ def parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Built-in speaker (RunPod, default)
+  # Built-in speaker (Modal, the default)
   uv run tools/qwen3_tts.py --text "Hello world" --speaker Ryan --output hello.mp3
 
-  # Using Modal instead
-  uv run tools/qwen3_tts.py --text "Hello world" --cloud modal --output hello.mp3
+  # Using RunPod instead
+  uv run tools/qwen3_tts.py --text "Hello world" --cloud runpod --output hello.mp3
 
   # With emotion control
   uv run tools/qwen3_tts.py --text "Great news!" --instruct "Speak enthusiastically" --output excited.mp3
@@ -773,11 +773,11 @@ Examples:
   # List voices
   uv run tools/qwen3_tts.py --list-voices
 
-  # Setup endpoint (RunPod)
+  # Setup endpoint (Modal, the default)
   uv run tools/qwen3_tts.py --setup
 
-  # Setup endpoint (Modal)
-  uv run tools/qwen3_tts.py --setup --cloud modal
+  # Setup endpoint (RunPod)
+  uv run tools/qwen3_tts.py --setup --cloud runpod
         """,
     )
 

@@ -1,5 +1,7 @@
 # The Borrowed Wind
 
+> **Final charge.** The two workers posted USD 1.149953, which replaces the pending figures below.
+
 19 December 2026. U15, toolkit base 07ebc18. An original natural history study follows a shearwater over the water, past the cliff and out over the headland. A single moving camera replaces the six separate compositions in [Súil](atlantic.md). The bird is an interpretation of the dark upper surface, light underside and narrow wings described by [The Wildlife Trusts](https://www.wildlifetrusts.org/wildlife-explorer/birds/seabirds/manx-shearwater) and the [Scottish Seabird Centre](https://www.seabird.org/wildlife/manx-shearwater). No live wildlife footage or broadcaster material was used.
 
 ## Production design

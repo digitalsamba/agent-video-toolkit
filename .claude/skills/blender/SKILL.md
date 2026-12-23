@@ -46,27 +46,31 @@ Requires Blender 4.2 or later. It has been run on 5.3 (macOS) and 4.2 LTS (Linux
 supported by the code and not yet run. Optional component: nothing else in the toolkit needs it.
 Install, timings and troubleshooting: `docs/blender.md`.
 
-## Compare performances before committing a shot
+## Tools round the render (experimental)
 
-After check, read `docs/blender-cloud-studio.md` and the relevant discoveries. Use
-`uv run tools/blender_session.py start path/to/out/scene.blend` locally and in a second terminal
-`uv run tools/blender_experiment.py examples/blender-studio/looks.json` for the kitchen, or make a variants
-file using the controls from status. Inspect the sheet. Test a different frame if the action is hidden.
-Save a selection and critique, checkpoint the edits, stop the worker and put accepted changes in the spec.
-Rerun check. A diagnostic render does not recheck the body. Cloud trials need explicit agreement on spend and
-uploads. Record evidence, versions, failures and limits in the method page or docs/blender/discoveries/ before
-finishing. Keep project choices private. Turn repeated lessons into tests and helpers, then update this skill.
+Read the page before using a tool. `docs/blender.md` lists every page by the job.
 
-Before choosing a worker, compare [whole sessions](../../../docs/blender/benchmarks/workloads.md).
-Count startup, image transfer, failed attempts and cleanup. Check billed seconds against the lease after charges post.
+| When | Use | Read |
+|---|---|---|
+| Try poses, lenses or light without rebuilding | `tools/blender_session.py start path/to/out/scene.blend`, then `tools/blender_experiment.py` from a second terminal for a labelled sheet | [Blender studio](../../../docs/blender-cloud-studio.md) |
+| Refine alone, to a goal | `tools/blender_review.py`: agree baseline, minutes, takes and budget, run it before each comparison, stop at the first limit | [Review loop](../../../docs/blender/performance-review.md) |
+| Compare two versions of a moving shot | `tools/blender_compare.py` | [Matched frames](../../../docs/blender/discoveries/matched-frames.md) |
+| Find what changed between two stills | `tools/blender_loupe.py` | [Matched stills](../../../docs/blender/discoveries/matched-stills.md) |
+| Get a choice from someone who doesn't know which is which | `tools/blender_blind.py` | [Blind comparison](../../../docs/blender/discoveries/blind-comparison.md) |
+| Turn a pose or a short action by hand in a browser | `save_orbit` in `lib/blender/portrait_orbit.py` | [3D viewer](../../../docs/blender/discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer) |
+| Close the lips on a short English line | `tools/blender_speech.py` | [Speech cues](../../../docs/blender/discoveries/speech-cues.md) |
+| Change a fitted character's hair or clothes | `lib/blender/hairstyles.py`, `lib/blender/wardrobe.py`, on a copy | [Hair](../../../docs/blender/discoveries/fitted-hairstyles.md), [clothes](../../../docs/blender/discoveries/fitted-wardrobe.md) |
+| Resume a long Cycles render on this machine's CPU | `tools/blender_render.py batch` | [Quickstart](../../../docs/projects/cloud-rendering/QUICKSTART.md) |
+| The render is too slow here | Choose a path first | [Which path](../../../docs/blender-cloud-studio.md#which-path-for-a-slow-render) |
 
-For autonomous refinement agree on the baseline, time, takes, budget and what the viewer should see.
-Follow [the review loop](../../../docs/blender/performance-review.md). Run `tools/blender_review.py`
-before each comparison. Inspect, record the evidence and critique, and honour the first stop condition.
-For short English lines try `tools/blender_speech.py` locally. Compare the lip seals with the waveform.
-For a two-person reaction, check eye lead, neck and shoulder timing and the lip surfaces on the saved take.
-The [silent exchange](../../../examples/blender-studio/README.md#check-a-two-person-exchange) shows a smile that breaks a seal even with the speech controls at zero.
-After a choice, [rebuild the edit from the spec](../../../examples/blender-studio/README.md#carry-a-live-pitch-edit-into-the-source). Check the original and return poses, cameras, events, contacts and selected frames with the live offset removed from the rebuild.
+- A session edit is temporary and a diagnostic render does not check the body. Checkpoint it, stop the worker, put
+  the accepted change in the spec and rerun `check`. [Rebuild and compare](../../../examples/blender-studio/README.md#carry-a-live-pitch-edit-into-the-source).
+- In a two-person reaction, look at eye lead, neck and shoulder timing and the lips on the saved take. A smile can
+  [break a lip seal](../../../examples/blender-studio/README.md#check-a-two-person-exchange).
+- Sessions, batches and rented GPUs render Cycles, and specs default to EEVEE, so the look changes. Renting needs the
+  person's explicit agreement on spend and on what is uploaded. Private scenes go to one RunPod Secure Pod only.
+- Before finishing, record evidence, versions, failures and limits on the method page or in
+  `docs/blender/discoveries/`. Keep project choices private. Turn a repeated lesson into a test or a helper.
 
 ## What the render is for
 

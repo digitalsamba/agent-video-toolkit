@@ -1,5 +1,7 @@
 # Candidate screen for private Linux Unreal
 
+> The first tables below are the 18 December record. See [where this stands](../../../unreal/providers.md#where-this-stands) for the current answer.
+
 Public documentation checked 18 December 2026 UTC. USD per GPU hour unless stated. These are comparison inputs with no capacity guarantee. No account query, reservation or deployment. Replace every rate with a dated quote including disk, transfer and other resources before requesting a trial.
 
 | Provider | Published signal | Graphics, disk and private staging | Decision and cleanup |

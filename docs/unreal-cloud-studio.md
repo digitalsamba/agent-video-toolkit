@@ -1,31 +1,209 @@
-# Unreal cloud studio
+# Unreal studio
 
-Living specification and implementation plan, 15 December 2026. Target UE 5.9.0. Keep a product stage open, change one creative decision and judge the returned frame on the laptop. One jointed character and a short interior have draft evidence. Public streaming and distributed rendering remain outside the tested workflow.
+**Experimental.** Use an agent to stage a scene in Unreal Editor 5.9.0, compare cameras and lights, and render short
+shots, on your own machine or on a rented RunPod GPU. Nothing else in the toolkit needs Unreal. A person still has to
+watch the result and approve any spending. No unattended Unreal job is registered.
+
+## What it can do today
+
+| You can | Evidence | Limit |
+|---|---|---|
+| Change a camera or a light in an open editor and get a picture back | [Mac](unreal/discoveries/metal-stage.md) and [Linux on a rented 4090](unreal/discoveries/linux-stage.md). Six 960 by 540 views took 2.6 s on the Mac and 3.7 s on Linux | A script checks the file. A person, or an agent that can see, has to judge the picture |
+| Render a move through Movie Render Queue | [HD](unreal/discoveries/hd-review.md) and [linear EXR](unreal/discoveries/linear-exr.md) locally, HD on [two RunPod sites](unreal/discoveries/second-host.md) that agreed within a set tolerance | The public commands render up to 150 frames at 30 fps, at 960 by 540 or 1920 by 1080. The cloud `render` returns movies, so use the local controller for EXR |
+| Import a jointed character from Blender and edit its performance | [Steps and a touch on Mac and Linux](unreal/discoveries/managed-step.md#mac-and-linux-comparison), [head and focus keys](unreal/discoveries/native-takes.md) | The commands expect the example's rig and material names |
+| Save a take, delete the machine and reopen it on another one | [Speaker](unreal/discoveries/speaker-leases.md), [performance](unreal/discoveries/portable-replay.md), [successive edits](unreal/discoveries/incremental-checkpoints.md) | Covers the example project's layout. Custom plugins and settings need their own check |
+| Render ten seconds in 4K with scanned trees, wind and a cloaked character | [Oak wood](unreal/discoveries/oak-wood.md), [cloaked walker](unreal/discoveries/cloaked-walker.md), [recorded walk](blender/discoveries/recorded-walk.md#in-unreal) | Made with private shot scripts and licensed trees. The toolkit has the reusable helpers, no 4K command and no project to rebuild them from |
+
+The street and coast films reached HD and 4K for USD 0.38 to USD 1.45 of rented GPU time each. They still read as
+computer graphics, and their pages say so. No film here has passed as live action.
+
+## What you need
+
+| For | You need |
+|---|---|
+| Planning and tests | The toolkit and `uv sync`. No Unreal, no account |
+| A local stage | Your own Unreal Editor 5.9.0 under [Epic's terms](#licence-and-release-boundary), about 45 GiB of disk for the engine on a Mac, plus Pillow and FFmpeg. Tested on Apple silicon. Windows has not been tested |
+| Blender props and characters | Blender 5.3 for the example exports |
+| A rented stage | A RunPod account with `RUNPOD_API_KEY` in `.env`, money, and Epic's private 5.9.0 image [staged once](../examples/unreal-studio/README.md#stage-the-pinned-private-editor) on a private RunPod global volume. That needs a GitHub account linked to Epic and about 25.2 GB on the volume. The laptop needs no Unreal |
+
+## First run, no cost
+
+Start without Unreal. This plans a three-setup edit and prints what one or two workers would cost at a made-up rate. It
+contacts nobody.
+
+```sh
+uv sync
+uv run tools/unreal_benchmark.py plan examples/unreal-studio/shot-plan.json \
+  --project examples/unreal-studio --provider example --hourly 1 \
+  --staging 600 --seconds-per-frame 1 --ancillary 0.01 --summary
+```
+
+With Unreal installed, open a disposable stage and change one light. `doctor` finds the usual install paths. Set
+`UNREAL_EDITOR` to the executable if it reports none.
+
+```sh
+uv run tools/unreal_controller.py doctor
+uv run tools/unreal_controller.py start          # stays attached; the first start compiles shaders
+# In a second terminal, once the first prints ready
+uv run tools/unreal_controller.py load
+uv run tools/unreal_controller.py capture
+uv run tools/unreal_controller.py set Key intensity 5
+uv run tools/unreal_controller.py capture
+uv run tools/unreal_controller.py stop --wait
+```
+
+Compare the two pictures. The [walkthrough](../examples/unreal-studio/README.md#start-a-private-stage) continues to a
+Blender speaker, six camera views and a five second movie.
+
+## The paid path
+
+Only a RunPod Secure RTX 4090 has rendered Unreal here. The command rents one worker for 15 to 60 minutes, opens no
+inbound ports and deletes it on `stop`. An agent must never start a rental unasked.
+
+1. **Quote first.** These two commands read the account and rent nothing.
+   ```sh
+   uv run tools/unreal_cloud.py quote --max-seconds 1800
+   uv run tools/unreal_cloud.py pods
+   ```
+2. **Agree a budget.** Tell the person paying what will run, the quoted total, the time limit and which files leave the
+   machine. Get an amount back. At the rate quoted in December 2026, USD 0.89 an hour plus temporary disk, 30 minutes
+   is about USD 0.46. Volume storage and requests are billed separately.
+3. **Start with all three limits.** `start` refuses without `--budget-usd`, `--project-budget-usd`,
+   `--max-hourly-usd` and `--authorize-spend`. Sending a local take also needs `--allow-upload`. The full command is
+   under [operate a saved take](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop). For a new
+   shot use `--blank` and the [radio walkthrough](../examples/unreal-studio/README.md#direct-a-new-radio-shot).
+4. **Save work before the time runs out.** Bring back accepted frames, movies and the snapshot. Whatever stays on the
+   worker goes with it.
+5. **Delete, check, reconcile.** Do this after a failure too.
+   ```sh
+   uv run tools/unreal_cloud.py stop
+   uv run tools/unreal_cloud.py pods        # must be empty
+   uv run tools/unreal_cloud.py reconcile   # repeat until the charge posts
+   ```
+
+`pods` lists only workers this toolkit named, so look in the RunPod console as well. The provider gets its own stop
+time when the worker is created, which covers a lost laptop. The budget options are checks on the laptop and cannot cap
+an invoice.
+
+**Expect to wait.** Recorded starts took between 5 and 19 minutes, mostly unpacking the engine. Group several shots into
+one session. The one-rental films from 19 December posted between USD 0.38 and USD 0.82 each. The one-rental shots of
+21 to 23 December were estimated at USD 0.42 to USD 0.74, with bills still to be reconciled.
+
+**Other providers**, as of 23 December 2026. [The full position](unreal/providers.md#where-this-stands) has the reasons.
+
+| Provider | For Unreal |
+|---|---|
+| RunPod Secure | Works. Use this |
+| RunPod Community | Not tried. It returned no site to pin |
+| Vast | Untested. No Unreal has run there, because no stop time enforced by the provider was found |
+| SaladCloud | Failed. The tested images could not reach the GPU through Vulkan |
+| Modal, AWS, Google, Azure | Read about only |
+
+These results are about Unreal. Blender rendering has its own [cloud guide](blender-cloud-studio.md), with
+different provider results and separate approvals.
 
 ## Where to start
 
-| Goal | Start here | Evidence |
-|---|---|---|
-| Light a primitive set | Add an optional surface to a cube, cylinder or sphere | [Interior lighting and edit recovery](unreal/discoveries/night-call.md) |
-| Edit a performance in Sequencer | Add a layered head turn or manual focus keys to a clip | [Native take comparisons](unreal/discoveries/native-takes.md) |
-| Check moving contacts and sequence features | [Physical acting](unreal/discoveries/physical-acting.md) | [Character finishes](unreal/discoveries/character-finishes.md) |
-| Prove a pickup, carry and release before moving it to Unreal | [Carry a mug between two stands](blender/discoveries/carry-shot.md) | Local Blender only. The action has not been imported into Unreal |
-| Render scanned trees and ground plants with wind | [An oak wood at dawn](unreal/discoveries/oak-wood.md) | `lib/unreal_studio/foliage.py` packs assets, places instances and sets the wind |
-| Bring a soft character and a simulated cloak from Blender | [A cloaked walker](unreal/discoveries/cloaked-walker.md) | `lib/blender/skin_cloth.py` puts cloth on bones, `lib/blender/ground.py` plants a walk on uneven ground, `lib/unreal_studio/skinned.py` holds two render fixes |
-| Check that a walk looks like a person's before paying to render it | [A recorded walk](blender/discoveries/recorded-walk.md) | `lib/blender/recorded_walk.py` turns a motion capture clip into a long straight walk. Rendered in Unreal, with what to check before renting |
-| Compare a jointed performance | [Beacon walkthrough](../examples/unreal-studio/README.md#compare-two-beacon-performances) | [Timing checks](unreal/discoveries/beacon.md) |
-| Direct a fresh product shot | [Blank stage and selection journal](../examples/unreal-studio/README.md#direct-a-new-radio-shot) | [Managed authoring trials](unreal/discoveries/managed-authoring.md) |
-| Reuse one set across episodes | [Shared set timings and review](unreal/discoveries/short-series.md) | Separate restore, editor, capture and retrieval time. |
-| Operate an existing cloud take | [Runpod lifecycle commands](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) | [Startup measurements](unreal/discoveries/managed-startup.md) |
-| Render the original product locally | [Install prerequisites and open a disposable stage](../examples/unreal-studio/README.md#start-a-private-stage) | [Mac editor results](unreal/discoveries/metal-stage.md) |
-| Check whether a host can change lighting | [Two-frame smoke command](../examples/unreal-studio/README.md#one-command-editor-check) | Compare both images and check the graphics adapter. A passing doctor only finds a build. |
-| Save a new performance from a restored worker | [Cloud retake](unreal/discoveries/cloud-retake.md) | [Portable replay](unreal/discoveries/portable-replay.md) |
-| Reopen a saved native performance | [Use the private snapshot store](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) | [Portable replay](unreal/discoveries/portable-replay.md) |
-| Move a take between machines | [Save and restore](../examples/unreal-studio/README.md#restore-the-speaker-in-a-fresh-project), then [replicate](../examples/unreal-studio/README.md#copy-a-saved-take-to-private-storage) | [Blender speaker across two GPU leases](unreal/discoveries/speaker-leases.md) |
-| Finish a series from rendered plates | [Check shot overlap, animal timing and sound](unreal/discoveries/season-one.md) | Local compositing and scheduled release checks |
-| Evaluate a cloud editor | Read the [provider runbook](unreal/providers.md#private-deployment-runbook) and [known registry failures](unreal/discoveries/epic-images.md) before the [private staging procedure](../examples/unreal-studio/README.md#stage-the-pinned-private-editor) | [Runpod render and recovery](unreal/discoveries/linux-stage.md) passed for primitives. Budget and verify shutdown before renting anything. |
+Every discovery page, by the job in hand. **Older** means a later page answers the open question, so read that one first.
 
-## Decision 1. Keep the editor on one machine
+### Set up, save and move a stage
+
+| Job | Page | Note |
+|---|---|---|
+| Run the example on a Mac and learn its faults | [A camera loop on Apple silicon](unreal/discoveries/metal-stage.md) | Timings, cache and material fixes |
+| Restore a saved stage into a new project | [Recovering a speaker take](unreal/discoveries/stage-restore.md) | What a snapshot holds and leaves out |
+| Reopen a saved performance on another machine | [Portable replay](unreal/discoveries/portable-replay.md) | Includes the size limits for an upload |
+| Keep the chosen frames after deleting the render folders | [Recover an edit](unreal/discoveries/portable-edit.md) | Draft and HD PNGs |
+| Find what fills the disk | [Stage retention](unreal/discoveries/stage-retention.md) | With [studio storage](studio-storage.md) |
+
+### Rent a worker and get the result back
+
+| Job | Page | Note |
+|---|---|---|
+| Direct a new shot from a laptop | [Directing a radio](unreal/discoveries/managed-authoring.md) | Ten-minute study, idle expiry, interrupted saves |
+| Know how long a start takes | [Starting a saved take](unreal/discoveries/managed-startup.md) | 389 s once. Later starts were often slower |
+| Bring one edit home | [Cloud retake](unreal/discoveries/cloud-retake.md) | Stops the editor. For several edits use the next page |
+| Bring home several edits from an open editor | [Incremental checkpoints](unreal/discoveries/incremental-checkpoints.md) | Replayed on a fresh worker |
+| Share one set across several episodes | [Short series](unreal/discoveries/short-series.md) | Startup took 83 percent of that rental |
+| Render many short shots in one session | [Warm series](unreal/discoveries/warm-series.md) | A lead-in of six frames failed. Start from frame zero to match a reference |
+| Decide between one worker and two | [Two workers](unreal/discoveries/concurrent-delivery.md) | One warm worker is cheaper. Two were 1.45 times as fast |
+| Repeat an edit and know what counts as equal | [Linux reference](unreal/discoveries/runpod-reference.md) | Tolerances and the exposure chart on Linux |
+| Repeat it in another data centre | [Second host](unreal/discoveries/second-host.md) | Same provider, with recovery drills |
+| Stage Epic's image privately | [Epic images](unreal/discoveries/epic-images.md) | Direct pulls failed. Use its serial staging section |
+| Check that a Linux host has real graphics | [Offscreen Vulkan](unreal/discoveries/runpod-vulkan.md) | Do this before the engine arrives |
+| See the first Linux movie | [Five seconds on a private editor](unreal/discoveries/linux-stage.md) | Older. Start times are in Starting a saved take |
+| See the first recovery after deletion | [Speaker across two leases](unreal/discoveries/speaker-leases.md) | Older. The managed command now does this |
+| Plan rendering with no editor | [Offline review](unreal/discoveries/offline-rendering.md) | Older. The two reference pages above hold the live results |
+
+### Choose a provider
+
+| Job | Page | Note |
+|---|---|---|
+| Get the current answer | [Providers](unreal/providers.md) | Start here |
+| See the latest screen, 19 December | [Provider review for Rain Check](unreal/discoveries/rain-providers.md) | Costs with a real production |
+| Know why SaladCloud was rejected | [SaladCloud Vulkan](unreal/discoveries/salad-vulkan.md) | Three machines, two images |
+| Know what blocks Vast | [Private cache on Vast](unreal/discoveries/vast-cache.md) | Prices older than the 19 December screen. The missing stop time still holds |
+| See the first eligibility screen | [Cheaper hosts](unreal/discoveries/provider-eligibility.md) | Older. Its transfer-budget exclusion was replaced |
+
+### Plan cuts, resolution and colour
+
+| Job | Page | Note |
+|---|---|---|
+| Cut several cameras from one action | [Performance ranges](unreal/discoveries/performance-ranges.md) | Two clocks, one-frame test |
+| Render only the frames an edit needs | [HD ranges](unreal/discoveries/hd-ranges.md) | See Warm series before trimming the start of a move |
+| Review in HD | [HD review](unreal/discoveries/hd-review.md) | ProRes colour tags. Linux HD is in Linux reference |
+| Keep linear light above white | [Linear EXR](unreal/discoveries/linear-exr.md) | The chart also passed on Linux |
+| Check the display view | [OpenColorIO chart](unreal/discoveries/ocio-chart.md) | On the CPU, no editor |
+
+### Light and build a set
+
+| Job | Page | Note |
+|---|---|---|
+| Colour a primitive set and cut on a light cue | [Night call](unreal/discoveries/night-call.md) | Surface names, H.264 colour tags |
+| Give a character metal, enamel and glass | [Character finishes](unreal/discoveries/character-finishes.md) | Also a check for parts that cross |
+| Plant scanned trees with wind | [Oak wood](unreal/discoveries/oak-wood.md) | `lib/unreal_studio/foliage.py` |
+| Build a wet street at night | [Rain Check](unreal/discoveries/rain-check.md) | Older. The next three revise the same set |
+| Light it with Lumen and fog | [After the Storm](unreal/discoveries/after-the-storm.md) | Older. The surfaces were replaced next |
+| Add photographed surfaces | [Last Orders](unreal/discoveries/last-orders.md) | Older. The storefronts were rebuilt next |
+| Add depth, wood and paper, and survive a lost worker | [Shelter](unreal/discoveries/shelter.md) | Latest of the street films |
+| Build a rocky coast from scans | [Súil](unreal/discoveries/atlantic.md) | Its sea grid was replaced in the next page |
+| Fly over open water in one shot | [The Borrowed Wind](unreal/discoveries/borrowed-wind.md) | The grid left holes. Use its second water method |
+
+### Characters and performance
+
+| Job | Page | Note |
+|---|---|---|
+| Bring a soft character and a cloak from Blender | [A cloaked walker](unreal/discoveries/cloaked-walker.md) | `lib/blender/skin_cloth.py`, `lib/blender/ground.py`, `lib/unreal_studio/skinned.py`. Its walk was replaced by the next row |
+| Make a walk look like a person's | [A recorded walk](blender/discoveries/recorded-walk.md) | `lib/blender/recorded_walk.py`. Rendered in Unreal |
+| Make a cloak keep its folds | [Folds that stay](blender/cloth.md#folds-that-stay-when-the-figure-stops) | Rendered in Unreal |
+| Import a jointed figure | [Two readings of a wave](unreal/discoveries/beacon.md) | Feet planted. See the next two for steps |
+| Check steps and a timed touch | [Four steps and a touch](unreal/discoveries/step-contact.md) | Mac |
+| Check them again on Linux | [Managed step](unreal/discoveries/managed-step.md) | Compare movement as well as whole frames |
+| Check eyes and expression in the picture | [Step face](unreal/discoveries/step-face.md) | No pupils. For gaze use the next page |
+| Aim the eyes, and check contact between frames | [A moment of doubt](unreal/discoveries/focus.md) | 240 Hz |
+| Hold two contacts on a moving object | [Physical acting](unreal/discoveries/physical-acting.md) | Includes a fault between frames |
+| Change a head turn, focus or push after import | [Native takes](unreal/discoveries/native-takes.md) | Portable replay covers the one setting it left out |
+| Carry a mug between stands | [Carry shot](blender/discoveries/carry-shot.md) | Blender only. Not yet imported |
+| Repair part of an animated bird | [Gannet revision](unreal/discoveries/gannet.md) | Local, no rental. Revises the next page |
+| Animate a bird over rendered plates | [The Living Coast](unreal/discoveries/living-coast.md) | Older |
+
+### Dialogue, sound and delivery
+
+| Job | Page | Note |
+|---|---|---|
+| Time a mouth to a line | [Step speech](unreal/discoveries/step-speech.md) | A mechanical mouth |
+| Test when a listener understands | [Listening](unreal/discoveries/listening.md) | Two reaction timings |
+| Move only the smile | [Smile timing](unreal/discoveries/smile-timing.md) | Follows Listening |
+| Check voice sync across cuts | [Dialogue across cuts](unreal/discoveries/dialogue-scene.md) | Works with subtitles in the file |
+| Render dialogue on a rented worker | [HD dialogue intervals](unreal/discoveries/dialogue-cloud.md) | Longer actions, recovery after import |
+| Hide a prop from one character | [Sightlines](unreal/discoveries/sightlines.md) | Before rendering |
+| Finish films from existing plates | [Season one](unreal/discoveries/season-one.md) | Its release schedule was paused on 21 December |
+
+For Blender to Unreal formats, axes and units read [interchange](unreal/interchange.md). The offline rendering project
+keeps its [status](projects/unreal-rendering/STATUS.md), [posted charges](projects/unreal-rendering/RELEASE.md) and
+[handoff](projects/unreal-rendering/HANDOFF.md) separately. Everything below is reference.
+
+## How it works
 
 ```
 director -> agent -> CLI -> private project mailbox -> editor tick -> Metal, Vulkan or DX12
@@ -33,31 +211,13 @@ director -> agent -> CLI -> private project mailbox -> editor tick -> Metal, Vul
                        -> sheet -> human or agent choice -> checkpoint
 ```
 
-First prove a local round trip. Then qualify a private Linux host for graphics before considering a lease. Try a Windows graphics workstation if Vulkan, drivers or authoring plugins block the shot. Split production workers only after measuring repeatable project restores. Keep an editor alive across changes and keep accepted work outside its lifetime. Never treat a successful CUDA test as a rendered frame.
+Keep one editor open across changes and keep accepted work outside its lifetime. Never treat a successful CUDA test as a
+rendered frame. DX12 on Windows has not been tested.
 
-## Acceptance
-
-1. Doctor identifies the editor build. An absent installation still permits offline planning and tests.
-2. On one editor PID inspect a level, change the key, check two different images, compare six views and save the choice. Restart and check scene and pixels.
-3. Export an original Blender prop, check its physical dimensions, material and orientation in the editor. Animate a camera for 150 frames at 30 fps. Inspect the clip and check it with QC.
-4. Repeat on a quoted, authorised worker. Measure time to local pixels, reconcile charges and verify termination. The Linux primitive and Blender speaker passed. Measure laptop round trips separately.
-
-## What is ready
-
-Start with the [walkthrough and rendered sheets](../examples/unreal-studio/README.md), [local evidence](unreal/discoveries/metal-stage.md), [provider decision and cost gates](unreal/providers.md) and [interchange and character plan](unreal/interchange.md).
-
-| Question | Evidence and boundary |
-|---|---|
-| Can an agent drive a warm editor and see edits? | Yes on Mac and Linux RTX 4090. The controller inspected actors and assets, changed lights and camera parameters, captured different stills and restored a baseline on one PID. A human or multimodal agent must inspect the files. |
-| Can it use Blender assets and create a movie? | One original rigid FBX with reconstructed finishes, a Cine Camera Actor, a Level Sequence with camera cut and five seconds of Movie Render Queue footage passed Mac and Linux tests. The separate [Beacon trial](unreal/discoveries/beacon.md) covers a jointed mechanical character. The [moving step trial](unreal/discoveries/managed-step.md#mac-and-linux-comparison) matched two locked performances on Mac and Linux. |
-| Can work survive shutdown? | Local map, sequence and JSON checkpoint survived. The [speaker snapshot](unreal/discoveries/stage-restore.md) restores saved packages into a fresh local project. A [synthetic snapshot](unreal/discoveries/stage-restore.md#replicating-across-data-centres) survived Pod deletion and a change of data centre. A fresh Linux editor on the same Pod also replayed a real snapshot. A [speaker replay](unreal/discoveries/speaker-leases.md) after Pod deletion matched all eight actors and the original snapshot digest in a different data centre. A [radio trial](unreal/discoveries/managed-authoring.md) restored a new shot across two leases. A local interruption test blocked a mixed map and sidecar. Crash consistency across packages remains open. |
-| Which provider, at what cost? | One [Runpod RTX 4090](unreal/discoveries/runpod-vulkan.md) returned a synthetic Vulkan image twice at $0.89 per GPU hour. The [cloud movie trial](unreal/discoveries/linux-stage.md) used about $0.28 of GPU and temporary disk at quoted rates. The SSH adapter assumes an existing supervised host. The separate [Runpod controller](../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) can start a trusted snapshot after explicit budget and rate checks. |
-
-### Repository baseline
-
-At 71f042b, [PR 322](https://github.com/digitalsamba/agent-video-toolkit/pull/322) keeps a checked Blender scene open, measures iterations and owns Runpod receipts. [PR 327](https://github.com/digitalsamba/agent-video-toolkit/pull/327) adds a grip adjustment with contact checks. Keep those authoring constraints in Blender. Reuse its session locks, atomic JSON, hashing, latency statistics and labelled sheets. Use [the review method](blender/performance-review.md) to agree a goal, limit, selected take and reason. A green tile means a usable file. It says nothing about acting.
-
-Use Remotion for titles, UI, charts and the final edit. Choose the [Blender route](blender.md) for existing rigs, validated contact and offline assets. Choose Unreal for editable staging and warm camera tests on a qualified host. Combine them with baked assets and approved rendered clips. Keep an original shot specification and uncompressed frames for finishing. See [QC](qc.md) before delivery. The registry lists tools as experimental. A working session still needs direction. No unattended video job is registered.
+Use Remotion for titles, UI, charts and the final edit. Choose the [Blender route](blender.md) for existing rigs,
+checked contact and offline assets, and [agree a goal and a limit](blender/performance-review.md) before refining a
+performance. Choose Unreal for editable staging and quick camera tests. Combine them with baked assets and approved
+clips. Run [QC](qc.md) before delivery.
 
 ## Controller contract
 
@@ -68,9 +228,9 @@ Only the controller launches an installed full editor. The generated private pro
 * Checkpoints are immutable JSON takes. Save persists the current map and a stage-state.json sidecar. A saved sequence binds the current Camera, so save before authoring a cut. Restore before regenerating derived work. Stop and start after a crash. Verify components and images after recovery. No undo or guarantee of transactionality across map, material, sequence and JSON files.
 * Results include elapsed seconds, IDs or paths and image hashes. Project logs stay private. CLI errors are separate from editor tracebacks. Run `uv run tools/unreal_controller.py --help` for operations. The defaults are 600 s idle and 1800 s overall including startup. Under hard interruption the local editor can outlive its controller. Verify child exit. A provider deadline is separately mandatory.
 
-## Decision 3. Editor control and alternatives
+## Editor control and alternatives
 
-Research checked 15 December 2026 against [Epic's 5.9 release](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available?lang=en) and the installed build. Pin that exact build and plugin set for repeatability. The product stage ran on Mac and Linux. Other bridges and Windows remain to be tested.
+Research checked 15 December 2026 against [Epic's 5.9 release](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available?lang=en) and the installed build. Pin that exact build and plugin set for repeatability. The product stage ran on Mac and Linux. The other bridges and Windows have not been tested.
 
 | Interface | Use and trade-off |
 |---|---|
@@ -92,8 +252,8 @@ The initial interface is the CLI because it records complete changes, bounds cal
 | inspect | under 2 s | 640 by 360 camera viewport, rough framing |
 | draft | 1 to 5 s | 960 by 540 camera viewport, compare lights and colour |
 | preview | 5 to 30 s | five-second queue example, deferred PNG, default sampling. Screenshot preview exceeds this target here |
-| review | 30 to 120 s | [Local hd trial](unreal/discoveries/hd-review.md) at 1920 by 1080, four spatial samples. Exposure control remains open |
-| production | measured per scene | [Local linear EXR trial](unreal/discoveries/linear-exr.md) with a fixed exposure chart. [OCIO chart check](unreal/discoveries/ocio-chart.md) on CPU. Display calibration and separate passes remain open |
+| review | 30 to 120 s | [HD](unreal/discoveries/hd-review.md) at 1920 by 1080, four spatial samples. [Repeated on Linux](unreal/discoveries/runpod-reference.md) at fixed exposure |
+| production | measured per scene | [Linear EXR](unreal/discoveries/linear-exr.md) with a fixed exposure chart, on Mac and Linux. [OCIO chart check](unreal/discoveries/ocio-chart.md) on CPU. Display calibration and separate passes remain open |
 
 The stills show stronger edges and faceting than the queue frames. A viewport can change exposure between requests. For review lock filmback, shutter, aperture, focal distance, exposure and display transform. Record texture streaming completion, screen percentage, scalability, TSR history and engine and render warm-up. Test motion blur with the intended shutter. Change spatial and temporal samples independently. Record ghosting and noise before increasing either. Verify OCIO transform with a chart, alpha with a composite and supported passes against the chosen renderer. Path tracing is a separate convergence trial. Do not promise alpha or arbitrary AOVs across deferred, Lumen and path tracing.
 
@@ -109,7 +269,7 @@ Use private content-addressed snapshots with a manifest committed last and valid
 
 Run the reference stage twice on a cold machine and twice on the same editor. Keep the hardware, engine build, plugin hashes, OS, RHI and driver, CPU, RAM, VRAM, storage, resolution, viewport fps and utilisation samples with each report. Time provisioning, install, DDC, project load, shader completion, import, modifications, capture, transfer, decode, queue and encode separately. Supervisor startup combines several of these. It cannot isolate shader time. The probe samples NVIDIA and Vulkan when available. It cannot certify graphics. The remote relay adds round trip time. Record actual idle seconds and posted GPU, storage and transfer charges. Use the same scene, framing, resolution and warm state before comparing Blender. The existing [kitchen results](blender/benchmarks/kitchen.md) have a different workload.
 
-For a ten-minute trial start a stopwatch at the warm request, agree on a useful difference, count only visually accepted alternatives and include review time. Supply the actual window and attributable bill to `uv run tools/unreal_benchmark.py report REPORT --window 600 --useful COUNT --posted-usd TOTAL`. Add `--finished-seconds` only for accepted footage. Missing costs remain null. Never multiply a short capture rate to claim ten minutes of useful work. Furnished interior, skeletal shot, Lumen, hardware RT and cold cloud benchmarks remain open.
+For a ten-minute trial start a stopwatch at the warm request, agree on a useful difference, count only visually accepted alternatives and include review time. Supply the actual window and attributable bill to `uv run tools/unreal_benchmark.py report REPORT --window 600 --useful COUNT --posted-usd TOTAL`. Add `--finished-seconds` only for accepted footage. Missing costs remain null. Never multiply a short capture rate to claim ten minutes of useful work. Hardware ray tracing and path tracing remain unmeasured. Lumen has been used in the films above without a matched speed test.
 
 ## Licence and release boundary
 
@@ -119,12 +279,18 @@ Epic changed source-sharing terms in 5.9. Fork notices, release forms, Engine Pr
 
 [Fab Standard](https://www.fab.com/eula) allows incorporation and private collaboration subject to terms. Check each listing, Reference Only limitations, attribution and other licences. Do not publish standalone assets. Check [MetaHuman terms](https://www.metahuman.com/license), performer permission, voice and likeness rights, AI training restrictions and plugin seats separately. Directing a scene is distinct from training a model. Keep restricted inputs and screenshots away from external inference until rights are clear.
 
-For batch delivery, follow the [offline Movie Render Queue goals](projects/unreal-rendering/ROADMAP.md). Keep interactive authoring on one host.
+## What is still open
 
-## What to do next
+1. Put the walk, cloak and foliage steps behind a public command. The 4K shots still depend on private scripts.
+2. Reopen the native maps of the later films in a fresh editor before reusing them. Several pages mark this as untested.
+3. Test a network loss during a request on a rented worker. A dropped client, idle expiry and an interrupted save have
+   [been tested](unreal/discoveries/second-host.md#recovery-evidence).
+4. Try a face that acts, a turn to camera and a crowd. No close shot of a soft character has been made in Unreal.
+5. Qualify a second provider. The [conditions](unreal/discoveries/rain-providers.md#conditions-for-a-live-comparison)
+   are written down.
 
-1. Repeat the idle and interrupted save checks on another host. Test a network loss during a request. Require an explicit private deployment decision before a paid test.
-2. Repeat the [first ten-minute study](unreal/discoveries/managed-authoring.md) after measuring a batched review. Record missing features and cost discrepancies before extracting a generic GPU lease. Do not enable provisioning on mock evidence.
-3. The [local gaze and subframe trial](unreal/discoveries/focus.md) passed for one rigid hand and two eye targets. The [listening study](unreal/discoveries/listening.md) compares two reaction timings with identical sound. The [dialogue scene](unreal/discoveries/dialogue-scene.md) checks voice timing across cuts. Verify exposure and the local linear preset on a second host. Only then consider hybrid distribution. Match engine and plugins, hash all inputs, warm caches, distribute shots before frames and test overlaps for history and simulation differences.
-
-For every significant discovery update this page or add a linked note in docs/unreal/discoveries/ before ending the session. Capture objective, revision, environment, attempts, failures, cause, outcome, reproduction, evidence, limitations, next practice and official sources. Label research, single observations, repeated verification, recommendations and superseded advice explicitly. Keep project critique private. Promote repeated findings to a test, helper, preset or skill.
+For every significant discovery update this page or add a linked note in docs/unreal/discoveries/ before ending the
+session, and add a new page to the index above. Capture objective, revision, environment, attempts, failures, cause,
+outcome, reproduction, evidence, limitations, next practice and official sources. Label research, single observations,
+repeated verification, recommendations and superseded advice explicitly. Keep project critique private. Promote repeated
+findings to a test, helper, preset or skill.

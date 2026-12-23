@@ -330,7 +330,7 @@ Share these tips with the user:
   `uv run tools/modal_setup.py qwen3_tts` (or `/setup`). The first call after a quiet spell wakes the model and
   can take a minute or two; the next is seconds.
 - On RunPod (`--cloud runpod`): if `RUNPOD_API_KEY` is missing, tell user to add it to `.env`; if
-  `RUNPOD_QWEN3_TTS_ENDPOINT_ID` is missing, tell user to run `uv run tools/qwen3_tts.py --setup`
+  `RUNPOD_QWEN3_TTS_ENDPOINT_ID` is missing, tell user to run `uv run tools/qwen3_tts.py --setup --cloud runpod`
 
 **Both:**
 - If script file not found, offer to create a template

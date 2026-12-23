@@ -1,5 +1,7 @@
 # Shelter
 
+> **Final charge.** The three workers posted USD 1.448773 in total, which replaces the provisional figures below.
+
 19 December 2026. U13b refinement of [Last Orders](last-orders.md) on 23d9b76. Preserve the six camera moves, durations, focus and continuous soundtrack. Test whether a second creative reviewer can help identify and correct the most visible signs of a constructed street. Private pictures, artwork, worker scripts, prompts and receipts stay local to the production workspace and authorised services.
 
 ## What changed after review

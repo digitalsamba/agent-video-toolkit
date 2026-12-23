@@ -1,6 +1,6 @@
 # Start here
 
-The supervised core closed on 18 December 2026 under D75. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [final report](FINAL.md) and [release evidence](RELEASE.md). Run git status and check the closeout PR on docs/blender-supervised-closeout based on 6aca700. Require Opus CLI review and merge. No remaining required core tasks.
+The supervised core closed on 18 December 2026 under D75. Read AGENTS.md, CLAUDE.md, [status](STATUS.md), [final report](FINAL.md) and [release evidence](RELEASE.md). The closeout merged as pull request 447. No remaining required core tasks.
 
 Use the [local quickstart](QUICKSTART.md) and [operations guide](OPERATIONS.md). To repeat the closeout checks from the repository root with local GPU and loopback access, use a clean Blender configuration.
 

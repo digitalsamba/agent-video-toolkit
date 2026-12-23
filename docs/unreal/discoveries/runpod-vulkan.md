@@ -1,5 +1,7 @@
 # Offscreen Vulkan on a Secure Pod
 
+> **Update.** The next step named at the end is done. A [licensed editor](linux-stage.md) ran on this route as a non-root user and returned a movie.
+
 15 December 2026, toolkit base 97ccddb plus the probe in this change. The question was whether a Linux GPU container can return real graphics pixels before we put a licensed editor on it.
 
 ![Returned RTX 4090 readback](../../../examples/unreal-studio/vulkan-4090.png)

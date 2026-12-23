@@ -1,5 +1,7 @@
 # After the Storm
 
+> **Later versions.** [Last Orders](last-orders.md) reopened this map and replaced its surfaces. The final charge was USD 0.381092.
+
 19 December 2026. U12 single production observation on e412bb2. Repeat [Rain Check](rain-check.md) with the same six moves, focus, cut points, synthesised rain ambience and electric piano score. Compare fine detail, light transport and wet surfaces at matching times. Keep all source files, images, sound, logs and receipts private.
 
 ## Method

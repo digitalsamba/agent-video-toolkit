@@ -1,5 +1,7 @@
 # Finishing a season from existing Unreal footage
 
+> **Update, 21 December 2026.** The season is paused. The pilot stays public. The later episodes are private with no release dates, so ignore the schedule below.
+
 20 December 2026. A [one minute pilot](gannet.md) provided the character and the visual scale for eight follow up films. The pilot story edition used a new ending. The follow ups reuse moving scenery from earlier approved Unreal renders. New shots can be made locally when the camera, frame rate and duration of the backgrounds fit the new action. Keep the editor, source artwork, project scripts and review logs private.
 
 ## Split work by film

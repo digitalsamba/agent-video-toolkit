@@ -286,7 +286,16 @@
       "status": "stable",
       "created": "2025-12-08",
       "updated": "2026-12-14",
-      "category": "audio-generation"
+      "category": "audio-generation",
+      "envVars": [
+        "ELEVENLABS_API_KEY",
+        "ELEVENLABS_VOICE_ID",
+        "MODAL_QWEN3_TTS_ENDPOINT_URL",
+        "RUNPOD_API_KEY",
+        "RUNPOD_QWEN3_TTS_ENDPOINT_ID",
+        "SIXTYDB_API_KEY",
+        "SIXTYDB_VOICE_ID"
+      ]
     },
     "music": {
       "path": "tools/music.py",
@@ -442,6 +451,27 @@
       "updated": "2026-10-12",
       "category": "setup"
     },
+    "setup_agent": {
+      "path": "scripts/setup_agent.py",
+      "description": "Set up Codex, Kiro CLI, OpenCode or a stdio MCP client to use this checkout, detect which are installed and report prerequisites. --dry-run previews the changes; --force overwrites files that exist",
+      "usage": "uv run scripts/setup_agent.py --detect",
+      "options": {
+        "agent": "codex, kiro, opencode or mcp",
+        "detect": "Report installed agents and prerequisites, change nothing",
+        "target": "opencode or mcp: the folder or JSON file to write",
+        "dry-run": "Show the planned changes",
+        "force": "Apply changes to files that exist",
+        "reset": "Remove matching skills, the generated instruction block, or the named MCP server entry and its OpenCode permissions (with --force)",
+        "allow-submit": "opencode: also allow the submit, cancel and resume tools, which are denied by default",
+        "workspace-skills": "kiro: install inside the repo instead of ~/.kiro/skills",
+        "print": "opencode or mcp: print the JSON config only",
+        "json": "Machine-readable summary"
+      },
+      "status": "beta",
+      "documentation": "docs/getting-started.md",
+      "created": "2026-12-06",
+      "category": "setup"
+    },
     "notebooklm_brand": {
       "path": "tools/notebooklm_brand.py",
       "description": "Post-process NotebookLM videos with custom branding (trim outro, add logo/URL)",
@@ -535,7 +565,8 @@
       },
       "envVars": [
         "RUNPOD_API_KEY",
-        "RUNPOD_QWEN_EDIT_ENDPOINT_ID"
+        "RUNPOD_QWEN_EDIT_ENDPOINT_ID",
+        "MODAL_IMAGE_EDIT_ENDPOINT_URL"
       ],
       "estimatedCost": "$0.01-0.02 per image",
       "created": "2026-01-01",
@@ -568,7 +599,8 @@
       },
       "envVars": [
         "RUNPOD_API_KEY",
-        "RUNPOD_UPSCALE_ENDPOINT_ID"
+        "RUNPOD_UPSCALE_ENDPOINT_ID",
+        "MODAL_UPSCALE_ENDPOINT_URL"
       ],
       "estimatedCost": "$0.01-0.05 per image",
       "created": "2026-01-04",
@@ -604,7 +636,8 @@
       },
       "envVars": [
         "RUNPOD_API_KEY",
-        "RUNPOD_SADTALKER_ENDPOINT_ID"
+        "RUNPOD_SADTALKER_ENDPOINT_ID",
+        "MODAL_SADTALKER_ENDPOINT_URL"
       ],
       "estimatedCost": "$0.02-0.15 per video (depends on audio length)",
       "documentation": "docs/sadtalker.md",
@@ -681,7 +714,8 @@
       },
       "envVars": [
         "RUNPOD_API_KEY",
-        "RUNPOD_QWEN3_TTS_ENDPOINT_ID"
+        "RUNPOD_QWEN3_TTS_ENDPOINT_ID",
+        "MODAL_QWEN3_TTS_ENDPOINT_URL"
       ],
       "estimatedCost": "$0.005-0.10 per generation",
       "created": "2026-02-19",
@@ -848,7 +882,8 @@
       },
       "envVars": [
         "RUNPOD_API_KEY",
-        "RUNPOD_FLUX2_ENDPOINT_ID"
+        "RUNPOD_FLUX2_ENDPOINT_ID",
+        "MODAL_FLUX2_ENDPOINT_URL"
       ],
       "estimatedCost": "$0.01-0.03 per image warm; ~$0.06 including a Modal cold start",
       "created": "2026-03-14",
@@ -1235,37 +1270,43 @@
         "STUDIO_STORAGE_AUDIT",
         "STUDIO_SCRATCH_GIB",
         "STUDIO_FREE_GIB"
-      ]
+      ],
+      "category": "utility"
     },
     "unreal": {
       "path": "tools/unreal_controller.py",
       "description": "Keep a private Unreal 5.9 product stage open, direct cameras and lights and render the fixed 150-frame Sequencer arc at 30 fps locally",
       "usage": "uv run tools/unreal_controller.py doctor",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "unreal_experiment": {
       "path": "tools/unreal_experiment.py",
       "description": "Compare camera or lighting changes, collect timings and save a chosen stage",
       "usage": "uv run tools/unreal_experiment.py cameras",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "unreal_remote": {
       "path": "tools/unreal_remote.py",
       "description": "Relay stage edits and retrieve checked PNGs from an existing private editor over SSH",
       "usage": "uv run tools/unreal_remote.py status --host studio",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "unreal_smoke": {
       "path": "tools/unreal_smoke.py",
       "description": "Bundle the private worker tools or check an editor with two lighting captures and verified shutdown",
       "usage": "uv run tools/unreal_smoke.py --check",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "unreal_snapshot": {
       "path": "tools/unreal_snapshot.py",
       "description": "Save a stopped speaker stage, replicate it to private storage and verify a fresh restore",
       "usage": "uv run tools/unreal_snapshot.py --store scratch/stage-store save",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "unreal_cloud": {
       "path": "tools/unreal_cloud.py",
@@ -1274,13 +1315,15 @@
       "status": "experimental",
       "env": [
         "RUNPOD_API_KEY"
-      ]
+      ],
+      "category": "3d"
     },
     "unreal_benchmark": {
       "path": "tools/unreal_benchmark.py",
       "description": "Check host graphics, bound projected spend and compare project manifests or 150-frame stage movies at 30 fps",
       "usage": "uv run tools/unreal_benchmark.py probe",
-      "status": "experimental"
+      "status": "experimental",
+      "category": "3d"
     },
     "blender_session": {
       "path": "tools/blender_session.py",
@@ -1292,7 +1335,8 @@
         "render": "Render a frame or range and retain successful edits",
         "quote": "Read Runpod catalog stock and rates without provisioning",
         "pods": "Look for orphaned studio Pods"
-      }
+      },
+      "category": "3d"
     },
     "blender_experiment": {
       "path": "tools/blender_experiment.py",
@@ -1304,7 +1348,8 @@
         "--change": "Proposed change to compare with the current winner",
         "--select": "Save a named successful candidate for replay",
         "--critique": "Reason for the selection"
-      }
+      },
+      "category": "3d"
     },
     "blender_review": {
       "path": "tools/blender_review.py",
@@ -1316,7 +1361,8 @@
         "begin": "Check the agreement and reserve one take",
         "review": "Save a critique, decision and evidence",
         "status": "Report the pending take, best result and stop reason"
-      }
+      },
+      "category": "3d"
     },
     "blender_loupe": {
       "path": "tools/blender_loupe.py",
@@ -1327,7 +1373,8 @@
         "--out": "New HTML file containing both pictures",
         "--size": "Side of the inspection square in source pixels",
         "--labels": "Two short names to display with the pictures"
-      }
+      },
+      "category": "3d"
     },
     "blender_compare": {
       "path": "tools/blender_compare.py",
@@ -1340,7 +1387,20 @@
         "--first": "First source frame of an optional range",
         "--last": "Last source frame of that range, inclusive",
         "--labels": "Two display names in left then right order"
-      }
+      },
+      "category": "3d"
+    },
+    "blender_blind": {
+      "path": "tools/blender_blind.py",
+      "description": "Make unlabelled A/B pairs from matched views for a reviewer, then count the recorded choices. No Blender needed",
+      "usage": "uv run tools/blender_blind.py make pairs.json scratch/round",
+      "status": "experimental",
+      "options": {
+        "make": "A new review from a JSON list of pairs",
+        "score": "Count the choices of a finished review; --votes takes a saved answers file"
+      },
+      "documentation": "docs/blender/discoveries/blind-comparison.md",
+      "category": "3d"
     },
     "blender_speech": {
       "path": "tools/blender_speech.py",
@@ -1350,7 +1410,8 @@
       "options": {
         "--text": "Spoken transcript",
         "--trim": "Leading seconds removed in the edit"
-      }
+      },
+      "category": "3d"
     },
     "blender_render": {
       "path": "tools/blender_render.py",
@@ -1358,7 +1419,7 @@
       "usage": "uv run tools/blender_render.py check spec.json && uv run tools/blender_render.py render spec.json [--clips --alpha --to projects/NAME/public/blender]",
       "status": "beta",
       "options": {
-        "batch": "Experimental Cycles preparation, optional preflight for Vast.ai and SaladCloud, offline estimates, CPU benchmarks, restartable reference frames and assembly",
+        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit previews one supervised marketplace worker, and with --approve-start rents it and uploads the scene (approved public scenes only, do not start Vast.ai: untested live, and not refused by the command)",
         "doctor": "Find Blender, ffmpeg and Pillow, and time a test render on this machine (s/frame and minutes for the spec)",
         "check": "Build, verify shots, measure exposure, write stills + contact_sheet.png (exit 1 on a failed check, 2 on a spec error)",
         "render": "Check, then render the film with sound",
@@ -1541,7 +1602,7 @@
           "estimatedCost": "$0.01-0.02 per image"
         },
         "realesrgan": {
-          "image": "ghcr.io/conalmullan/video-toolkit-realesrgan:latest",
+          "image": "ghcr.io/conalmullan/video-toolkit-realesrgan:v2",
           "dockerfile": "docker/runpod-realesrgan/",
           "envVar": "RUNPOD_UPSCALE_ENDPOINT_ID",
           "operations": [
@@ -1728,11 +1789,11 @@
     },
     "concept-explainer-short": {
       "path": "templates/concept-explainer-short/",
-      "description": "Concept-explainer shorts, 9:16 by default or 16:9 via config.json format — Python/moviepy build driven by scenes.json: cloned TTS with pacing QC, Ideogram cards, LTX b-roll, burned karaoke captions",
+      "description": "Concept-explainer shorts, 9:16 by default or 16:9 via config.json format — Python/moviepy build driven by scenes.json: cloned TTS with pacing QC, Ideogram cards, LTX b-roll, burned karaoke captions; config.json font sets a font file for scripts the default fonts lack (Chinese, Japanese, Thai)",
       "stack": "python-moviepy",
       "status": "beta",
       "created": "2026-06-09",
-      "updated": "2026-10-31",
+      "updated": "2026-12-21",
       "note": "The compositor tools/video_job.py drives; jobs copy it into jobs/<id>/project/",
       "agentSupport": "job"
     },
@@ -2174,6 +2235,20 @@
       "stack": "manim",
       "complexity": "beginner",
       "created": "2026-11-23"
+    },
+    "agent-video-comparison": {
+      "path": "examples/agent-video-comparison/",
+      "description": "One cycling brief planned by Claude Code, Codex and OpenCode, each plan rendered through the same video job settings. Ships the brief, the three specs and the measurements; the videos play from its README",
+      "stack": "python-moviepy",
+      "complexity": "beginner",
+      "created": "2026-11-24"
+    },
+    "agent-comparison-manim": {
+      "path": "examples/agent-comparison-manim/",
+      "description": "One brief for a Manim explainer given to Codex, Claude Code and OpenCode, each making the whole video in a working session. Ships the brief, the results and what each agent found wrong in the toolkit; the videos play from its README",
+      "stack": "manim",
+      "complexity": "intermediate",
+      "created": "2026-11-25"
     }
   },
   "config": {

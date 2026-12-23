@@ -1,5 +1,70 @@
 # Blender cloud studio
 
+Experimental. A cloud account is optional. Two commands here rent a GPU and cost money: `blender_session.py start --cloud runpod`
+with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-start` and the digest of a preview you approved.
+
+## Which path for a slow render
+
+| Your scene | Use | What you get |
+|---|---|---|
+| Any scene, and the first choice | Your own machine, `blender_render.py render`. EEVEE by default. `--engine cycles` uses your GPU when Blender finds one, and the CPU when not. Draft with `--res 640x360`, redo one shot with `--clips --shots ID` | A film with sound, or clips with their sound in separate files (`--with-sound` puts it in the clip) |
+| Trying poses, lenses and light | A [local session](#operating-the-first-version), `blender_session.py start`. Cycles on four CPU threads, so use it for stills and short ranges | PNG files |
+| Cycles frames that must resume after a stop | [Local batch](projects/cloud-rendering/QUICKSTART.md), `blender_render.py batch`. Cycles on four CPU threads, so it is slow | Checked frames, then a film with sound |
+| Private, and too slow here | [One RunPod Secure Pod over SSH](#runpod-rehearsal-and-limits), `blender_session.py start --cloud runpod` | PNG files copied back. You join them and add the sound |
+| Approved for the public, Cycles, each frame independent | [One supervised marketplace worker](projects/cloud-rendering/OPERATIONS.md#submit-one-supervised-public-worker), `batch submit`, on SaladCloud. Someone stays with it to the end. Do not start Vast.ai workers: that route has not passed a live test, and the command does not refuse `"provider": "vast"`, so check the request file. Unattended use is deferred | Checked frames, then a film |
+
+Marketplace hosts can read your files, so send no private scene there. For a few frames a rented GPU often loses to
+your own machine once startup is counted. Compare [whole sessions](blender/benchmarks/workloads.md) first.
+
+**Both rented paths, sessions and batches render Cycles only.** A spec defaults to EEVEE, so its colours, glow and shadows will differ.
+A session switches the scene to Cycles without asking. Batch refuses a scene that is not set to Cycles.
+Compile for Cycles and look at the stills before you pay:
+
+```bash
+uv run tools/blender_render.py check path/to/spec.json --engine cycles
+```
+
+**`check` never saves the scene at delivery size.** It scales the long side to 960 pixels, even with `--res`, so a 1080p film
+is saved as 960x540. The `production` mode of a session renders the size in the file, so it would return 960x540 frames and
+charge you for them. Set the size in a copy first, in the spec's own shape (`1080, 1920` for a vertical film), and start the session from it:
+
+```bash
+blender -b --factory-startup path/to/out/scene.blend --python-exit-code 1 --python-expr \
+  "import bpy; r = bpy.context.scene.render; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = 100; bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath('//delivery.blend'))"
+```
+
+Render one frame and check its width before a range. The `review` mode is 1920 pixels wide whatever the file says.
+`batch prepare` does not need this: it compiles at the spec's own resolution.
+
+`--engine cycles` also sets 64 samples. A scene compiled for EEVEE keeps Blender's default of 4096 Cycles samples, which the `production`
+mode of a session would then use. The other modes set their own width and samples.
+
+**Limits the code enforces**
+
+| | RunPod session | Marketplace `batch submit` |
+|---|---|---|
+| Scenes | Private or public | Job marked `public`, Cycles, PNG |
+| Worker | One RTX 4090 or 5090, OptiX, no CPU fallback | One RTX 4090, CUDA, on the image pinned in `tools/blender_channel.py` |
+| Time | 60 to 14400 seconds, 1000 frames a request | 600 seconds at most, approval valid for up to an hour |
+| Money | `--budget-usd`, `--project-budget-usd`, `--max-hourly-usd` and `--authorize-spend` | A preview first, then `--approve-start` with its digest |
+| Blender | The Pod must match your local version | The job must match the pinned version and build |
+| Assets outside the `.blend` | `.blend .png .jpg .jpeg .exr .hdr .webp` | Those, plus `.tif .tiff .ttf .otf .abc .vdb .mdd .pc2 .bphys .obj .ply .stl` |
+| Refused | Movie textures, tiled (UDIM) images, symbolic links, absolute paths, anything above the scene's folder | The same, plus image sequences, embedded scripts, unbaked simulation |
+
+**Image sequences on a Pod.** A session does not refuse one. It uploads only the file the sequence names, so the other frames are missing.
+Do not send a scene that has one. Packing does not help: Blender skips movies and sequences.
+
+**Pictures on a screen, a phone or a card.** `check` saves `out/scene.blend`, and those pictures sit one folder above it. The Pod
+upload and `batch prepare` both refuse them. Save a packed copy of the delivery file above and start the session from that:
+
+```bash
+blender -b --factory-startup path/to/out/delivery.blend --python-exit-code 1 --python-expr \
+  "import bpy; bpy.ops.file.pack_all(); bpy.context.scene.render.image_settings.color_mode = 'RGB'; bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath('//packed.blend'))"
+```
+
+For a batch, pass the copy to [`batch package`](projects/cloud-rendering/OPERATIONS.md#authored-cycles-scenes) with a `shots` list in the config.
+That film has no sound. A scene that plays a video on a screen stays on your own machine.
+
 ## What success means
 
 Measure the time from asking for a change to opening the new PNG. Hold a checked scene in memory while a director and an agent compare twenty readings of a moment. Keep the shot spec as the source for the film. Desktop streaming, distributed final encoding and automatic artistic judgement can wait.
@@ -83,7 +148,7 @@ The [portrait benchmark](blender/benchmarks/portrait.md) compares Apple Metal wi
 
 1. Review the current [pricing](https://docs.runpod.io/pods/pricing), select a trusted Secure Cloud region if required outside this tool (automatic placement here can cross borders), and check rights to upload each asset. Set RUNPOD_API_KEY in the root .env with catalog and Pod read, create, update, exec and delete access. Either register the account SSH public key and load its private key into the local agent or pass `--temporary-key` with the supplied image. This runs ssh-keygen locally, supplies the public half as PUBLIC_KEY and removes the local identity on normal exit. Check the provider account keys too. Use a dedicated account with trusted keys.
 2. Run `uv run tools/blender_session.py quote --gpu 4090 --max-seconds 600` or use 5090. This reads the catalog without provisioning. Report model, stock, price, disk allowance, duration and total estimate to the director. Agree the total budget, session limit, hourly ceiling and upload scope before proceeding. No approval means local only.
-3. For an approved trial prepare a public, vetted Linux amd64 image. The [Pod recipe](../examples/blender-studio/Pod.Dockerfile) downloads Blender 5.3.0 with a [pinned checksum](https://download.blender.org/release/Blender5.3/blender-5.3.0.sha256). Build from the toolkit root with `docker buildx build --platform linux/amd64 -f examples/blender-studio/Pod.Dockerfile -t "$TAG" --load examples/blender-studio`. Test the image locally and publish only with permission. Use the resulting registry digest in IMAGE. Never include a project or secrets in the image.
+3. For an approved trial use the public image pinned as `IMAGE` in [blender_channel.py](../tools/blender_channel.py), or prepare your own vetted Linux amd64 image. Your local Blender must be the same version. The [Pod recipe](../examples/blender-studio/Pod.Dockerfile) downloads Blender 5.3.0 with a [pinned checksum](https://download.blender.org/release/Blender5.3/blender-5.3.0.sha256). Build from the toolkit root with `docker buildx build --platform linux/amd64 -f examples/blender-studio/Pod.Dockerfile -t "$TAG" --load examples/blender-studio`. Test the image locally and publish only with permission. Use the resulting registry digest in IMAGE. Never include a project or secrets in the image.
 4. Only with approval and the agreed variables set, use the command below. The controller checks relative dependencies locally, queries stock again, locks one worker across the checkout and reserves the full duration at the approved rate plus an allowance for 30 GB of ephemeral storage. Allowed duration is 60 to 14400 seconds. The reservation warns at 80 percent of the session limit. Reservations for allocated Pods count toward the project cap across this checkout, even after early termination. Other checkouts and account spending are outside that lock.
 
 ```bash
@@ -104,7 +169,7 @@ Run `uv run tools/blender_session.py status` with the same session name. After a
 | `waiting_for_host_key` | The direct port appeared. The controller is waiting for the host key before transferring files. |
 | `connected` | The host key is pinned. Wait for the session to report `ready` before sending render requests. |
 
-The Pod exposes only SSH. A direct port can appear while the container is still starting. Retry Pod exec conflicts and missing host keys within the startup deadline. Fail closed on malformed keys. The controller reads the host public key via [Pod exec](https://docs.runpod.io/api-reference-v2/pods/run-a-command-in-a-pod), pins it and uses full SSH for cache, stdin and stdout. It uploads SHA256 misses and links the files into a relative tree. Uploads can use the remaining session time. Other SSH commands have a 120 second ceiling. Reuse lasts for the Pod's lifetime. Remote dependencies must be simple relative paths inside the scene directory. Supported extensions are blend, png, jpg, jpeg, exr, hdr and webp. Pack other files. Nested libraries, sequences, external caches and simulations require a separate audit. Use factory settings. Do not rely on add-ons.
+The Pod exposes only SSH. A direct port can appear while the container is still starting. Retry Pod exec conflicts and missing host keys within the startup deadline. Fail closed on malformed keys. The controller reads the host public key via [Pod exec](https://docs.runpod.io/api-reference-v2/pods/run-a-command-in-a-pod), pins it and uses full SSH for cache, stdin and stdout. It uploads SHA256 misses and links the files into a relative tree. Uploads can use the remaining session time. Other SSH commands have a 120 second ceiling. Reuse lasts for the Pod's lifetime. Remote dependencies must be simple relative paths inside the scene directory. Supported extensions are blend, png, jpg, jpeg, exr, hdr and webp. Pack other images. Movies and image sequences cannot be packed. See [the limits above](#which-path-for-a-slow-render). Nested libraries, external caches and simulations require a separate audit. Use factory settings. Do not rely on add-ons.
 
 Only OptiX devices are enabled remotely. Startup checks the Blender version and GPU name. A post-render nvidia-smi sample records Blender compute contexts where visible. A context alone cannot prove which kernels ran. Treat acceleration as unverified until cross-checked with Cycles logs or a profiler. No CPU fallback is offered on the Pod.
 

@@ -131,7 +131,7 @@ def _get_elevenlabs_imports():
             "\n"
             "  2. Use Qwen3-TTS instead (free, self-hosted):\n"
             "     uv run tools/voiceover.py --provider qwen3 --speaker Ryan --scene-dir public/audio/scenes --json\n"
-            "     (Requires RunPod account — run: uv run tools/qwen3_tts.py --setup)\n"
+            "     (Needs a Modal account; run once: uv run tools/qwen3_tts.py --setup\n      On RunPod, add --cloud runpod to both commands)\n"
             "\n"
             "  3. Skip voiceover entirely:\n"
             "     Videos render fine without audio. Add voiceover later when ready.",
@@ -1272,7 +1272,7 @@ def run(args):
                 "\n"
                 "  2. Use Qwen3-TTS instead (free, self-hosted):\n"
                 "     uv run tools/voiceover.py --provider qwen3 --speaker Ryan --scene-dir public/audio/scenes --json\n"
-                "     (Requires RunPod account — run: uv run tools/qwen3_tts.py --setup)\n"
+                "     (Needs a Modal account; run once: uv run tools/qwen3_tts.py --setup\n      On RunPod, add --cloud runpod to both commands)\n"
                 "\n"
                 "  3. Skip voiceover entirely:\n"
                 "     Videos render fine without audio. Add voiceover later when ready.",

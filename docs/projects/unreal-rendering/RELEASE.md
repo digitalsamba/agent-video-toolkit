@@ -144,4 +144,4 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 ## Season One
 
 - [x] Completed eight 1080p24 follow ups. Checked the 60 second exports, audio and sampled frames. Saved an upload response and release timestamp for each.
-- [ ] Verify remaining custom thumbnails, captions and playlist membership after the quota reset. Track public playback separately from scheduling.
+- [ ] Paused on 21 December, with the later episodes private. If it resumes, verify the remaining custom thumbnails, captions and playlist membership first.

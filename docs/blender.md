@@ -4,9 +4,11 @@ Blender is an optional component. Nothing else in the toolkit needs it, and the 
 machine, not the tool: it renders in minutes with a GPU and slowly without one (`doctor` times a frame, and
 [How long a render takes](#how-long-a-render-takes) has the numbers). The clay cast, the desk sets, the studio
 stage and clips in a Remotion video are the settled part. Characters fitted from a generated 3D model, the
-kitchen and the lecture hall are experimental: they have made two finished films on one machine, the fit still
-wants its joints read off a picture by hand, and Windows is untested. Their checks also pass on Linux with
-Blender 4.2.
+kitchen, the living room, the pub and the lecture hall are experimental: they have made finished films, the
+fit still wants its joints read off a picture by hand, and Windows is untested. The fitted characters and
+both kitchen films also pass their checks on Linux with Blender 4.2. Live sessions, review pages, resumable
+batches, rented GPUs, and the helpers for hair, clothes and recorded walks are experimental too, and most were
+tested only on Blender 5.3.
 
 **This page is written as the work is done.** When an agent or a person works out how to do something in
 Blender here (a cuff that tears, a camera that lands on a board, a hand that will not point), the method goes into
@@ -31,48 +33,126 @@ moviepy timeline, a video job, an editor), or both from the same spec.
 ## The pages
 
 This page is the entry: what Blender does here, setup, timings and limits. The method for each kind of work is on
-its own page, so read the one the job needs.
+its own page. Find your job below. Pages under `discoveries/` record one problem each: what was measured, what
+failed and where the answer stops working. Many use a Python helper from `lib/blender` inside Blender, on a copy of
+the scene, and no shot spec setting covers it yet. The page says so.
+
+- [Make a whole film or a set](#make-a-whole-film-or-a-set)
+- [Render faster, resume or rent a GPU](#render-faster-resume-or-rent-a-gpu)
+- [Compare takes and choose one](#compare-takes-and-choose-one)
+- [Fit a character](#fit-a-character)
+- [Hair, beards and clothes](#hair-beards-and-clothes)
+- [Hands, props, walks and speech](#hands-props-walks-and-speech)
+- [Framing and portraits](#framing-and-portraits)
+- [Mesh and paint faults](#mesh-and-paint-faults)
+- [Check a finished render and store it](#check-a-finished-render-and-store-it)
+
+### Make a whole film or a set
 
 | For | Read |
 |-----|------|
-| A generated face needs a closer match to its description | [Read the face](blender/discoveries/character-fit.md#read-a-generated-face), [balance the eyes](blender/discoveries/character-fit.md#a-forward-gaze-on-painted-eyes) and [paint the surface](blender/discoveries/character-fit.md#colour-and-age-on-an-existing-texture) |
-| A generated character folds, clips or walks with crossed knees | [Check the fit and movement](blender/discoveries/character-fit.md) |
-| Resumable Cycles frames, offline provider plans and film assembly | [Batch quickstart](projects/cloud-rendering/QUICKSTART.md) and [operator guide](projects/cloud-rendering/OPERATIONS.md) |
+| The cast, characters on their feet, a character fitted from a generated 3D model, refining a rig | [Characters](blender/characters.md) |
+| A kitchen, a living room, a pub, a video call, a fireside and a Christmas living room with a TV over the fire | [Sets](blender/sets.md) |
+| A presenter at a chalkboard: the hall, the opening, closer shots | [Lecture](blender/lecture.md) |
+| A brand's ident from its SVG logo | [Ident](blender/ident.md) |
+| 3D in front of painted plates, staging a look, lit 3D that reads as paint, a parametric human | [Painted world](blender/painted-world.md) |
+| A 3D head from one picture, a generated head on a generated body, a held drawing that moves | [Generated models](blender/generated-models.md) |
+| A cloak or cape as cloth, a long dress whose skirt is cloth | [Cloth](blender/cloth.md) |
+| A character film over several sessions, with reviews between them | [A film over several sessions](blender/film-over-sessions.md) |
+
+### Render faster, resume or rent a GPU
+
+| For | Read |
+|-----|------|
+| Deciding between this machine, a private rented GPU and a marketplace | [Which path for a slow render](blender-cloud-studio.md#which-path-for-a-slow-render) |
+| Repeated edits in a live process, and RunPod leases | [Blender studio](blender-cloud-studio.md) |
+| Resumable Cycles frames and film assembly on your own CPU | [Batch quickstart](projects/cloud-rendering/QUICKSTART.md), then the [operator guide](projects/cloud-rendering/OPERATIONS.md) |
+| What supervised marketplace rendering is accepted for | [Closeout report](projects/cloud-rendering/FINAL.md) |
+| Whole session times and costs, a Mac against rented GPUs | [Workloads](blender/benchmarks/workloads.md), with the [kitchen](blender/benchmarks/kitchen.md), [Secure Pod](blender/benchmarks/secure-pod.md) and [portrait](blender/benchmarks/portrait.md) measurements |
 | Timing repeated object creation before rendering | [Sphere build benchmark](blender/benchmarks/spheres.md) |
-| Local Blender exits before an Eevee still | [Mac graphics and startup checks](blender/discoveries/local-checks.md) |
-| Checking disk space before keeping duplicate scenes | [Measure shared blocks on APFS](blender/discoveries/shared-storage.md) |
-| Archiving intermediate frames | [Check a restored sequence against the original](blender/discoveries/restore-a-sequence.md) |
-| Checking a small feature in a saved orthographic shot | [Render a detail](blender/discoveries/ortho-detail.md) |
+| Local Blender exits before an EEVEE still | [Mac graphics and startup checks](blender/discoveries/local-checks.md) |
+| Sharing one GPU between jobs, resuming a custom sequence, checking a reopened shot | [Frame records and Cycles controls](blender/discoveries/reopen-shot.md) |
+| Rendering fewer poses for a held, stepped look | [Add poses where a held frame drifts](blender/discoveries/motion-holds.md) |
+
+### Compare takes and choose one
+
+| For | Read |
+|-----|------|
+| Time and cost limits for critique, saving the best take | [Performance review](blender/performance-review.md) |
+| Keeping a pose editable while you try others | [Pose findings](blender/discoveries/iterating-on-a-pose.md) |
+| Two versions of a shot in motion, with a divider to drag (`blender_compare.py`) | [Matched frames](blender/discoveries/matched-frames.md) |
+| A small change between two stills (`blender_loupe.py`) | [Matched stills](blender/discoveries/matched-stills.md) |
+| A choice made without knowing which version is which (`blender_blind.py`) | [Blind comparison](blender/discoveries/blind-comparison.md) |
+| A pose or a short action to turn by hand in a browser | [Send a pose to a local 3D viewer](blender/discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer) |
+
+### Fit a character
+
+| For | Read |
+|-----|------|
+| A generated character folds, clips or walks with crossed knees | [Check the fit and movement](blender/discoveries/character-fit.md) |
+| A generated face needs a closer match to its description | [Read the face](blender/discoveries/character-fit.md#read-a-generated-face), [balance the eyes](blender/discoveries/character-fit.md#a-forward-gaze-on-painted-eyes) and [paint the surface](blender/discoveries/character-fit.md#colour-and-age-on-an-existing-texture) |
+| One shadow across the iris and the white of an eye | [Lid shade](blender/discoveries/lid-shade.md) |
+| A control that has to follow a moving grip, a hat that sinks into the hair | [Fit the controls before checking a pose](blender/discoveries/pose-fit.md) |
+| Bend and angular speed across adjacent frames | [Joint motion](blender/discoveries/joint-motion.md) |
+
+### Hair, beards and clothes
+
+| For | Read |
+|-----|------|
+| Trying cuts, curls, tied lengths or a headscarf | [Fitted hairstyles](blender/discoveries/fitted-hairstyles.md) |
+| Removing hair that is fused to a painted head | [Painted scalp](blender/discoveries/painted-scalp.md) |
+| One hairline shared by several cuts | [Hairline](blender/discoveries/hairline.md) |
+| Brows, a beard or a moustache that slides on the face | [Facial hair](blender/discoveries/facial-hair.md) |
+| Loose hair that meets the shoulders in a turn | [Hair drape](blender/discoveries/hair-drape.md) |
+| Fine strands that sparkle or vanish as the camera moves | [Inspect strands](blender/discoveries/inspect-strands.md) |
+| Outfits on one character in a still | [Fitted wardrobe](blender/discoveries/fitted-wardrobe.md) |
+| A skirt, coat or apron round both legs | [Garment sections](blender/discoveries/garment-sections.md) |
+| Skin showing through a collar | [Visible collar](blender/discoveries/visible-collar.md) |
+
+### Hands, props, walks and speech
+
+| For | Read |
+|-----|------|
+| Finger contact and slip on a moving prop | [Grasp diagnostics](blender/discoveries/grasp-contact.md) |
+| Fingers against a worktop or a second obstacle | [Finger clearance](blender/discoveries/finger-clearance.md) |
+| A flat patch that cuts through a curved prop in a still | [Contact bracket](blender/discoveries/contact-bracket.md) |
+| Whether the hand or the prop moved first | [Contact frames](blender/discoveries/contact-frames.md) |
+| Picking a prop up in one place and setting it down in another | [Carry a mug between two stands](blender/discoveries/carry-shot.md) |
+| A prop inside a moving container | [Clearance to the inner walls](blender/discoveries/box-clearance.md) |
+| A stool that fits the seated pose and lets the legs past | [Seat clearance](blender/discoveries/seat-clearance.md) |
+| A walk that has to pass for a real person's, from motion capture | [A recorded walk](blender/discoveries/recorded-walk.md) |
+| Lips that close on the right consonants | [Speech cues](blender/discoveries/speech-cues.md) |
+
+### Framing and portraits
+
+| For | Read |
+|-----|------|
+| The same camera distance for every version, lettering behind a head | [Portrait frame](blender/discoveries/portrait-frame.md) |
+| Several animated portraits in one shot | [Portrait cast](blender/discoveries/portrait-cast.md) |
+| A wire ornament that turns behind the cast | [Moving type](blender/discoveries/moving-type.md) |
+| A small feature in a saved orthographic shot | [Render a detail](blender/discoveries/ortho-detail.md) |
+
+### Mesh and paint faults
+
+| For | Read |
+|-----|------|
 | A swept mesh disappears at a flat rim | [Repeated ring centres](blender/discoveries/sweep-endpoints.md) |
 | Paint breaks into patches along a tapered lock | [Grain that follows a sweep](blender/discoveries/longitudinal-grain.md) |
 | Paint that follows a deforming surface | [A small painted mark](blender/discoveries/painted-mark.md) |
-| Check a paint change across material slots | [Which faces receive the layer](blender/discoveries/used-paint-slots.md) |
-| One shadow across the iris and the white of an eye | [Lid shade](blender/discoveries/lid-shade.md) |
-| Check a costume edge from the camera | [Visible skin below a collar](blender/discoveries/visible-collar.md) |
-| Checking a generated texture after reopening a scene | [Packed paint](blender/discoveries/packed-paint.md) |
-| Checking finger contact and slip on a moving prop | [Grasp diagnostics](blender/discoveries/grasp-contact.md) |
-| Picking a prop up in one place and setting it down in another | [Carry a mug between two stands](blender/discoveries/carry-shot.md) |
-| A walk that has to pass for a real person's, from motion capture | [A recorded walk](blender/discoveries/recorded-walk.md) |
-| Checking a prop inside a moving container | [Clearance to the inner walls](blender/discoveries/box-clearance.md) |
-| Checking held animation at a cut | [Decoded pose order and stream duration](blender/discoveries/held-playback.md) |
-| Judge one feature across matched views | [Make blind comparisons and record the evidence](blender/discoveries/blind-comparison.md) |
-| Find a small change in two stills | [Inspect matched crops offline](blender/discoveries/matched-stills.md) |
-| Compare two versions of a shot in motion | [Build a local split view and check its colour](blender/discoveries/matched-frames.md) |
-| Compare decoded video with Blender stills | [Check the decoder before changing the grade](blender/discoveries/matched-frames.md#check-the-decoder-before-changing-the-grade) |
-| Checking a movie for flicker | [Check the video and count the measured points](blender/discoveries/flicker-input.md) |
-| Resuming a local sequence and checking a reopened shot | [Frame records and Cycles controls](blender/discoveries/reopen-shot.md) and [review downloads](blender/discoveries/reopen-shot.md#check-what-the-reviewer-downloads) |
-| Inspecting bend and angular speed across adjacent frames | [Joint motion](blender/discoveries/joint-motion.md) |
-| Choosing a worker for a pose, a sequence or a portrait batch | [Complete session times and costs](blender/benchmarks/workloads.md) |
-| Time and cost limits for critique, saving the best take and checking speech | [Performance review](blender/performance-review.md), [dialogue tests](blender/discoveries/speech-cues.md) |
-| Repeated edits in a live process, comparison sheets, timing and Runpod leases | [Blender studio](blender-cloud-studio.md), [kitchen measurements](blender/benchmarks/kitchen.md), [pose findings](blender/discoveries/iterating-on-a-pose.md) |
-| The cast, characters on their feet, a character fitted from a generated 3D model (the fit's settings, the neck join, hands, faces), refining a rig and a character | [blender/characters.md](blender/characters.md) |
-| A cloak or cape as cloth, a long dress whose skirt is cloth | [blender/cloth.md](blender/cloth.md) |
-| A 3D head from one picture, a generated head on a generated body, a held drawing that moves | [blender/generated-models.md](blender/generated-models.md) |
-| 3D in front of painted plates, staging a look and a point for the lens, lit 3D that reads as paint, a parametric human | [blender/painted-world.md](blender/painted-world.md) |
-| A presenter at a chalkboard: the hall, the opening, closer shots | [blender/lecture.md](blender/lecture.md) |
-| A kitchen, a living room, a pub, a video call, a fireside and a Christmas living room with a TV over the fire | [blender/sets.md](blender/sets.md) |
-| A brand's ident from its SVG logo | [blender/ident.md](blender/ident.md) |
-| A character film over several sessions, with reviews between them | [blender/film-over-sessions.md](blender/film-over-sessions.md) |
+| A paint change that reaches only some material slots | [Which faces receive the layer](blender/discoveries/used-paint-slots.md) |
+| A generated texture after reopening a scene | [Packed paint](blender/discoveries/packed-paint.md) |
+
+### Check a finished render and store it
+
+| For | Read |
+|-----|------|
+| Flicker in a movie | [Check the video and count the measured points](blender/discoveries/flicker-input.md) |
+| Held animation at a cut | [Decoded pose order and stream duration](blender/discoveries/held-playback.md) |
+| Decoded video against Blender stills | [Check the decoder before changing the grade](blender/discoveries/matched-frames.md#check-the-decoder-before-changing-the-grade) |
+| The pictures and scenes a reviewer downloads | [Check what the reviewer downloads](blender/discoveries/reopen-shot.md#check-what-the-reviewer-downloads) |
+| Clearing intermediate frames | [Check a restored sequence against the original](blender/discoveries/restore-a-sequence.md) |
+| Disk space held by duplicate scenes | [Measure shared blocks on APFS](blender/discoveries/shared-storage.md) |
+| Archiving a project or retiring a worktree | [Local studio storage](studio-storage.md) |
 
 A lesson goes on the page for its kind of work. A new kind of work gets a new page and a row here.
 
@@ -190,6 +270,9 @@ with about an hour of each spent in Blender. Plan a film of this kind as an even
 the render queue in the background as soon as the specs pass `check`, and render one clip at a time: two renders
 at once share the GPU and each frame takes longer. How the work is carried from one session to the next is in
 [A film over several sessions](blender/film-over-sessions.md).
+
+If a render is too slow for this machine, see
+[which path for a slow render](blender-cloud-studio.md#which-path-for-a-slow-render) before renting anything.
 
 So iterate in `check`, which is seconds, and render when the contact sheet reads right. A render prints its
 progress and time left every 30 seconds. The first Cycles frame also compiles GPU kernels, which takes minutes
@@ -327,7 +410,7 @@ is placed by hand for each presenter (templates/lecture README). One character p
 round it; the sets are `desk_room`, `desk` (no room, for transparent renders), `lecture_hall`, `kitchen`,
 `living_room`, `pub` and `studio` (props and no character; a logo's parts and whole props move on beats); a `lean` carries hands resting on a table down through it; a standing arm
 does not reach a low table (sit first); a cartoon style; acting keyed from verbs, with no motion
-capture. EEVEE cannot render a shadow onto a transparent
+capture verb (a script can use [a recorded walk](blender/discoveries/recorded-walk.md)). EEVEE cannot render a shadow onto a transparent
 background, so a transparent character or prop has no cast shadow on the Remotion scene. The room's light is dim
 on the darkest skin tones in a `wide` shot: raise `look.exposure` a little or use a `medium`. A `pull_out` passes
 close to the character's hand on its way back, inside the limit the check enforces but large in frame for a
@@ -360,7 +443,8 @@ imported rigs whose actions become verbs.
 
 Optional, and limited by the machine more than by the tool: it needs Blender and renders in minutes with a GPU
 (`doctor` times a frame). The clay cast, the desk sets, the studio stage and clips in Remotion are the settled
-part. Characters fitted from a generated 3D model, the kitchen and the lecture hall are experimental. Before
+part. Characters fitted from a generated 3D model, the kitchen, the living room, the pub, the lecture hall, live
+sessions, batches and rented GPUs are experimental. Before
 proposing a character film, tell the person it is hours of rendering over a few sessions.
 
 A general 3D tool, not a template: 3D scenes, character acting and product shots from a JSON spec: `tools/blender_render.py check|render spec.json`,

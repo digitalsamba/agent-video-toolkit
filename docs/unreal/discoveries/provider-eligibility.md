@@ -1,5 +1,7 @@
 # Can the frozen Unreal edit move to a cheaper host?
 
+> **Older page.** The [cache and expiry check](vast-cache.md) replaced its Vast budget exclusion the same day and the [19 December review](rain-providers.md) has later prices. RunPod Secure is still the only route that works. See [the current position](../providers.md#where-this-stands).
+
 18 December 2026 UTC. U6 on main 5e3ec88 plus the cloud check and tests in this change. Mac controller, Python 3.12, no local editor. [Decision matrix](../../projects/unreal-rendering/benchmarks/providers.md#u6-decision-18-december-2026-utc). The supervised core remains limited to RunPod Secure. No new execution evidence, grants, transfer or spend.
 
 ## Private deployment review
