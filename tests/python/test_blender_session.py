@@ -49,10 +49,29 @@ class StudioTests(unittest.TestCase):
         first = studio.assets(scene, ["//tex.png"], True)
         tex.write_bytes(b"change")
         self.assertNotEqual(first, studio.assets(scene, ["//tex.png"], True))
+        (self.folder / "fire.mp4").write_bytes(b"movie")
+        self.assertIn("fire.mp4", studio.assets(scene, ["//fire.mp4"], True))
         (self.folder / ".env").touch()
         for ref in ("//.env", str(tex), "//../" + self.folder.name + "/tex.png"):
             with self.assertRaises(ValueError):
                 studio.assets(scene, [ref], True)
+
+    def test_a_remote_session_refuses_image_sequences(self):
+        class Fake:
+            def __init__(self, *_):
+                pass
+
+            def start(self):
+                return dict(dependencies=[], sequences=["snow.0001.png"], frames=[1, 9])
+
+            def close(self):
+                pass
+
+        scene = self.folder / "s.blend"
+        scene.touch()
+        args = argparse.Namespace(scene=scene, cloud="runpod", max_seconds=5, idle_timeout=3)
+        with patch.object(studio, "Worker", Fake), self.assertRaisesRegex(ValueError, "snow.0001.png"):
+            studio.serve(args, self.folder)
 
     def test_checkpoints_are_isolated_and_immutable(self):
         studio.checkpoint(self.folder, "rev", "v1", {})
@@ -538,6 +557,7 @@ def run(args, folder):
     with pod.lease(args, folder, {}, time.monotonic() + 600):
         assert phase == 'connected'
         os.kill(os.getpid(), signal.SIGHUP)
+studio.storage_notice = lambda: None  # (it scans the checkout, for longer than this test waits in a full one)
 sys.argv = ['studio','start','test.blend','--cloud','runpod','--authorize-spend',
             '--max-seconds','600','--budget-usd','1','--project-budget-usd','1',
             '--max-hourly-usd','1','--image','test@sha256:'+'a'*64]

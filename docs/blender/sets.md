@@ -392,7 +392,7 @@ the clip (left out: there from the first frame; `false`: not there yet, for a cl
 | Key | What it builds |
 |---|---|
 | `"cards": {"items": [{"image" or "video", "title"}], "at": [..], "hold"}` | up to five cards on the mantel; each opens on its own second and its picture or clip plays inside |
-| `"faces": {"people": [{"image", "label"}], "last": "you?", "at", "step"}` | a bauble on the tree for each face with a name tag, a row at a time, and a gold one with no face |
+| `"faces": {"people": [{"image", "label"}], "last": "you?", "at", "step", "rows": [3, 4, 5, 6]}` | a bauble on the tree for each face with a name tag, a row at a time, and a gold one with no face. `rows` (optional) says how many hang in each row, top first |
 | `"chart": {"data": [["Jan", 60], ..], "accent": ["Mar"], "at", "step"}` | a stack of presents for each value in a row on the rug; an accent's are gold with the number on a tag |
 | `"frost": {"lines": [..], "font", "at", "step", "size", "forms", "melts", "melt"}` | words in the frost on the alcove window, a line at a time; `"forms"` is the seconds the frost takes to form before the first line (unsaid, the window is frosted from the start); `"melts"` is the second it starts to go, over `"melt"` seconds (2; unsaid, it stays) |
 
@@ -430,3 +430,10 @@ Events for sound: `card_open`, `bauble_row`, `present_drop`, `frost_line`. What 
   clay cast pass. Conal and Nell stretch 4.1 at the switch press (limit 4.0), as they do in the fireside: the
   rig's seated reach, not this room. Orla's fingertip was 1 cm short of the fireside's switch here, so this
   room's is 3 cm nearer the chair. The fireside's own four proofs give the same results before and after.
+
+**The faces on the tree are laid out for a camera straight ahead.** From 20 degrees to one side the far end of each row overlaps and
+names are covered. Turn the set about the trunk towards the camera, bring it about 20 cm out so that no branch cuts a picture, and check
+the last frame of the closest shot with every tag in it.
+
+**Switch a card on and off with constant keys.** A picture shown by keying its scale from 0 to 1 and back shrinks through the whole
+shot if the keys are eased. One still in the middle doesn't show it. Render the first and last frame of the shot too.

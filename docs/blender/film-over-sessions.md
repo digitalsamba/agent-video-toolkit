@@ -130,3 +130,17 @@ check and say plainly what did not meet it. I may not be available during the ru
 Fresh sessions are deliberate. A revision fills a long conversation with frames and logs, and a session that
 starts from the files reads what is true now, not what was tried three hours ago. Two to four sessions took each
 film from a brief to a cut its author would publish.
+
+## Build once, render from the saved scene
+
+Learned on a three minute film with 37 shots (23 December 2026).
+
+- **`check` saves the whole film.** `out/scene.blend` holds every shot, with its cameras on timeline markers, whichever shots
+  `--shots` asked for. Render the frames from that file. Compiling again for each shot repeats the slowest step.
+- **The contact check is what takes the time.** It steps through every frame. For 5,874 frames with a fitted character it took
+  about 40 minutes with three builds running at once on an M4. A sampled stack showed most
+  of it in the contact test.
+- **`checks.json` covers shots you didn't ask for.** A spec that places a shot only to keep the timing can fail on that shot. Read
+  which shot has `"passed": false` before changing anything.
+- **Split the work by what is seen.** A small picture in the corner of a slide can stay in EEVEE on the laptop at about a frame a
+  second. Send the shots that fill the screen to [a rented GPU](../blender-cloud-studio.md).

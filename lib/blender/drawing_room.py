@@ -14,7 +14,7 @@ false: not there yet):
 
     "cards":  {"items": [{"image" or "video": file, "title": "Cloud GPUs"}], "at": [1.0, 4.2, ...], "hold": 3}
               up to five cards on the mantel; each opens on its own second and its picture plays inside
-    "faces":  {"people": [{"image": file, "label": "name"}], "last": "you?", "at": 2.0, "step": 0.18}
+    "faces":  {"people": [{"image": file, "label": "name"}], "last": "you?", "at": 2.0, "step": 0.18, "rows": [3, 4, 5]}
               a bauble on the tree for each face, lit a row at a time, and one more of gold with no face
     "chart":  {"data": [["Jan", 80], ...], "accent": ["Mar"], "at": 1.0, "step": 0.12}
               a stack of presents for each value, in a row on the rug, growing in turn; an accent's are gold
@@ -818,7 +818,9 @@ class DrawingRoom(Fireside):
         if not total:
             return
         r, S = self.root, self.tree_shape
-        rows = face_rows(total)
+        rows = [int(c) for c in cfg.get("rows") or face_rows(total)]
+        if sum(rows) != total:
+            raise ValueError(f'"faces" has {total} baubles and "rows" adds up to {sum(rows)}')
         at = cfg.get("at")
         step = float(cfg.get("step", 0.5))
         z_top, z_low = S["top"] - 0.62, S["z0"] + 0.42
@@ -834,6 +836,7 @@ class DrawingRoom(Fireside):
             reach = festive_r = max(__import__("festive").surface_r(S, z + dz) for dz in (-0.3, -0.2, -0.1, 0.0, 0.1))
             span = min(reach * 1.85, (count - 1) * 0.27)   # (a row is as wide as its baubles need, or the tree there)
             row = []
+            room = min(0.3, span / max(1, count - 1) - 0.012) if count > 1 else 0.3   # (a tag stops short of the next one)
             for ci in range(count):
                 dx = (ci - (count - 1) / 2) * (span / max(1, count - 1)) if count > 1 else 0.0
                 dy = -math.sqrt(max(0.0, festive_r ** 2 - dx ** 2)) - 0.08
@@ -850,8 +853,8 @@ class DrawingRoom(Fireside):
                 self._disc("face_picture", FACE_R, m, root, (0, 0.0, 0))
                 label = (who or {}).get("label") or (str(last) if who is None else "")
                 if label:
-                    size = min(0.03, 0.26 / max(6, len(label)) * 1.6)
-                    box("face_tag", (min(0.3, len(label) * size * 0.62 + 0.04), 0.004, size * 1.7), tag_m, root, (0, -0.002, -FACE_R - 0.05))
+                    size = min(0.03, (room - 0.03) / (len(label) * 0.62))
+                    box("face_tag", (min(room, len(label) * size * 0.62 + 0.04), 0.004, size * 1.7), tag_m, root, (0, -0.002, -FACE_R - 0.05))
                     text("face_label", label, size, ink, root, (0, -0.0045, -FACE_R - 0.05), (R(90), 0, 0))
                 row.append((root, m))
                 if self.dark and who and who.get("image"):

@@ -57,7 +57,7 @@ def assets(scene, dependencies, remote=False):
             or not ref.startswith("//")
             or ".." in Path(rel).parts
             or not path.resolve().is_relative_to(scene.parent.resolve())
-            or path.suffix.lower() not in {".blend", ".png", ".jpg", ".jpeg", ".exr", ".hdr", ".webp"}
+            or path.suffix.lower() not in {".blend", ".png", ".jpg", ".jpeg", ".exr", ".hdr", ".webp", ".mp4"}
         ):
             raise ValueError(f"Pack or relocate dependency before upload: {ref}")
         files[rel] = digest(path)
@@ -310,6 +310,9 @@ def serve(args, folder):
         worker = Worker(Local(), scene, folder, deadline)
         stack.callback(worker.close)
         info = worker.start()
+        if args.cloud != "local" and info.get("sequences"):
+            raise ValueError("Only the first file of an image sequence would be sent. Make it a video first: "
+                             + ", ".join(info["sequences"][:5]))
         sync = clock()
         files = assets(scene, info["dependencies"], args.cloud != "local")
         revision = scene_revision(files)

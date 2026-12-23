@@ -4,7 +4,8 @@
 
 The aim was to see how far one short rental goes with scanned plants, wind and mist, with every pixel rendered in
 Unreal. The result is one ten second move at 3840 by 2160, 300 frames at 30 fps, low through ferns, over a fallen
-trunk and up to a ring of stones. The frames stay private because the oak is a licensed asset.
+trunk and up to a ring of stones. The oak's licence covers rendered pictures. The oak
+itself stays out of the repo.
 
 ## What it took
 
