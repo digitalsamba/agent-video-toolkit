@@ -76,6 +76,9 @@ class RecordedWalkTests(unittest.TestCase):
         places = np.stack([hip, hip + np.c_[np.zeros(n), -swing, -np.full(n, 0.75)]], 1)
         parts = rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 6, speed=(0.8, 1.2))
         self.assertEqual([len(path) for path, _turn in parts], [33] * 6)
+        places[:, 1] = places[:, 0] + [0, -0.25, -0.75]               # an ankle carried along, never stepping
+        with self.assertRaises(ValueError):
+            rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 1)
 
     def test_a_join_between_unlike_parts_does_not_jump(self):
         n = 60
@@ -101,6 +104,10 @@ class RecordedWalkTests(unittest.TestCase):
         half, turn = rw.fit(path, turning, 60, 30, 1)
         np.testing.assert_allclose(turn, turning[::2], atol=1e-6)
         np.testing.assert_allclose(half[-1], path[-1], atol=1e-9)    # to the last pose
+        odd, turn = rw.fit(path[:120], turning[:120], 60, 30, 1)     # which falls between two frames here
+        self.assertEqual(len(odd), 61)
+        np.testing.assert_allclose(odd[-1], path[119], atol=1e-9)
+        np.testing.assert_allclose(turn[-1], turning[119], atol=1e-6)
         with self.assertRaises(ValueError):
             rw.fit(path, turns, 60, 30, 0)
 

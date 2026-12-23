@@ -3031,9 +3031,10 @@ class ClayPerson:
             fit["handle_off"] = round(max(0.07, 2.2 * self._girth()["hand"]), 3)
         return fit
 
-    def _step(self, s, f0, f1, to, yaw, roll=True):
+    def _step(self, s, f0, f1, to, yaw, roll=True, flat=None):
         """One step: foot `s` peels off the floor heel first, swings through and lands on its heel at `to` by
-        f1, then settles flat; the other stays planted. `roll` off is a flat-footed shuffle (turning on the spot)."""
+        f1, then settles flat; the other stays planted. `roll` off is a flat-footed shuffle (turning on the spot).
+        `flat` is the most frames the toes may take to come down, when the same foot has to lift again soon."""
         start, start_yaw = self.foot_at[s].copy(), self.foot_yaw[s]
         span = f1 - f0
         self._foot_key(s, f0)
@@ -3045,7 +3046,7 @@ class ClayPerson:
         self._foot_key(s, f0 + span * 3 // 5, mid, (start_yaw + yaw) / 2, pitch=6 if roll else 10)
         self._foot_key(s, f1, Vector(to) + Vector((0, 0, self.foot_len * 0.13 if roll else 0)), yaw, pitch=-12 if roll else 0)
         if roll:  # the toes come down after the heel
-            self._foot_key(s, f1 + max(1, span // 5), to, yaw, pitch=0)
+            self._foot_key(s, f1 + max(1, min(span // 5, span if flat is None else flat)), to, yaw, pitch=0)
         self._foot_key(-s, f1)
         self.events.append({"frame": f1, "kind": "step"})
 
@@ -3287,7 +3288,8 @@ class ClayPerson:
             spot = self._foot_spot(s, "stand")
             spot.x *= 0.8  # feet fall nearer the line of travel than they stand
             self._step(s, a, b, self._world(spot if not last else self._foot_spot(s, "stand"),
-                                            at=point(land(k)), yaw=yaw), yaw)
+                                            at=point(land(k)), yaw=yaw), yaw,
+                       flat=round(after[0] * 0.16) if last and after else None)  # (flat before the turn's first step)
             apart = land(k) - land(k - 1)
             low = self.ankle_h - self.hip_at.z + math.sqrt((0.985 * leg) ** 2 - (apart / 2) ** 2) - 0.012
             mid = (a + b) // 2

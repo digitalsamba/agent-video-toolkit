@@ -1,5 +1,6 @@
 """Shot specs for tools/blender_render.py: the parts that run without Blender, and one check that needs it."""
 import json
+import statistics
 import subprocess
 import os
 import shutil
@@ -571,6 +572,41 @@ print('WEIGHTS_OK')
 
 
 @unittest.skipUnless(have_blender(), 'Blender required')
+class TurnAfterWalkTests(unittest.TestCase):
+    def test_a_slow_last_step_is_down_before_the_same_foot_turns(self):
+        """The toes of a slow last step came down after the turn had lifted the foot, and pulled it back: it went
+        54 cm to get 18 cm away."""
+        script = """
+import math
+import sys
+sys.path.insert(0, 'lib/blender')
+import bpy
+import cast
+import kit
+from character import ClayPerson
+
+kit.setup_render(30, [320, 180], engine='eevee', samples=1)
+p = ClayPerson('p', cast.resolve({'id': 'p'}, '.'))
+p.place('stand', (0, 0), -58)
+way = math.radians(-58)
+p.walk(1, 320, (math.sin(way) * 1.6, -math.cos(way) * 1.6), facing=-146)
+for side in (1, -1):
+    path = []
+    for f in range(p.walks[-1][1] + 3, 321):
+        bpy.context.scene.frame_set(f)
+        path.append(p.foot_t[side].location.to_2d())
+    went, net = sum((b - a).length for a, b in zip(path, path[1:])), (path[-1] - path[0]).length
+    assert net > .1 and went < net * 1.1, (side, went, net)
+print('TURN_OK')
+"""
+        result = subprocess.run([blender_render.find_blender(), '-b', '--factory-startup', '--disable-autoexec',
+                                 '--python-exit-code', '1', '--python-expr', script],
+                                cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('TURN_OK', result.stdout)
+
+
+@unittest.skipUnless(have_blender(), 'Blender required')
 class BareWristTests(unittest.TestCase):
     def test_bare_wrist_keeps_finger_weights(self):
         script = """
@@ -886,16 +922,22 @@ class BlenderCheckTests(unittest.TestCase):
             landed = [e['frame'] for e in events['events'] if e['kind'] == 'step']
             turns = [m for m in checks.get('moves', []) if m['do'] == 'turn']
             self.assertAlmostEqual(landed[-1] / events['fps'], 8.4, delta=0.5)   # and still there on time
+            self.assertLessEqual(checks['foot_slide_m'], 0.03)   # the last step is flat before the turn lifts it
             return checks['walks'][0]['steps_s'], landed, turns, events['fps']
+
+        def usual(landed, fps):
+            return fps / statistics.median(b - a for a, b in zip(landed, landed[1:]))
         plain, landed, turns, fps = pace(-58)
-        gaps = sorted(b - a for a, b in zip(landed, landed[1:]))
-        self.assertAlmostEqual(plain, fps / gaps[len(gaps) // 2], delta=0.15)
+        self.assertAlmostEqual(plain, usual(landed, fps), delta=0.02)
         self.assertEqual(turns, [])
-        for start, more in ((-58, {'facing': 30}), (40, {})):   # a turn at the end, then one at the start
+        # a turn at the end each way, then one at the start; a turn this size is two steps
+        for start, more, own in ((-58, {'facing': 30}, slice(None, -2)), (-58, {'facing': -146}, slice(None, -2)),
+                                 (40, {}, slice(2, None))):
             with self.subTest(start=start, **more):
                 turned, landed, turns, fps = pace(start, **more)
                 self.assertEqual(len(turns), 1)
                 self.assertGreater(turns[0]['chest_turn_deg'], 60)
+                self.assertAlmostEqual(turned, usual(landed[own], fps), delta=0.02)
                 self.assertLessEqual(turned, plain * 1.2)
 
     def test_a_longer_stride_takes_fewer_steps_and_a_whistle_purses_the_lips(self):

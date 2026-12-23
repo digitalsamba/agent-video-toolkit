@@ -108,10 +108,14 @@ def strides(places, turns, pelvis, ankle, fps, count, speed=(0.0, 9.0), longest=
     heading = np.unwrap(np.arctan2(going[:, 1], going[:, 0]))
     ahead = ((places[:, ankle] - hip)[:, :2] * np.stack([np.cos(heading), np.sin(heading)], 1)).sum(1)
     near = max(2, round(fps / 2))
+    top = np.zeros(len(ahead) + 1, int)
+    for i in range(near, len(ahead) - near):
+        top[i] = ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max()
+    edges = np.flatnonzero(np.diff(top))        # level frames at the top of a reach are one reach, at their middle
     reach = []
-    for i in range(near, len(ahead) - near):   # (level frames at the top of a reach are one reach)
-        if ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max() and (not reach or i - reach[-1] > near):
-            reach.append(i)
+    for a, b in zip(edges[::2] + 1, edges[1::2] + 1):
+        if not reach or (a + b - 1) // 2 - reach[-1] > near:
+            reach.append(int(a + b - 1) // 2)
     found = []
     for a, b in zip(reach, reach[1:]):
         pace = float(np.linalg.norm(smooth[b] - smooth[a]) * fps / (b - a))
@@ -151,12 +155,13 @@ def join(parts, fade=30):
 
 def fit(path, turns, fps, to_fps, scale):
     """The walk on a body whose legs are `scale` times the actor's, at `to_fps`. Shorter legs also step sooner,
-    by the square root of the scale, as a pendulum does."""
+    by the square root of the scale, as a pendulum does. The last frame is always the walk's last pose, even when that
+    falls a part of a frame early."""
     if scale <= 0:
         raise ValueError("The scale is the character's leg over the actor's, above zero")
     rate = scale ** -0.5
     last = len(path) - 1
-    t = np.minimum(np.arange(int(last / fps / rate * to_fps + 1e-6) + 1) / to_fps * fps * rate, last)
+    t = np.minimum(np.arange(int(np.ceil(last / fps / rate * to_fps - 1e-6)) + 1) / to_fps * fps * rate, last)
     i = np.minimum(t.astype(int), len(path) - 2)
     f = (t - i)[:, None]
     q = quaternions(turns)
