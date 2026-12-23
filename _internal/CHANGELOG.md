@@ -21,7 +21,7 @@ No endpoint has to be deployed again and no new key is required. Eight things be
 - **`cutdown.py --brand NAME --subtitles FILE` changes the subtitle colours, in every mode.** The plate takes the brand's `bgDark` (or `background`, then `primary`), where it was near-black, and the text is white or the brand's `textDark`, whichever reads better. Pass `--subtitle-plate "#101014" --subtitle-color "#FFFFFF"` for the old look.
 - **`/thumbnail` no longer starts by generating a picture.** It starts from frames of your video and compares them with the title. Generated artwork is an optional last step.
 - **Timed walks move differently (Blender).** A right angle turn before or after a walk with a set duration takes a second and a half at most, where it took 30% of the walk's time, so the steps get the rest. Check the timing of an older shot before you render it again.
-- **Kitchen shots with a mug move differently (Blender, experimental).** The pickup, the sip and the put-down take new hand paths, with no setting for the old ones. Run `check` on an older shot and look at it before you render it again.
+- **Kitchen shots with a mug move differently (Blender, experimental).** The mug changes between hand and table without a jump. A seated character's hand can draw back another way after putting it down, and reaches differently for a mug it put down earlier. There is no setting for the old movement. Run `check` on an older shot and look at it before you render it again.
 - **`blender_render.py render` fails when it cannot read a clip for its flicker check.** A missing or short video used to be skipped or read as clean. `render_checks.json` now has `flicker_coverage`, with the frames and points measured in each shot.
 - **Fit a character again to get the corrected weights (Blender, experimental).** A fit could leave old arm weights on the body, lose small shares of weight at the neck and leave a grafted finger with less than a full share. A saved fit keeps those faults until `blender_render.py fit` runs on the original model.
 - **`voiceover.py --scene-dir DIR --concat FILE` exits with status 1 when joining the scenes fails.** It used to finish as a success. With `--json`, the top level `success` is false in that case.
@@ -79,7 +79,7 @@ No endpoint has to be deployed again and no new key is required. Eight things be
 
 ### Changed
 
-- **Mugs, sips and sleeves in the kitchen (Blender, experimental).** A mug stays in place as it changes hands, keeps clear of the chest and shirt, and meets the lower lip without crossing the face. `"skin_smooth"` on a fitted cast member reduces a sleeve that stretches; it is off by default.
+- **Mugs, sips and sleeves in the kitchen (Blender, experimental).** A mug stays in place as it changes hands. With a grip calibration for the character (`set.mug.grip`, see the [kitchen example](../examples/blender-kitchen/README.md#test-a-fitted-grip)), it also keeps clear of the chest and shirt, and meets the lower lip without crossing the face. `"skin_smooth"` on a fitted cast member reduces a sleeve that stretches; it is off by default.
 
 - **The official Remotion skills match upstream v4.0.551.**
 
