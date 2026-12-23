@@ -1,5 +1,7 @@
 # The Living Coast
 
+> **Later version.** The [gannet revision](gannet.md) replaced 18 seconds of this film. At the last check only part of the bill had posted, USD 0.284508 of an estimated USD 0.573845.
+
 U16, 19 December 2026. A sixty second original animation follows a northern gannet from a clifftop to a colony. Six compositions share a stereo score. The creative test is whether unfamiliar viewers believe any of the images were filmed on location. Technical delivery cannot settle that question.
 
 ## From water to an eye

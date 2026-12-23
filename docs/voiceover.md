@@ -113,9 +113,10 @@ reference: this one reads at about 95 wpm (it is full of initials and pauses) an
   needed no respelling. A transcript can also catch a soft word ("our" heard as "her").
 
 **Where a reference goes.** For cloning, the recording is uploaded so the endpoint can fetch it. With R2 set up it
-goes to your own bucket and is deleted after the call. Without R2 the tools fall back to a public temporary file
-host, and `qwen3_tts.py` warns when that happens. Set up R2 before cloning a voice you would not post in public,
-and clone only a voice whose owner has agreed.
+goes to your own bucket and is deleted after the call. If R2 is missing, or the upload to it fails, the tools try a
+public temporary file host, and `qwen3_tts.py` warns after that has happened. Nothing turns this off, so for a voice
+you would not post in public check that R2 works first (`uv run tools/verify_setup.py --remote`), or clone it
+[on your own Mac](#local-voice-cloning-on-apple-silicon). Clone only a voice whose owner has agreed.
 
 Lugh's expressive reference lives at `assets/voices/lugh-ref-expressive.wav`. Measured on release 650: the raw
 clip gave clones at 1.7-2.1 st sd and 180-215 wpm; the expanded clip gave 3-4 st at 145-165 wpm with no stretch.

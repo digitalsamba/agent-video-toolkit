@@ -1,5 +1,7 @@
 # U9 warm editor economics
 
+> **Final charge.** The run posted USD 0.647507 for 2,559.205 seconds.
+
 [Operator procedure](../../projects/unreal-rendering/WARM.md) and [aggregate results](../../projects/unreal-rendering/benchmarks/results/runpod-u9.json). Based on 7548705 with the U9 study helpers. Linux, RunPod Secure EUR-IS-2, RTX 4090, driver 595.112.07, 24564 MiB, 450 W. The pinned editor build 61469031 passed the NVIDIA Vulkan startup gate. One restore from the existing private volume. No inbound ports. One hour provider deadline and 900 second idle limit.
 
 ## What counts as a minute

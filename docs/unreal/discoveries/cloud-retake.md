@@ -1,5 +1,7 @@
 # Bring a cloud performance edit home
 
+> **Update.** To bring home several edits without stopping the editor use [incremental checkpoints](incremental-checkpoints.md).
+
 Use a trusted private [saved performance](portable-replay.md) with one imported action, a compatible Head bone and matching Camera. Keep the original snapshot ID. Make a separate writable copy of the complete store for the experiment. The same parent must already be present on the laptop, including every large unchanged mesh. The return command reuses those objects.
 
 Start a [managed restore](../../../examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) with the parent ID, a verified engine volume and an approved budget. Check the original sequence with `readback` and render the control first. The example uses shot frames at 30 fps. Set the clip offset and orbit to match your shot. For camera continuity include any existing sequence focus keys and push in the new request. An earlier Arc can contain keys that are absent from the saved level.

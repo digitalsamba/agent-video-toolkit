@@ -37,9 +37,10 @@ RunPod (only if the user chose it, or Modal is not set up and RunPod is):
 Only proceed once one of the two is confirmed. On RunPod, add `--cloud runpod` to every command below.
 
 **Where the recording goes.** With R2 set up (`/setup`), the recording is uploaded to your own bucket, fetched by
-your own endpoint and deleted after the call. Without R2 the tools fall back to a public temporary file host
-(a link anyone can fetch for a day or more), and `qwen3_tts.py` prints a warning. Check `.env` for the R2 keys
-here and tell the user which of the two will happen before any recording is sent. Clone only a voice whose owner
+your own endpoint and deleted after the call. If R2 is missing, or the upload to it fails, the tools try a public
+temporary file host (a link anyone can fetch for a day or more), and `qwen3_tts.py` prints a warning afterwards. Run
+`uv run tools/verify_setup.py --remote` to see whether R2 works, and tell the user what will happen, that fallback
+included, before any recording is sent. Clone only a voice whose owner
 has agreed.
 
 ## Step 2: Choose Brand

@@ -1,5 +1,7 @@
 # Unreal offline rendering, 23 December 2026
 
+New here? Read the [studio front page](../../unreal-cloud-studio.md) for what works and what it costs. This page is the working log, newest first. The [history](CHANGELOG.md) is by date.
+
 U23 DELIVERED. A cloak that keeps its folds at rest, and sound, on the U22 shot. [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops) has the cut and the stiffness that worked. One 38 minute rental, estimated USD 0.57 of an approved USD 1. The owner's review of the picture and the sound remains open.
 
 U22 DELIVERED. The [recorded walk](../../blender/discoveries/recorded-walk.md#in-unreal) is rendered in the oak wood in 4K. One 28 minute rental, estimated USD 0.42 of an approved USD 2. The owner liked it and asked for U23.

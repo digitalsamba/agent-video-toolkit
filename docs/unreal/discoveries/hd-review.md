@@ -1,5 +1,7 @@
 # HD review of a matched interior
 
+> **Update.** HD output has since been repeated on Linux in the [private reference](runpod-reference.md) and in a [second data centre](second-host.md).
+
 15 December 2026. Local Mac Metal test, Unreal 5.9.0 build 61469031. Based on the [interior trial](night-call.md) at b0d2ec6. The aim was to change the sampling and resolution while retaining the approved camera cuts, action and cue.
 
 ## Before opening Unreal

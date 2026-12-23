@@ -1,5 +1,7 @@
 # Last Orders
 
+> **Later version.** [Shelter](shelter.md) reopened this map and rebuilt the storefronts. The final charge was USD 0.400614.
+
 19 December 2026. U13 production study on af007ae. Test whether a second pass over [After the Storm](after-the-storm.md) can read as live action. Preserve all six moves, focus, cut points and the continuous score and rain mix. The source project, media, receipts and worker scripts stay private.
 
 ## Single production observation

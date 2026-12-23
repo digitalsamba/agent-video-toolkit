@@ -1,5 +1,7 @@
 # Súil
 
+> **Update.** The displaced sea grid was replaced in [The Borrowed Wind](borrowed-wind.md#replacing-the-grid). The final charge was USD 0.821399.
+
 19 December 2026. U14, The Atlantic Coast. Production used toolkit base e516d5d. The documentation branch advanced to 0eb23d9 before the final offline test run. The question was whether an original exterior could sustain six views after [Shelter](shelter.md). A hollow in a fictional Irish headland catches the sky. The camera leaves the pool for the breakers and the grass, returns to its rim, rises above the ledge and finally looks straight down. Fable 5.2 proposed the eye motif and the change from slate to gold. The owner authorised private frame review through Claude CLI.
 
 ## Preparing the coast

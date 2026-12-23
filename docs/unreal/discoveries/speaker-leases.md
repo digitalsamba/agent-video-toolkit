@@ -1,5 +1,7 @@
 # A Blender speaker across two GPU leases
 
+> **Older page.** The [managed command](managed-startup.md) now does these steps from the laptop. A jointed character has since been [moved the same way](portable-replay.md).
+
 15 December 2026. **Objective.** Carry one authored shot across Pod deletion without another FBX import. Follow the [two-lease walkthrough](../../../examples/unreal-studio/README.md#compare-two-speaker-leases). Use the same [private engine cache](epic-images.md) and build for both machines. The [Mac reference](metal-stage.md) used the same original Blender 5.3 export, view4, goldFour lighting and preset sequence. See [Epic's import workflow](https://dev.epicgames.com/documentation/unreal-engine/interchange-framework-in-unreal-engine).
 
 ## Preparation and observed failures

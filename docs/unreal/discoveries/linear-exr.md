@@ -1,5 +1,7 @@
 # A fixed exposure chart for EXR
 
+> **Update.** The same chart has since passed all 90 patch checks on Linux in the [private reference](runpod-reference.md) and on a [second host](second-host.md).
+
 Local trial on macOS, Metal, UE 5.9.0 build 61469031, 15 December 2026. Based on [HD review](hd-review.md) at 288a639. The goal was to preserve linear RGB above reference white through an editable sequence and detect hidden changes in the colour pipeline.
 
 ## Before opening an editor

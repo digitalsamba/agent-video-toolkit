@@ -1,5 +1,7 @@
 # Restoring the same edit in another data centre
 
+> **Final charge.** The trial posted USD 0.516493.
+
 18 December 2026. U4 on c664ba7 plus the qualification helpers. See the [provider decision](../../projects/unreal-rendering/benchmarks/providers.md), [reproduction](../../projects/unreal-rendering/benchmarks/reference.md#qualify-another-host), [U2 limits](runpod-reference.md) and [U4 measurements](../../projects/unreal-rendering/benchmarks/results/runpod-u4.json). Both leases used the same pinned worker ZIP, private editor 5.9.0 build 61469031, Ubuntu amd64 and a 450 W RTX 4090. RunPod Secure placed U4 in EUR-IS-1, distinct from EUR-IS-2 for U2. NVIDIA Vulkan 1.4.329, driver 595.112.13 versus 595.112.07. The machine exposed 64 CPUs. No local editor required.
 
 ## Matched serial delivery
@@ -28,4 +30,4 @@ Readiness took 546.99 s including 461.30 s engine staging. Serial retrieval of t
 
 The lease ran 2045.97 s through deletion. Estimated GPU and temporary disk cost USD 0.519341 or 0.001731 per unique frame including drills, startup and idle. U2 posted USD 0.305750. Different trial overhead prevents a direct production cost comparison. Existing private cache and request charges remain unallocated. The verified private archive contained 674 files. The provider list was empty and exact lookup returned 404. See [RunPod billing](https://docs.runpod.io/pods/pricing).
 
-U4 qualifies this single-provider pair for a supervised concurrency test. Staging and return time dominate this short edit. Keep a single warm worker as the default until U5 measures actual overlap and total cost.
+U4 qualifies this single-provider pair for a supervised concurrency test. Staging and return time dominate this short edit. U5 then [measured the pair](concurrent-delivery.md). A single warm worker stays the default.

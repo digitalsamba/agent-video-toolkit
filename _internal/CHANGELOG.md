@@ -8,13 +8,99 @@ All notable changes to Agent Video Toolkit (claude-code-video-toolkit before v0.
 
 ## Unreleased
 
+A cloned voice that runs offline on a Mac, one script that sets up Codex, Kiro, OpenCode or an MCP client, thumbnails
+judged at phone size, and Chinese and Japanese headlines in the concept explainer short. For people with Blender: a
+scene that stays open while you compare takes, hairstyles for fitted characters, offline review pages, and supervised
+cloud rendering of public Cycles scenes. Unreal Engine arrives as an experiment. Blender, Unreal and the cloud
+accounts are all optional, and nothing else in the toolkit needs them.
+
+### Check these when you upgrade
+
+No endpoint has to be deployed again and no new key is required. Seven things behave differently:
+
+- **`cutdown.py --brand NAME --subtitles FILE` changes the subtitle colours, in every mode.** The plate takes the brand's `bgDark` (or `background`, then `primary`), where it was near-black, and the text is white or the brand's `textDark`, whichever reads better. Pass `--subtitle-plate "#101014" --subtitle-color "#FFFFFF"` for the old look.
+- **`/thumbnail` no longer starts by generating a picture.** It starts from frames of your video and compares them with the title. Generated artwork is an optional last step.
+- **Timed walks move differently (Blender).** A right angle turn before or after a walk with a set duration takes a second and a half at most, where it took 30% of the walk's time, so the steps get the rest. Check the timing of an older shot before you render it again.
+- **`blender_render.py render` fails when it cannot read a clip for its flicker check.** A missing or short video used to be skipped or read as clean. `render_checks.json` now has `flicker_coverage`, with the frames and points measured in each shot.
+- **Fit a character again to get the corrected weights (Blender, experimental).** A fit could leave old arm weights on the body, lose small shares of weight at the neck and leave a grafted finger with less than a full share. A saved fit keeps those faults until `blender_render.py fit` runs on the original model.
+- **`voiceover.py --scene-dir DIR --concat FILE` exits with status 1 when joining the scenes fails.** It used to finish as a success. With `--json`, the top level `success` is false in that case.
+- **`qc.py --layout` can report collisions it missed before.** Text that runs into other text during a camera push is now found.
+
 ### Added
 
 - **Local voice cloning on Apple silicon.** `voiceover.py --provider mlx` uses downloaded Qwen3-TTS Base weights and a local recording for single takes or scene narration. See [setup](../docs/voiceover.md#local-voice-cloning-on-apple-silicon).
 
 - **`/thumbnail` starts with local footage.** Compare two or three candidates with titles, duration badges and neighbouring videos at 160 and 320 pixels using `tools/thumbnail_review.py`.
 
-- **`release_short.py` drafts the release notes too**: `highlights.md` holds the top of the notes from the same items as the video: the Short's link first (`--short-url`, or a placeholder to fill), a line for each candidate with who made it, and the Contributors section. Every release's notes link its Short.
+- **`release_short.py` drafts the release notes too**: `highlights.md` starts with the Short's link (`--short-url`, or a placeholder to fill), then up to eight headline candidates, credited when they came from outside the team, and a Contributors section. Edit it and add it to the published release yourself.
+
+- **`scripts/setup_agent.py` sets up Codex, Kiro, OpenCode or an MCP client.** `--detect` reports which agents and prerequisites are on the machine and installs nothing. `--dry-run` shows what would change, a file or skill that already exists is left alone until you pass `--force`, and `--reset --force` removes matching toolkit skills, the generated instruction block, or the named server entry in an OpenCode or MCP config with its tool permissions. Look at a reset with `--dry-run` first. The OpenCode setup denies submitting, cancelling and resuming jobs unless you pass `--allow-submit`. See [getting started](../docs/getting-started.md#optional-agent-setup-codex-kiro-opencode-mcp). By @AsharibAli (#313, #385).
+
+- **concept-explainer-short in Chinese, Japanese and other scripts.** `font` in `config.json` names a font for a script the default fonts lack, and `fontIndex` picks a face in a `.ttc` file. Chinese and Japanese headlines wrap by width, with punctuation kept on the right line. See [fonts and other scripts](../templates/concept-explainer-short/README.md#fonts-and-other-scripts). By @zengtianli (#545), picking up a proposal by @natthawutme-ai (#253).
+
+- **Burned subtitles in a brand's colours.** `cutdown.py --subtitles FILE --brand NAME` puts each line on the brand's dark ground, in white or the brand's dark text, whichever reads better. Colours that are hard to read together get a warning. By Peter Dreuw, @archandha (#335).
+
+- **`contact_sheet.py --frames 35,36,37` shows exact frames.** Pick decoded frame numbers to look at both sides of a cut.
+
+#### Blender (optional)
+
+- **Keep a scene open and compare takes (experimental).** `tools/blender_session.py` holds a checked scene in memory, so changing a pose, lens or light does not rebuild it. `tools/blender_experiment.py` renders the alternatives on one labelled sheet. Work is local by default. A rented RunPod GPU needs a budget and `--authorize-spend`, and stops at a set time. See [Blender studio](../docs/blender-cloud-studio.md).
+
+- **Give an agent a goal and a limit (experimental).** `tools/blender_review.py` sets the minutes, takes and money allowed, reserves each take and keeps the best one with the reason it was chosen. See the [review loop](../docs/blender/performance-review.md). `tools/blender_speech.py` aligns a short English recording to mouth poses on your machine.
+
+- **Compare renders in a browser, offline (experimental).** `blender_compare.py` plays two versions of a shot with a divider you drag, `blender_loupe.py` finds the largest change between two stills, and `blender_blind.py` hides which version is which and counts the choices. A pose or a short action can be saved as a page and [turned to any angle](../docs/blender/discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer). These pages contain your pictures or your mesh, so share them with the same care as the source.
+
+- **Hairstyles for a fitted character (experimental).** One call fits a short cut, curls, coils, a buzz cut, a bob, a fringe, loose hair, a ponytail, a braid, a bun or a headscarf, with new brows and an optional beard, moustache or stubble. Loose and tied lengths follow the head through a turn, and a check measures them against the skin and clothes. It is a Python helper to run inside Blender on a copy, and no shot spec setting covers it yet. See [the hairstyle guide](../docs/blender/discoveries/fitted-hairstyles.md).
+
+- **Clothes, faces and wrists on a fitted character (experimental).** Try [outfits in a still](../docs/blender/discoveries/fitted-wardrobe.md), hang a [skirt or apron round both legs](../docs/blender/discoveries/garment-sections.md), [measure a generated face](../docs/blender/discoveries/character-fit.md#read-a-generated-face) against its description and repaint skin and age marks. Two settings in the fit file ease common faults: `"blend_bare_wrist": true` in `hands`, and `"centre_gaze": true` in `face` for painted eyes that turn inward. The [character fit guide](../docs/blender/discoveries/character-fit.md) says what to look at before you film.
+
+- **Hands that hold a mug.** New checks measure finger contact, slip, clipping and sudden joint movement, between frames as well as on them. A [carry example](../examples/blender-studio/README.md#carry-a-mug-between-two-stands) takes a mug from one stand to another and proves its checks on two takes with planted faults.
+
+- **Walks from motion capture (experimental).** `lib/blender/recorded_walk.py` turns a clip recorded in a small room into a long straight walk with a stop. Every `walk` in `checks.json` now reports `steps_s`, so a scurry shows up as a number. See [a recorded walk](../docs/blender/discoveries/recorded-walk.md) for the licence of the clips used.
+
+- **Several portraits in one shot (experimental).** Place saved characters together with [their own timing](../docs/blender/discoveries/portrait-cast.md), hold [one camera distance](../docs/blender/discoveries/portrait-frame.md) across every version and put lettering or a [turning wire ornament](../docs/blender/discoveries/moving-type.md) behind them.
+
+- **Long Cycles renders that resume (experimental).** `blender_render.py batch` prepares a shot, checks every frame, resumes after an interruption and assembles the film. It runs on your own machine's CPU with no account. A spec with a picture or video on a screen, phone or card is not supported by `batch prepare` yet. `batch assemble --hold 2` holds poses for animation on twos and starts again at each cut. Start with the [quickstart](../docs/projects/cloud-rendering/QUICKSTART.md).
+
+- **Supervised cloud rendering for public Cycles scenes (experimental).** `batch submit` previews one SaladCloud worker offline with the most it can cost, and rents nothing until you approve that exact preview. An operator has to stay with the job and confirm the worker is gone. A film of 348 frames at 1080p took about 15 minutes at an estimated USD 0.61 of compute, with up to ten workers and a separate test harness; the command itself rents one. The machines belong to third parties who can read your files, so send public scenes only. Starts on Vast.ai are on hold, and unattended rendering is not part of this release. Read [what was accepted](../docs/projects/cloud-rendering/FINAL.md) before spending.
+
+#### Unreal Engine (optional, experimental)
+
+- **Direct a shot in Unreal Engine 5.9.** `tools/unreal_controller.py` keeps an installed editor open, changes cameras and lights from the command line and renders with Movie Render Queue. The example builds a speaker in Blender, brings it into Unreal, compares six cameras and renders a five second move. You need your own licensed editor. Start with the [Unreal studio guide](../docs/unreal-cloud-studio.md).
+
+- **Rent a GPU for an Unreal shot.** `tools/unreal_cloud.py quote` reads the current RunPod price and rents nothing. `start` needs a budget, a price ceiling and `--authorize-spend`, and takes a private copy of the editor that you prepare first. Saved takes can be reopened on another worker. RunPod Secure is the only provider that passed the graphics checks.
+
+- **Bring in trees, wind and a cloaked walker.** Helpers place scanned plants with wind that shows in the render, carry cloth simulated in Blender on bones and settle a walk on uneven ground. The helpers ship, and the scenes they were made for do not: those used private scripts and licensed trees. The notes give the time and estimated cost of each rental: an [oak wood in 4K](../docs/unreal/discoveries/oak-wood.md) and a [cloaked walker](../docs/unreal/discoveries/cloaked-walker.md).
+
+#### Storage
+
+- **See what fills the disk, and archive it safely (experimental).** `tools/studio_storage.py` finds large project and scratch folders across git worktrees, archives private work and compares a restored copy with the original before you retire anything. Removing duplicate Unreal frames takes a dry run and your approval of that list. See [local studio storage](../docs/studio-storage.md).
+
+### Changed
+
+- **Mugs, sips and sleeves in the kitchen (Blender, experimental).** A mug stays in place as it changes hands, keeps clear of the chest and shirt, and meets the lower lip without crossing the face. `"skin_smooth"` on a fitted cast member reduces a sleeve that stretches; it is off by default.
+
+- **The official Remotion skills match upstream v4.0.551.**
+
+### Docs
+
+- **What each experiment taught, beside the tool it belongs to.** The [Blender index](../docs/blender.md#the-pages) and the [Unreal guide](../docs/unreal-cloud-studio.md#where-to-start) list pages by the problem you have, with measurements and the attempts that failed. [Whole session costs](../docs/blender/benchmarks/workloads.md) compare a Mac with rented GPUs, counting startup and failed starts.
+
+- **Joining supplied clips to a rendered film.** The `ffmpeg` skill says how to match colour range and tags before a join that copies, since a mismatch gives no warning. [Sound effects](../docs/qc.md#sound-effects-on-generated-movement) adds footsteps for a 3D walk.
+
+- **The easybrandkit add-on has a new address,** reported by its maintainer @EminBudak (#321).
+
+### Fixed
+
+- **A voice clone survives a failed upload.** `qwen3_tts.py` sends a recording of up to 3 MB inside the request when it cannot be uploaded, and no longer says it went to a public host when it did not. By @atabozkurtyunus-ops (#456).
+
+- **YouTube descriptions keep their accents on Windows.** `youtube_upload.py` reads description files as UTF-8, whatever the system's code page. By @atabozkurtyunus-ops (#456).
+
+- **`qc.py --layout` follows text through a camera push,** and no longer reports Chinese, Japanese or Korean rows set at line height 1 as overlapping. By @zengtianli (#544).
+
+- **`release_short.py` shows a contributor with no public name by handle,** not by the name in their commits.
+
+- **Blender says when it has no Metal device.** On a Mac session without GPU access, the failure now names the cause.
 
 ---
 

@@ -2,6 +2,8 @@
 
 ![Three frames from Movie Render Queue](arc.jpg)
 
+**Experimental.** Read [what it can do, what you need and what it costs](../../docs/unreal-cloud-studio.md) first. Local steps cost nothing and rent nothing. The cloud steps spend money.
+
 These are local Unreal 5.9 frames. The camera moves and the speaker stays put. See the [measurements and failed attempts](../../docs/unreal/discoveries/metal-stage.md). Everything needed to author the geometry is here. Obtain your own licensed editor separately.
 
 For cloud-only use, go to [private staging](#stage-the-pinned-private-editor), then [render the cloud example](#render-and-recover-the-cloud-stage). The Mac needs no local editor for these steps.
@@ -123,7 +125,7 @@ uv run tools/unreal_smoke.py --out scratch/first-editor --max-seconds 600
 
 Inspect reference.png and green.png alongside report.json in the output directory. Confirm a change in the key light on the same object. The report records both image hashes, mean green minus red change, startup, capture and total times. A shift above ten code values and one editor PID are required. The supervisor stops on completion or error. Its runtime limit only covers the editor. Set a separate provider deadline before any lease. On failure keep supervisor.log and stage/Saved/Studio private. Check the actual graphics adapter separately. Read the [image investigation](../../docs/unreal/discoveries/epic-images.md) before attempting a remote run.
 
-To prepare the test without transferring a checkout, use a clean trusted revision and a new ZIP path. The nine explicit inputs include the primitive scene and controller. Review the files before transfer. Verify the printed SHA256 at the destination before extracting into a new private directory. The host still needs Python, Pillow and its own licensed editor.
+To prepare the test without transferring a checkout, use a clean trusted revision and a new ZIP path. The explicit inputs include the primitive scene and controller. Review the files before transfer. Verify the printed SHA256 at the destination before extracting into a new private directory. The host still needs Python, Pillow and its own licensed editor.
 
 ```sh
 uv run tools/unreal_smoke.py --bundle scratch/editor-check.zip
@@ -146,7 +148,7 @@ A repeat checks existing hashes and skips unchanged writes. The manifest is writ
 
 ## Prepare a movie worker without a checkout
 
-Run the following on the laptop in a trusted checkout. Use a fresh filename. The ZIP contains 18 explicit toolkit inputs including the editor scripts, camera experiments, snapshot tools, example scenes and both image helpers. It includes no editor, FBX, user project or credentials. For the speaker, [export Product.fbx](#bring-in-the-speaker) separately using Blender. Record the ZIP hash from the JSON response and the FBX hash with `shasum -a 256 Product.fbx`.
+Run the following on the laptop in a trusted checkout. Use a fresh filename. The ZIP contains an explicit list of toolkit files including the editor scripts, camera experiments, snapshot tools, example scenes and both image helpers. It includes no editor, FBX, user project or credentials. For the speaker, [export Product.fbx](#bring-in-the-speaker) separately using Blender. Record the ZIP hash from the JSON response and the FBX hash with `shasum -a 256 Product.fbx`.
 
 ```sh
 uv run tools/unreal_smoke.py --worker-bundle scratch/movie-worker.zip
@@ -166,7 +168,7 @@ These commands are for an authorised operator on **separate disposable Linux hos
 
 ### Set up a private transfer
 
-Link the operator's GitHub and Epic accounts using [Epic's guide](https://www.unrealengine.com/en-US/ue-on-github). Accept the invitation and confirm that the operator can open EpicGames/UnrealEngine. Review the [licence notes](../../docs/unreal-cloud-studio.md) and [Runpod storage costs](https://docs.runpod.io/storage/globalvolume/overview). Never use a public or team-wide mount for restricted files.
+Link the operator's GitHub and Epic accounts using [Epic's guide](https://www.unrealengine.com/en-US/ue-on-github). Accept the invitation and confirm that the operator can open EpicGames/UnrealEngine. Review the [licence notes](../../docs/unreal-cloud-studio.md#licence-and-release-boundary) and [Runpod storage costs](https://docs.runpod.io/storage/globalvolume/overview). Never use a public or team-wide mount for restricted files.
 
 In the Runpod console, create a private global volume or use an existing approved one. Mount it at /vault. The first 100 GB allowance is shared across the account. Allow at least 25.23 GB for this image plus request charges and any other data. Keep the Pod container disk separate. The volume survives Pod deletion and storage and request charges can continue. Agree when to remove it.
 
@@ -340,7 +342,7 @@ uv run tools/unreal_benchmark.py compare-arc "$MOVIE" "$REPLAY"
 
 ## Compare two Beacon performances
 
-[Beacon](performer.py) is an original mechanical character built with Blender primitives. The feet stay planted. A blink and turn precede a wave. A second reading delays the arm and mouth by 20 frames. Both use a single skeletal mesh, a single ten second action and a locked camera. This tests a rigid jointed character. For a separate local moving-root trial see [four steps and a touch](../../docs/unreal/discoveries/step-contact.md). For independent pupils, a glance into the lens and a 240 Hz hand check see [A moment of doubt](../../docs/unreal/discoveries/focus.md). For a silent listener and a local first viewing with sound, see [When does the listener understand?](../../docs/unreal/discoveries/listening.md). For a local timed line, use the [speech cue handoff](../../docs/unreal/discoveries/step-speech.md). Retargeting and human gait remain open.
+[Beacon](performer.py) is an original mechanical character built with Blender primitives. The feet stay planted. A blink and turn precede a wave. A second reading delays the arm and mouth by 20 frames. Both use a single skeletal mesh, a single ten second action and a locked camera. This tests a rigid jointed character. For a separate local moving-root trial see [four steps and a touch](../../docs/unreal/discoveries/step-contact.md). For independent pupils, a glance into the lens and a 240 Hz hand check see [A moment of doubt](../../docs/unreal/discoveries/focus.md). For a silent listener and a local first viewing with sound, see [When does the listener understand?](../../docs/unreal/discoveries/listening.md). For a local timed line, use the [speech cue handoff](../../docs/unreal/discoveries/step-speech.md). Retargeting remains open. A person's walk was tried separately in [a recorded walk](../../docs/blender/discoveries/recorded-walk.md).
 
 Use a new private directory and Blender 5.3. The export writes Beacon.blend, Beacon.fbx and source.json with the material palette and joint positions. Preserve all three separately. Use the actual path to your Blender binary.
 
@@ -387,7 +389,7 @@ This experimental path runs a **disposable replay session**. It needs the toolki
 
 1. Complete [private staging](#stage-the-pinned-private-editor) once. Use the same licensed 5.9.0 build and an operator-only global volume. The worker expects the verified image in /vault/epic-DIGEST and a [replicated snapshot](#copy-a-saved-take-to-private-storage) in /vault/studio-takes. Keep the approved volume ID, original 64-character snapshot ID and saved Arc name in private records.
 2. Run quote and pods from the toolkit root. Confirm current pricing, availability, volume charges, account scope, approval and remaining budget. The provider chooses among eligible locations. Repeat --data-center with IDs from quote on both quote and start to restrict placement. Confirm storage residency separately. The Pod gets access to the entire volume. Use a dedicated volume.
-3. Set VOLUME and TAKE locally. The commands below illustrate an approved 30 minute session at up to $0.89 per GPU hour. Replace all three limits with agreed amounts. Start blocks through readiness and emits progress on stderr. Run the subsequent commands only after success.
+3. Set VOLUME and TAKE locally. The commands below illustrate an approved 30 minute session at up to $0.89 per GPU hour. Replace all three limits with agreed amounts. A lease runs from 900 to 3600 seconds and the idle limit from 60 to 900. Start blocks through readiness and emits progress on stderr. Run the subsequent commands only after success.
 
 ```sh
 uv run tools/unreal_cloud.py quote --max-seconds 1800

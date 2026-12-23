@@ -1,5 +1,7 @@
 # Rain Check
 
+> **Later versions.** [After the Storm](after-the-storm.md), [Last Orders](last-orders.md) and [Shelter](shelter.md) rework this set. The final charge was USD 0.618280.
+
 19 December 2026. U10 production study based on 1ccebac. The film, source, native map, sequences, receipts and encoded clips remain private. See the [release checklist](../../projects/unreal-rendering/RELEASE.md) and [handoff](../../projects/unreal-rendering/HANDOFF.md).
 
 ## The edit

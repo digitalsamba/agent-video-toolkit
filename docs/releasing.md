@@ -7,6 +7,7 @@ second half works for any project with a git history: `tools/release_short.py` r
 
 1. **Read what shipped.** `git log vPREV..main --no-merges --format=%s`. Each first line becomes a bullet on the
    release page, so a line that reads oddly there is fixed in the Highlights, not by rewriting history.
+   Compare the list with `Unreleased` in the changelog too: before v0.33.0 it held three entries for 393 commits.
 2. **Check the agent skill.** Read `skills/video-toolkit/SKILL.md` against that list: anything an agent outside
    Claude Code now needs (a new tool, a changed default) is added before the release, not after.
 3. **The release pull request** touches these four files, and a doc or skill line only when the release itself needs one:

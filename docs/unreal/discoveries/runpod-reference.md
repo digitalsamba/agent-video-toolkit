@@ -1,5 +1,7 @@
 # A private Linux reference for three camera setups
 
+> **Final charge.** The trial posted USD 0.305750.
+
 18 December 2026. U2 on 7f6dbe7 plus the worker files pinned in the [measurement record](../../projects/unreal-rendering/benchmarks/results/runpod-u2.json). [Reproduction and teardown](../../projects/unreal-rendering/benchmarks/reference.md). One supervised RunPod Secure lease in EUR-IS-2, Ubuntu amd64, offscreen Vulkan, one 24 GB RTX 4090, 450 W limit, driver 595.112.07, private Unreal 5.9.0 build 61469031. Results apply to this primitive scene only.
 
 ## Experiment

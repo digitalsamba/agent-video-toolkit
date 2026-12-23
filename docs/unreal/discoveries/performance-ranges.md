@@ -1,5 +1,7 @@
 # Cut several shots from one performance
 
+> **Update.** Longer imported actions now run on a rented worker through the [dialogue command](dialogue-cloud.md).
+
 Local Mac trial on Unreal 5.9.0, Metal and Blender 5.3.0. Based on 0de3aa0 with the local sequence changes. The earlier [timed mouth test](step-speech.md) covered a single five-second shot. This test asks whether different cameras can address a longer action without shifting a blink or a line.
 
 ## Two clocks

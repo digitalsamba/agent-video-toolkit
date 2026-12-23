@@ -1,6 +1,6 @@
 # Cloud rendering status
 
-**Supervised core complete, 18 December 2026.** See [final report](FINAL.md), [release evidence](RELEASE.md) and D75. The unattended milestone remains deferred.
+**Supervised core complete, 18 December 2026.** See [final report](FINAL.md), [release evidence](RELEASE.md) and D75. The unattended milestone remains deferred. Users start at the [quickstart](QUICKSTART.md) or [which path for a slow render](../../blender-cloud-studio.md#which-path-for-a-slow-render). The other files here are the project's own record, with its [dated changes](CHANGELOG.md).
 
 | DONE | IN_PROGRESS | READY | TODO | BLOCKED | DEFERRED | REVIEW |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

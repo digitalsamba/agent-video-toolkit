@@ -1,5 +1,7 @@
 # Two readings of a wave
 
+> **Update.** Moving feet, a timed touch and a second host are covered by [four steps and a touch](step-contact.md) and the [managed step](managed-step.md).
+
 15 December 2026. Based on dbec159 with the Beacon changes. Test an original Blender action on a mechanical rig with a locked Unreal camera. Follow the [walkthrough](../../../examples/unreal-studio/README.md#compare-two-beacon-performances). The earlier [static product trial](speaker-leases.md) could not establish whether bones, timing or expressions survived import.
 
 ## Source and comparison
