@@ -136,8 +136,8 @@ panel down the back, worst once the figure stood still. Eight versions on the sa
 - **Cut the folds into the rest shape.** Push the cone out and in round the neck by a cosine before simulating: nothing
   for the first 6 cm below the collar, full depth 20 cm further down, spacing a little uneven. Fade it out over the last
   14% before each front edge, or the edge breaks into points.
-- **Then stiffer cloth holds them.** The solver bends the cloth back toward its rest shape. When that shape is smooth,
-  stiffness flattens it. When it has folds, stiffness keeps them. Softer cloth was the wrong first guess.
+- **Try stiffer cloth with them, not softer.** The set that worked was deep gathers with a bending of 12. A likely
+  reason is that the cloth is bent back toward its rest shape, which now has the folds in it. That was not tested alone.
 - **What this does not separate.** Depth, number, stiffness and a lighter wind changed together between rows, on one
   body and one walk. The last row had no frame with more than 0.5% of the cloth inside the body.
 - **Judge it standing, bent by its bones.** The first pick looked right in the raw simulation and flat once it was

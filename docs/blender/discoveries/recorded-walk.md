@@ -102,8 +102,8 @@ pass. A faster start and build account for another 248 s of the difference.
 - **An HD pass does not clear the light in the 4K pass.** The leaves did not move the same way in both. In the 4K
   the brightness of the upper left dropped by a quarter in half a second as a gap in the leaves closed. The HD pass had
   no such change there. It looks like leaves crossing the sun, so it stayed.
-  A second 4K pass on another rental, with the same settings, dipped on the same three frames. So the wind seems to
-  repeat for the same settings and not between sizes or sample counts. Run the frame-to-frame check on the
+  A second 4K pass on another rental, with the same settings, dipped on the same three frames, so for this shot the
+  4K light repeated. Why the HD pass differed was not looked into. Run the frame-to-frame check on the
   final file as well, and look at what moved before calling it a fault.
 - **A refused rental can be tried again, once it is known to be refused.** Seconds after a successful
   quote, the first request returned HTTP 400. The receipt read rejected with nothing reserved and the account listed no machines, and the
