@@ -289,7 +289,7 @@ These tools run on a cloud GPU account of your own. Use `--cloud modal` (recomme
 
 See [docs/modal-setup.md](modal-setup.md) and [docs/runpod-setup.md](runpod-setup.md) for details.
 
-**Blender frames on rented GPUs (experimental):** `blender_render.py batch` prepares, renders and resumes Cycles jobs on your own machine with no account. Rented workers are for supervised rendering of approved public scenes only, and new Vast.ai starts are on hold. Start with the [quickstart](projects/cloud-rendering/QUICKSTART.md).
+**Blender frames on rented GPUs (experimental):** `blender_render.py batch` prepares, renders and resumes Cycles jobs on your own machine with no account. Rented workers are for supervised rendering of approved public scenes only, on SaladCloud. Do not start Vast.ai workers: that route has not passed a live test, and the command does not refuse `"provider": "vast"`, so check the request file. Start with the [quickstart](projects/cloud-rendering/QUICKSTART.md).
 
 ## Project Structure
 

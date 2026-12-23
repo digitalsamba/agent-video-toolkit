@@ -3,14 +3,14 @@
 Generate speech using Qwen3-TTS (via cloud GPU).
 
 Supports built-in speakers with emotion control and voice cloning from reference audio.
-Cloud providers: RunPod (default), Modal.
+Cloud providers: Modal (default), RunPod.
 
 Usage:
-    # Built-in speaker (RunPod, default)
+    # Built-in speaker (Modal, the default)
     uv run tools/qwen3_tts.py --text "Hello world" --speaker Ryan --output hello.mp3
 
-    # Using Modal instead of RunPod
-    uv run tools/qwen3_tts.py --text "Hello world" --cloud modal --output hello.mp3
+    # Using RunPod instead
+    uv run tools/qwen3_tts.py --text "Hello world" --cloud runpod --output hello.mp3
 
     # With tone preset
     uv run tools/qwen3_tts.py --text "Hello world" --tone warm --output hello.mp3
@@ -758,11 +758,11 @@ def parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Built-in speaker (RunPod, default)
+  # Built-in speaker (Modal, the default)
   uv run tools/qwen3_tts.py --text "Hello world" --speaker Ryan --output hello.mp3
 
-  # Using Modal instead
-  uv run tools/qwen3_tts.py --text "Hello world" --cloud modal --output hello.mp3
+  # Using RunPod instead
+  uv run tools/qwen3_tts.py --text "Hello world" --cloud runpod --output hello.mp3
 
   # With emotion control
   uv run tools/qwen3_tts.py --text "Great news!" --instruct "Speak enthusiastically" --output excited.mp3

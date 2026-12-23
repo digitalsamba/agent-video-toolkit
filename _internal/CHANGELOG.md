@@ -16,11 +16,12 @@ accounts are all optional, and nothing else in the toolkit needs them.
 
 ### Check these when you upgrade
 
-No endpoint has to be deployed again and no new key is required. Seven things behave differently:
+No endpoint has to be deployed again and no new key is required. Eight things behave differently:
 
 - **`cutdown.py --brand NAME --subtitles FILE` changes the subtitle colours, in every mode.** The plate takes the brand's `bgDark` (or `background`, then `primary`), where it was near-black, and the text is white or the brand's `textDark`, whichever reads better. Pass `--subtitle-plate "#101014" --subtitle-color "#FFFFFF"` for the old look.
 - **`/thumbnail` no longer starts by generating a picture.** It starts from frames of your video and compares them with the title. Generated artwork is an optional last step.
 - **Timed walks move differently (Blender).** A right angle turn before or after a walk with a set duration takes a second and a half at most, where it took 30% of the walk's time, so the steps get the rest. Check the timing of an older shot before you render it again.
+- **Kitchen shots with a mug move differently (Blender, experimental).** The pickup, the sip and the put-down take new hand paths, with no setting for the old ones. Run `check` on an older shot and look at it before you render it again.
 - **`blender_render.py render` fails when it cannot read a clip for its flicker check.** A missing or short video used to be skipped or read as clean. `render_checks.json` now has `flicker_coverage`, with the frames and points measured in each shot.
 - **Fit a character again to get the corrected weights (Blender, experimental).** A fit could leave old arm weights on the body, lose small shares of weight at the neck and leave a grafted finger with less than a full share. A saved fit keeps those faults until `blender_render.py fit` runs on the original model.
 - **`voiceover.py --scene-dir DIR --concat FILE` exits with status 1 when joining the scenes fails.** It used to finish as a success. With `--json`, the top level `success` is false in that case.
@@ -62,7 +63,7 @@ No endpoint has to be deployed again and no new key is required. Seven things be
 
 - **Long Cycles renders that resume (experimental).** `blender_render.py batch` prepares a shot, checks every frame, resumes after an interruption and assembles the film. It runs on your own machine's CPU with no account. A spec with a picture or video on a screen, phone or card is not supported by `batch prepare` yet. `batch assemble --hold 2` holds poses for animation on twos and starts again at each cut. Start with the [quickstart](../docs/projects/cloud-rendering/QUICKSTART.md).
 
-- **Supervised cloud rendering for public Cycles scenes (experimental).** `batch submit` previews one SaladCloud worker offline with the most it can cost, and rents nothing until you approve that exact preview. An operator has to stay with the job and confirm the worker is gone. A film of 348 frames at 1080p took about 15 minutes at an estimated USD 0.61 of compute, with up to ten workers and a separate test harness; the command itself rents one. The machines belong to third parties who can read your files, so send public scenes only. Starts on Vast.ai are on hold, and unattended rendering is not part of this release. Read [what was accepted](../docs/projects/cloud-rendering/FINAL.md) before spending.
+- **Supervised cloud rendering for public Cycles scenes (experimental).** `batch submit` previews one SaladCloud worker offline with the amount it would hold against your budget. That is an estimate and not a cap on the bill: a worker that is slow to stop can cost more. It rents nothing until you approve that exact preview. An operator has to stay with the job and confirm the worker is gone. A film of 348 frames at 1080p took about 15 minutes at an estimated USD 0.61 of compute, with up to ten workers and a separate test harness; the command itself rents one. The machines belong to third parties who can read your files, so send public scenes only. Do not start Vast.ai workers: that route has not passed a live test, and the command does not refuse `"provider": "vast"`, so check the request file. Unattended rendering is not part of this release. Read [what was accepted](../docs/projects/cloud-rendering/FINAL.md) before spending.
 
 #### Unreal Engine (optional, experimental)
 

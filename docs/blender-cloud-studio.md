@@ -11,7 +11,7 @@ with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-s
 | Trying poses, lenses and light | A [local session](#operating-the-first-version), `blender_session.py start`. Cycles on four CPU threads, so use it for stills and short ranges | PNG files |
 | Cycles frames that must resume after a stop | [Local batch](projects/cloud-rendering/QUICKSTART.md), `blender_render.py batch`. Cycles on four CPU threads, so it is slow | Checked frames, then a film with sound |
 | Private, and too slow here | [One RunPod Secure Pod over SSH](#runpod-rehearsal-and-limits), `blender_session.py start --cloud runpod` | PNG files copied back. You join them and add the sound |
-| Approved for the public, Cycles, each frame independent | [One supervised marketplace worker](projects/cloud-rendering/OPERATIONS.md#submit-one-supervised-public-worker), `batch submit`, on SaladCloud. Someone stays with it to the end. Vast.ai starts are on hold, and unattended use is deferred | Checked frames, then a film |
+| Approved for the public, Cycles, each frame independent | [One supervised marketplace worker](projects/cloud-rendering/OPERATIONS.md#submit-one-supervised-public-worker), `batch submit`, on SaladCloud. Someone stays with it to the end. Do not start Vast.ai workers: that route has not passed a live test, and the command does not refuse `"provider": "vast"`, so check the request file. Unattended use is deferred | Checked frames, then a film |
 
 Marketplace hosts can read your files, so send no private scene there. For a few frames a rented GPU often loses to
 your own machine once startup is counted. Compare [whole sessions](blender/benchmarks/workloads.md) first.

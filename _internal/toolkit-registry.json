@@ -1419,7 +1419,7 @@
       "usage": "uv run tools/blender_render.py check spec.json && uv run tools/blender_render.py render spec.json [--clips --alpha --to projects/NAME/public/blender]",
       "status": "beta",
       "options": {
-        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit previews one supervised marketplace worker, and with --approve-start rents it and uploads the scene (approved public scenes only, Vast.ai starts on hold)",
+        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit previews one supervised marketplace worker, and with --approve-start rents it and uploads the scene (approved public scenes only, do not start Vast.ai: untested live, and not refused by the command)",
         "doctor": "Find Blender, ffmpeg and Pillow, and time a test render on this machine (s/frame and minutes for the spec)",
         "check": "Build, verify shots, measure exposure, write stills + contact_sheet.png (exit 1 on a failed check, 2 on a spec error)",
         "render": "Check, then render the film with sound",
