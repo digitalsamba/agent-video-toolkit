@@ -79,6 +79,11 @@ class RecordedWalkTests(unittest.TestCase):
         places[:, 1] = places[:, 0] + [0, -0.25, -0.75]               # an ankle carried along, never stepping
         with self.assertRaises(ValueError):
             rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 1)
+        places = np.stack([hip, hip + np.c_[np.zeros(n), -swing, -np.full(n, 0.75)]], 1)
+        places[1::32, 1, 1] += 0.125                                  # one bad frame beside the top of each reach
+        places[2::32, 1, 1] = places[2::32, 0, 1] - 0.25
+        parts = rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 6)
+        self.assertGreater(min(len(path) for path, _turn in parts), 30)
         places = np.repeat(np.c_[np.zeros(900), -np.arange(900) / 60, np.full(900, 0.9)][:, None], 2, 1)
         places[:, 1] += [0, -0.25, -0.75]                             # the same where sums are not exact
         with self.assertRaises(ValueError):

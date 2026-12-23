@@ -111,8 +111,9 @@ def strides(places, turns, pelvis, ankle, fps, count, speed=(0.0, 9.0), longest=
     reach = []
     for i in range(near, len(ahead) - near):
         if ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max():
-            # (a new reach only if the foot swung back since the last: level or shaky frames at the top are one)
-            if not reach or ahead[reach[-1]:i].min() < ahead[i] - 0.1:
+            # (a new reach only if there was time for a stride and the foot swung back since the last: level or
+            # shaky frames at the top are one)
+            if not reach or (i - reach[-1] > near and ahead[reach[-1]:i].min() < ahead[i] - 0.1):
                 reach.append(i)
     found = []
     for a, b in zip(reach, reach[1:]):
