@@ -128,7 +128,13 @@ See [A recorded walk](../../blender/discoveries/recorded-walk.md). Bending toes 
 
 DELIVERED. The U20 shot again with the U21 walk and the foreground log moved out of the way. USD 2 ceiling and at most two sessions, one used.
 
-See [In Unreal](../../blender/discoveries/recorded-walk.md#in-unreal). A cloak that hangs softly at rest, wool fibre, steadier sun shafts and sound remain open.
+See [In Unreal](../../blender/discoveries/recorded-walk.md#in-unreal). Wool fibre and steadier sun shafts remain open.
+
+## U23  A cloak that hangs like wool
+
+DELIVERED. The U22 shot with a gathered cloak and forest sound. USD 1 ceiling, one session.
+
+See [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops). Wool fibre, a finer sleeve and steadier sun shafts remain open.
 
 ## Season One
 

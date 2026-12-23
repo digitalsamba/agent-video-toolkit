@@ -35,7 +35,9 @@ built the armature from them, keyed it and exported an ordinary skeletal FBX.
 This was for a cloak of 6,270 points over 300 frames, with the four fits running side by side on a laptop.
 The shot itself used an earlier, slower version of the same fit, which is why its error above is slightly lower. Below about 700 bones the folds went soft. The shot used 703:
 at 1,595 the brooch, which rides one point of the cloth, came off the shoulder and more of the clothes showed
-through. Look at the cloth as well as the number. Only 703 bones have been tried inside Unreal.
+through. Look at the cloth as well as the number. A later cloak with [gathers](../../blender/cloth.md#folds-that-stay-when-the-figure-stops)
+ran in Unreal on 1,595 bones with no trouble, 2.2 mm off its simulation on average, from a 48 MB file. Its brooch stayed on
+and fewer body faces showed through than before.
 
 ## What went wrong, and the fix
 
@@ -52,10 +54,13 @@ through. Look at the cloth as well as the number. Only 703 bones have been tried
    in the simulation can close. Pushing the clothes in was not enough. Deleting the body faces that the shot's camera
    could see just in front of the cloth removed the rest, and drawing the body from both sides closed the pinholes
    that left. This suits one camera only.
-4. **Bone names change.** Unreal turns `foot.L` into `foot_L`. Asking for the old name returns zeros, not an error.
-5. **The preview hid the ground.** The walk was planted on a flat floor. `lib/blender/ground.py` settles the feet and
+4. **A pale line down a deep fold.** Seen a day later, on the cloak with gathers. The steep side of a crease caught the
+   sky at a glancing angle. The wool had a specular of 0.15 and a roughness of 0.94. Setting them to 0 and 1 removed the
+   line, and the colour came out richer. Check cloth in a 4K still, zoomed in, before the full pass.
+5. **Bone names change.** Unreal turns `foot.L` into `foot_L`. Asking for the old name returns zeros, not an error.
+6. **The preview hid the ground.** The walk was planted on a flat floor. `lib/blender/ground.py` settles the feet and
    body onto uneven ground after the walk and before a hand is solved onto anything.
-6. **The opening of the cloak belongs over the reaching arm.** With the opening at the front, the arm dragged the
+7. **The opening of the cloak belongs over the reaching arm.** With the opening at the front, the arm dragged the
    whole cloth. Turned 80 degrees toward that shoulder, the arm came out cleanly.
 
 ## Time and cost

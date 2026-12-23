@@ -1,6 +1,8 @@
 # Unreal offline rendering, 23 December 2026
 
-U22 DELIVERED. The [recorded walk](../../blender/discoveries/recorded-walk.md#in-unreal) is rendered in the oak wood in 4K. One 28 minute rental, estimated USD 0.42 of an approved USD 2. Playback review by the owner remains open.
+U23 DELIVERED. A cloak that keeps its folds at rest, and sound, on the U22 shot. [Folds that stay](../../blender/cloth.md#folds-that-stay-when-the-figure-stops) has the cut and the stiffness that worked. One 38 minute rental, estimated USD 0.57 of an approved USD 1. The owner's review of the picture and the sound remains open.
+
+U22 DELIVERED. The [recorded walk](../../blender/discoveries/recorded-walk.md#in-unreal) is rendered in the oak wood in 4K. One 28 minute rental, estimated USD 0.42 of an approved USD 2. The owner liked it and asked for U23.
 
 U21 DONE offline. [A recorded walk](../../blender/discoveries/recorded-walk.md) replaces the stunted U20 walk, with a real stop at the stone and the cloak simulated again. Built and previewed in local Blender with no GPU spend. Clearly better side by side. U22 rendered it in Unreal.
 
