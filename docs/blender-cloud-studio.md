@@ -48,7 +48,7 @@ mode of a session would then use. The other modes set their own width and sample
 | Time | 60 to 14400 seconds, 1000 frames a request | 600 seconds at most, approval valid for up to an hour |
 | Money | `--budget-usd`, `--project-budget-usd`, `--max-hourly-usd` and `--authorize-spend` | A preview first, then `--approve-start` with its digest |
 | Blender | The Pod must match your local version | The job must match the pinned version and build |
-| Assets outside the `.blend` | `.blend .png .jpg .jpeg .exr .hdr .webp .mp4` | Those, plus `.tif .tiff .ttf .otf .abc .vdb .mdd .pc2 .bphys .obj .ply .stl` |
+| Assets outside the `.blend` | `.blend .png .jpg .jpeg .exr .hdr .webp .mp4` | Those except `.mp4`, plus `.tif .tiff .ttf .otf .abc .vdb .mdd .pc2 .bphys .obj .ply .stl` |
 | Refused | Image sequences, tiled (UDIM) images, symbolic links, absolute paths, anything above the scene's folder | The same, plus movie textures, embedded scripts, unbaked simulation |
 
 **Moving pictures on a Pod.** A texture that is an MP4 travels with the scene: keep it beside the `.blend`, because Blender does not
@@ -71,7 +71,8 @@ blender -b --factory-startup path/to/out/delivery.blend --python-exit-code 1 --p
 ```
 
 For a batch, pass the copy to [`batch package`](projects/cloud-rendering/OPERATIONS.md#authored-cycles-scenes) with a `shots` list in the config.
-That film has no sound. A scene that plays a video on a screen stays on your own machine.
+That film has no sound. A batch refuses a scene that plays a video. For a session, copy the
+MP4 beside the `.blend`, point the image at it and save.
 
 ## What success means
 

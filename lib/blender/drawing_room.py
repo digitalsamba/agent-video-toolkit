@@ -819,8 +819,8 @@ class DrawingRoom(Fireside):
             return
         r, S = self.root, self.tree_shape
         rows = [int(c) for c in cfg.get("rows") or face_rows(total)]
-        if sum(rows) != total:
-            raise ValueError(f'"faces" has {total} baubles and "rows" adds up to {sum(rows)}')
+        if min(rows) < 1 or sum(rows) != total:
+            raise ValueError(f'"faces" has {total} baubles, and "rows" is {rows}: at least one in each row, and {total} in all')
         at = cfg.get("at")
         step = float(cfg.get("step", 0.5))
         z_top, z_low = S["top"] - 0.62, S["z0"] + 0.42
@@ -853,7 +853,7 @@ class DrawingRoom(Fireside):
                 self._disc("face_picture", FACE_R, m, root, (0, 0.0, 0))
                 label = (who or {}).get("label") or (str(last) if who is None else "")
                 if label:
-                    size = min(0.03, (room - 0.03) / (len(label) * 0.62))
+                    size = max(0.005, min(0.03, (room - 0.03) / (len(label) * 0.62)))
                     box("face_tag", (min(room, len(label) * size * 0.62 + 0.04), 0.004, size * 1.7), tag_m, root, (0, -0.002, -FACE_R - 0.05))
                     text("face_label", label, size, ink, root, (0, -0.0045, -FACE_R - 0.05), (R(90), 0, 0))
                 row.append((root, m))

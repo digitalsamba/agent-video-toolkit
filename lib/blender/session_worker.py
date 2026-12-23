@@ -276,7 +276,9 @@ if __name__ == "__main__":
             peak_mib=memory(),
             frames=[scene.frame_start, scene.frame_end],
             dependencies=dependencies(),
-            sequences=sorted(i.name for i in bpy.data.images if i.source in {"SEQUENCE", "TILED"}),
+            sequences=sorted(
+                i.name for i in [*bpy.data.images, *bpy.data.movieclips] if i.source in {"SEQUENCE", "TILED"}
+            ),
             controls=[
                 o.name for o in scene.objects if o.type in ("CAMERA", "LIGHT") or o.name.endswith("_neck")
             ],

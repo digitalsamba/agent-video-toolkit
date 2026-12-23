@@ -311,7 +311,8 @@ def serve(args, folder):
         stack.callback(worker.close)
         info = worker.start()
         if args.cloud != "local" and info.get("sequences"):
-            raise ValueError("Only the first file of an image sequence would be sent. Make it a video first: "
+            raise ValueError("Image sequences and tiled (UDIM) images are not sent whole. Make a sequence a video, "
+                             "and bake tiles to one image: "
                              + ", ".join(info["sequences"][:5]))
         sync = clock()
         files = assets(scene, info["dependencies"], args.cloud != "local")
