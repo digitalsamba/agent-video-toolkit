@@ -114,8 +114,16 @@ Supervised HD reference qualified on two RunPod Secure hosts. [U5 measurements](
 - [x] [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) records measurements, failures and limits.
 - [x] Compared bones inside Unreal with Blender. Checked every frame of the final clip for jumps.
 - [x] Rental deleted, stored copies removed and the native scene saved privately.
-- [ ] Watch the shot at playback speed.
+- [x] Watched by the owner. The walk read as stunted, so U21 replaced it.
 - [ ] Reconcile the bill.
+
+## U21 A recorded walk
+
+- [x] [A recorded walk](../../blender/discoveries/recorded-walk.md) records the cause, measurements, failures and limits.
+- [x] The capture's licence allows commercial use with a credit. Credit the dataset wherever the walk is shown.
+- [x] The owner compared both walks and chose the recording.
+- [ ] Watch the preview with the stop, the stone and the cloak.
+- [ ] Render in Unreal under a new budget.
 
 ## Season One
 

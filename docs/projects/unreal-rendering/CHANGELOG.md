@@ -49,3 +49,5 @@
 21 December 2026. U19 rendered a ten second oak wood at dawn in 4K with scanned plants, Dynamic Wind and volumetric mist. Added `lib/unreal_studio/foliage.py` with tests. See [Oak wood](../../unreal/discoveries/oak-wood.md).
 
 22 December 2026. U20 brought a soft character and a simulated cloak from Blender into the oak wood in 4K. Added `lib/blender/skin_cloth.py`, `lib/blender/ground.py` and `lib/unreal_studio/skinned.py` with tests. See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md).
+
+23 December 2026. U21 replaced the U20 walk with one from motion capture, in local Blender. Fixed a turn that took a fixed share of the walk's time and added steps a second to the walk report. Added `lib/blender/recorded_walk.py` with tests. See [A recorded walk](../../blender/discoveries/recorded-walk.md).

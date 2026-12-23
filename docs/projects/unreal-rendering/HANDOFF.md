@@ -30,4 +30,6 @@ For future work use one phase per goal. Mark IN_PROGRESS. Run the [offline suite
 
 [Oak wood](../../unreal/discoveries/oak-wood.md) completed U19 with one of the two approved sessions. The native map was not saved, so rebuild from the private layout and scripts. Next, have the owner watch it at normal speed. Agree a fresh budget before renting again.
 
-[A cloaked walker](../../unreal/discoveries/cloaked-walker.md) completed U20. The native scene is saved privately without the licensed trees, so restore those from the owner's own copy. Next, have the owner watch it at normal speed and choose between a closer acted shot and cloth that simulates inside Unreal.
+[A cloaked walker](../../unreal/discoveries/cloaked-walker.md) completed U20. The native scene is saved privately without the licensed trees, so restore those from the owner's own copy. The owner watched it and found the walk stunted.
+
+[A recorded walk](../../blender/discoveries/recorded-walk.md) completed U21 offline. The capture file, its credit and the build scripts are private. Next, have the owner watch the cloaked preview, then agree a budget to render it in Unreal.

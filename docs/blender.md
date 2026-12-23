@@ -52,6 +52,7 @@ its own page, so read the one the job needs.
 | Checking a generated texture after reopening a scene | [Packed paint](blender/discoveries/packed-paint.md) |
 | Checking finger contact and slip on a moving prop | [Grasp diagnostics](blender/discoveries/grasp-contact.md) |
 | Picking a prop up in one place and setting it down in another | [Carry a mug between two stands](blender/discoveries/carry-shot.md) |
+| A walk that has to pass for a real person's, from motion capture | [A recorded walk](blender/discoveries/recorded-walk.md) |
 | Checking a prop inside a moving container | [Clearance to the inner walls](blender/discoveries/box-clearance.md) |
 | Checking held animation at a cut | [Decoded pose order and stream duration](blender/discoveries/held-playback.md) |
 | Judge one feature across matched views | [Make blind comparisons and record the evidence](blender/discoveries/blind-comparison.md) |

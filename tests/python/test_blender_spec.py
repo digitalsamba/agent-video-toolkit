@@ -873,6 +873,20 @@ class BlenderCheckTests(unittest.TestCase):
                           'beats': [{'at': 'A+0.2', 'do': 'walk', 'to': [0, 0.41], 'curve': 'yes'}]})
         self.assertIn('curve', str(ctx.exception))
 
+    def test_a_turn_at_the_end_does_not_eat_the_time_the_walk_was_given(self):
+        """A walk given plenty of time spends it on walking: a turn at the end takes what its steps need, not a
+        share of the whole, so the steps come little faster than in the same walk with no turn."""
+        def pace(**more):
+            checks, _ = self.compile({
+                'cast': [{'id': 'dev', 'posture': 'stand', 'at': [2.6, 2.0], 'facing': -58}],
+                'set': {'kind': 'desk_room', 'door': {}},
+                'shots': [{'id': 'A', 'dur': 9, 'type': 'full', 'follow': True}],
+                'beats': [{'at': 'A+0.2', 'do': 'walk', 'to': [0, 0.41], 'until': 'A+8.4', **more}]})
+            return checks['walks'][0]['steps_s']
+        plain, turned = pace(), pace(facing=30)
+        self.assertLess(plain, 2.0)
+        self.assertLessEqual(turned, plain * 1.2)
+
     def test_a_longer_stride_takes_fewer_steps_and_a_whistle_purses_the_lips(self):
         """`stride` makes the same walk in fewer, longer steps; outside 0.3 to 0.85 of a leg it is a named error.
         `whistle` compiles beside a walk, and the sound's `gains` turns the steps down and leaves the rest."""

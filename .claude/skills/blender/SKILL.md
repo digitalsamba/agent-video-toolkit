@@ -302,7 +302,7 @@ Character (`who` defaults to the first cast member):
 | `celebrate` | `until` | arms up, wiggling |
 | `hold_arms` | | freeze the arms where they are |
 | `stand_up` / `sit_down` | `dur` | off the chair onto their feet (the head lifts, hands to the knees, the chest comes forward over the feet, then up, the arms dropping last) / onto the chair behind them (a look down, the pelvis back before it goes down, hands to the knees, a small settle). Stand them a thigh's length in front of the seat first. About 1.7 s each reads well; under a second looks hurried |
-| `walk` | `to`: `[x, y]`, `facing`, `until`, `curve`, `heading`, `stride` | walk to a spot and stop, facing `facing` degrees. They turn on the spot first when the way to go is more than 30 degrees off, and again at the end. With no `until` or `dur` it takes what the steps need. A footstep in the sound per step. `"curve": true` walks a bend in place of a line and two turns: the feet land on the bend, the body banks into it and the head looks along it; `heading` is the way they are going as they arrive (degrees, like `facing`). `stride` is a step's length as a share of the leg (0.5 by default, a stroll; 0.75 to 0.8 is an unhurried lecturer's walk in fewer steps, 0.3 to 0.85) |
+| `walk` | `to`: `[x, y]`, `facing`, `until`, `curve`, `heading`, `stride` | walk to a spot and stop, facing `facing` degrees. They turn on the spot first when the way to go is more than 30 degrees off, and again at the end. With no `until` or `dur` it takes what the steps need. A footstep in the sound per step. `"curve": true` walks a bend in place of a line and two turns: the feet land on the bend, the body banks into it and the head looks along it; `heading` is the way they are going as they arrive (degrees, like `facing`). `stride` is a step's length as a share of the leg (0.5 by default, a stroll; 0.75 to 0.8 is an unhurried lecturer's walk in fewer steps, 0.3 to 0.85). `steps_s` for each of the `walks` in `checks.json` is the steps a second: 1.4 to 2 is a stroll, near 3 a scurry |
 | `turn` | `facing`, `dur` | turn on the spot, stepping round: the eyes and head go first, the chest follows, and it swings a little past at the end |
 | `stamp` | `count` (3), `beat` (seconds to a stamp, 0.33) | stamp the feet where they stand, each in turn: snow off the boots inside a door. Event `stamp` as each foot lands |
 | `wink` | `side`: `left`/`right` | one eye, the brow dipping with it |
@@ -741,7 +741,8 @@ its front wall (use `medium` or a `fixed` camera); the clay cast's hands are one
 but does not close round it (a fitted model can have fingers); nothing stops a walk going through furniture (walk
 round it, or bend the walk with `curve`); the clay cast's hoodie hem is ragged when it stands, because its
 body is made seated; a studio set has props and no character; cartoon "clay" style;
-hand-keyed acting (no motion capture); no cast shadow on a transparent background; a logo reads flat filled
+hand-keyed acting (no motion capture verb; a script can use `lib/blender/recorded_walk.py`, see
+`docs/blender/discoveries/recorded-walk.md`); no cast shadow on a transparent background; a logo reads flat filled
 shapes only (no strokes, text or gradients) and has one base, a keycap. Next on the roadmap: a tablet prop, cast shadows on transparent clips, two
 characters in a set, hand shapes and props in the hand, your own `.blend` as a set, a `script` hook in the spec, imported rigs,
 and a `blender` visual kind in `video_job.py`.
