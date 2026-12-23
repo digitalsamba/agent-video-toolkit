@@ -1,6 +1,6 @@
 # A recorded walk on a fitted character
 
-23 December 2026. Blender 5.3 on a laptop. No GPU rental.
+23 December 2026. Blender 5.3 on a laptop. No GPU rental for the walk itself, which was later [rendered in Unreal](#in-unreal).
 
 Played at full speed, the walk in [the cloaked walker](../../unreal/discoveries/cloaked-walker.md) looked stunted.
 Every check on it had passed: the feet were planted, nothing jumped, the bones matched. None of them asked whether the
@@ -86,11 +86,12 @@ light, ten seconds in 4K. Unreal Engine 5.9.0 build 61469031 on one Runpod Secur
 | Bones, Blender against the clip inside Unreal, three frames | within 0.01 cm | the same |
 | Cloak on 703 bones against its simulation, average | 4.7 mm | 6.0 mm, with an older fit |
 | Body faces the camera could see through the cloak, deleted | 207 | 5,058 |
-| Rental, start to deletion | 1,665 s, estimated USD 0.42 | 2,922 s, USD 0.74 |
+| Rental, start to deletion | 1,665 s, estimated USD 0.42 | 2,922 s, estimated USD 0.74 |
 | Worker ready | 785 s | 832 s |
 | Scene build | 280 s | 481 s |
 
-The rental was shorter because nothing was designed on it: one build, four stills, one HD pass, one 4K pass.
+This rental was one build, four stills, one HD pass and one 4K pass. The first also tuned materials and repeated its 4K
+pass. A faster start and build account for another 248 s of the difference.
 
 - **Find what hides the feet before renting.** A fallen log in the foreground covered them from two seconds to seven.
   Rays from the shot's camera to each foot, against the real meshes every fifth frame, named the log and nothing else.
@@ -102,8 +103,8 @@ The rental was shorter because nothing was designed on it: one build, four still
   the brightness of the upper left dropped by a quarter in half a second as a gap in the leaves closed. The HD pass had
   no such change there. It looks like leaves crossing the sun, so it stayed. Run the frame-to-frame check on the
   final file as well, and look at what moved before calling it a fault.
-- **A refused rental can be tried again, once it is known to be refused.** The first request returned HTTP 400 seconds
-  after a good quote. The receipt read rejected with nothing reserved and the account listed no machines, and the
+- **A refused rental can be tried again, once it is known to be refused.** Seconds after a successful
+  quote, the first request returned HTTP 400. The receipt read rejected with nothing reserved and the account listed no machines, and the
   next try worked. The cause was not confirmed. Never retry a request whose outcome is unknown.
 
 ## Not done
