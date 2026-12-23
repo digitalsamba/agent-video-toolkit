@@ -51,3 +51,5 @@
 22 December 2026. U20 brought a soft character and a simulated cloak from Blender into the oak wood in 4K. Added `lib/blender/skin_cloth.py`, `lib/blender/ground.py` and `lib/unreal_studio/skinned.py` with tests. See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md).
 
 23 December 2026. U21 replaced the U20 walk with one from motion capture, in local Blender. Fixed a turn that took a fixed share of the walk's time and added steps a second to the walk report. Added `lib/blender/recorded_walk.py` with tests. See [A recorded walk](../../blender/discoveries/recorded-walk.md).
+
+23 December 2026. U22 rendered the U21 walk in the oak wood in 4K, in one 28 minute rental. No new code. See [In Unreal](../../blender/discoveries/recorded-walk.md#in-unreal).

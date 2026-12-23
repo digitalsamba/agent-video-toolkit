@@ -122,7 +122,13 @@ See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) for measureme
 
 DONE offline. Find why the U20 walk looked stunted, try a recorded walk on the same character, and carry it through the stop, the hand on the stone and the cloak. No GPU spend.
 
-See [A recorded walk](../../blender/discoveries/recorded-walk.md). A new Unreal render, bending toes and other gaits remain open.
+See [A recorded walk](../../blender/discoveries/recorded-walk.md). Bending toes and other gaits remain open.
+
+## U22  The recorded walk in Unreal
+
+DELIVERED. The U20 shot again with the U21 walk and the foreground log moved out of the way. USD 2 ceiling and at most two sessions, one used.
+
+See [In Unreal](../../blender/discoveries/recorded-walk.md#in-unreal). A cloak that hangs softly at rest, wool fibre, steadier sun shafts and sound remain open.
 
 ## Season One
 
