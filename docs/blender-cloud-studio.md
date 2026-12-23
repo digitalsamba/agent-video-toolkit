@@ -56,9 +56,11 @@ pack movies. A session refuses an image sequence, since only its first file woul
 two, colour and mask (Non-Color, into the mix that hides it). Convert the colour to BT.709 and tag it. A test frame then matched its
 PNG within one level of 255.
 
-**What a furnished room costs.** A living room with 19 lights, a fitted character and a fire on video took 8.1 s a frame at 1920x1080,
-64 Cycles samples and denoising, on a RTX 4090 at USD 0.89 an hour: about USD 2 for 1,000 frames, with the transfer. The same scene took
-about 22 s a frame on an M4 Mac's GPU, and 4 s in EEVEE. Over 40 frames still surfaces moved by 0.06 levels of 255 at the median.
+**What a furnished room costs.** A living room with 19 lights, a fitted character and a fire on video took 8.1 s a frame at 1920x1080 and
+64 Cycles samples on an RTX 4090 at USD 0.89 an hour, with the transfer. With the denoiser on the GPU as well
+(`scene.cycles.denoising_use_gpu = True` in the saved file) the same room took 3.2 s a frame over 400 frames: about USD 0.80 for 1,000.
+The shots differ, so read that as a large gain and not an exact ratio. An M4 Mac's GPU took about 22 s a frame, and 4 s in EEVEE. In a
+40 frame test, still surfaces moved by 0.06 levels of 255 at the median.
 
 **Pictures on a screen, a phone or a card.** `check` saves `out/scene.blend`, and those pictures sit one folder above it. The Pod
 upload and `batch prepare` both refuse them. Save a packed copy of the delivery file above and start the session from that:
