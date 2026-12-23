@@ -79,6 +79,10 @@ class RecordedWalkTests(unittest.TestCase):
         places[:, 1] = places[:, 0] + [0, -0.25, -0.75]               # an ankle carried along, never stepping
         with self.assertRaises(ValueError):
             rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 1)
+        places = np.repeat(np.c_[np.zeros(900), -np.arange(900) / 60, np.full(900, 0.9)][:, None], 2, 1)
+        places[:, 1] += [0, -0.25, -0.75]                             # the same where sums are not exact
+        with self.assertRaises(ValueError):
+            rw.strides(places, np.tile(np.eye(3), (900, 2, 1, 1)), 0, 1, 60, 1)
 
     def test_a_join_between_unlike_parts_does_not_jump(self):
         n = 60

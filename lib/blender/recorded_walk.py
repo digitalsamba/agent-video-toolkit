@@ -108,14 +108,12 @@ def strides(places, turns, pelvis, ankle, fps, count, speed=(0.0, 9.0), longest=
     heading = np.unwrap(np.arctan2(going[:, 1], going[:, 0]))
     ahead = ((places[:, ankle] - hip)[:, :2] * np.stack([np.cos(heading), np.sin(heading)], 1)).sum(1)
     near = max(2, round(fps / 2))
-    top = np.zeros(len(ahead) + 1, int)
-    for i in range(near, len(ahead) - near):
-        top[i] = ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max()
-    edges = np.flatnonzero(np.diff(top))        # level frames at the top of a reach are one reach, at their middle
     reach = []
-    for a, b in zip(edges[::2] + 1, edges[1::2] + 1):
-        if not reach or (a + b - 1) // 2 - reach[-1] > near:
-            reach.append(int(a + b - 1) // 2)
+    for i in range(near, len(ahead) - near):
+        if ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max():
+            # (a new reach only if the foot swung back since the last: level or shaky frames at the top are one)
+            if not reach or ahead[reach[-1]:i].min() < ahead[i] - 0.1:
+                reach.append(i)
     found = []
     for a, b in zip(reach, reach[1:]):
         pace = float(np.linalg.norm(smooth[b] - smooth[a]) * fps / (b - a))
