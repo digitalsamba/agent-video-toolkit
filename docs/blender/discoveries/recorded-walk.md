@@ -2,9 +2,9 @@
 
 23 December 2026. Blender 5.3 on a laptop. No GPU rental.
 
-The owner watched [the cloaked walker](../../unreal/discoveries/cloaked-walker.md) and called the walk "a bit
-stunted". Every check on that walk had passed: the feet were planted, nothing jumped, the bones matched. None of them
-asked whether the walk was a natural one. Measured the same way as a recorded person, the fault was plain.
+Played at full speed, the walk in [the cloaked walker](../../unreal/discoveries/cloaked-walker.md) looked stunted.
+Every check on it had passed: the feet were planted, nothing jumped, the bones matched. None of them asked whether the
+walk was a natural one. Measured the same way as a recorded person, the fault was plain.
 
 | Measured on the skeleton | Our walk verb, as filmed | Recorded walk on the same body |
 |--------------------------|--------------------------|--------------------------------|
@@ -14,15 +14,15 @@ asked whether the walk was a natural one. Measured the same way as a recorded pe
 | Hips rise and fall, share of the leg | 10% | 5% |
 | Arm swing | 46 degrees | 21 to 24 degrees |
 
-The owner compared the two side by side and chose the recording.
+Side by side at full and half speed, the recording was the clear choice.
 
 ## Why the walk verb scurried
 
 The shot gave `walk` 230 frames. It ended in a turn of more than 30 degrees, and a turn took a fixed 30% of the time,
 69 frames for two steps. The walk had to fit in the rest. The character then stood turning slowly at the end.
 
-A turn now takes no longer than its steps need. Each entry of `walks` in `checks.json` also has `steps_s`, the steps a
-second. A stroll is 1.4 to 2. Near 3 it is a scurry. The bent knee is not fixed: the verb keeps the knee soft all
+A turn now takes no longer than its steps need. Each entry of `walks` in `checks.json` also has `steps_s`, the usual
+steps a second of the walk itself, leaving out its turns. A stroll is 1.4 to 2. Near 3 it is a scurry. The bent knee is not fixed: the verb keeps the knee soft all
 through a step, so use a recording when the legs are in view and the walk has to pass for a person's.
 
 ## The recording
@@ -39,9 +39,10 @@ the straight stretches found were four seconds at most.
 1. `read_bvh` reads the joints into metres with Z up, facing -Y.
 2. `strides` cuts the clip at each forward reach of one foot, keeps the straightest and takes the steady bend out.
    Nine of 78 strides were used, so no two steps repeat.
-3. `join` lays them end to end. The difference at each join fades out over half a second.
+3. `join` lays them end to end. The difference at each join fades out over 30 frames, half a second at 60 fps.
 4. `fit` scales the path by the leg, and the timing by its square root. Shorter legs step sooner.
-5. `plant` holds each planted foot still and lifts the other clear of the floor.
+5. `plant` holds the ball of each planted foot in place, rests the lowest point of the shoe on the floor and lifts the
+   other foot clear. The foot still turns, so its heel and toe slide a little as it rolls.
 
 It needs numpy only. Turning the character's own bones by the result was done in a private script: the pelvis, chest
 and head drive the rig's controls, the feet drive its leg IK, and the arms are turned directly by the direction of
@@ -55,8 +56,8 @@ each recorded bone. `ground.settle` then puts the walk on uneven ground.
   scene wants. The nods between steps stay.
 - **An invented stop would have shown.** The same actor's transition clip has a real one: the left foot plants ahead
   and the right comes to rest on its toes. Look for a moment when the hips are nearly still and one foot is flat.
-- **The stop did not need a turn.** The old shot turned the whole body to face the stone. Stopping 40 cm sooner put it
-  within reach of the right hand with the chest turned 20 degrees.
+- **A stop beside a thing needs no turn.** Turning the whole body to face what a hand will touch cost two more steps.
+  Stopping a little sooner put it within reach with the chest turned 20 degrees.
 
 ## Results
 
@@ -69,12 +70,13 @@ each recorded bone. `ground.settle` then puts the walk on uneven ground.
 | Build of the walk | 7 to 10 s |
 | Cloth simulation | 85 s |
 
-A calmer walk was also the best thing that happened to the cloak.
+The cloak behaved far better. The pace, the stop, the start and the turn all changed together, so this does not show
+which of them did it.
 
 ## Not done
 
-- A slower walk covers less ground. The start had to move closer for the hand to reach the stone in the same ten
-  seconds, and a log in the foreground now hides the legs for longer.
+- A slower walk covers less ground in the same shot, so the start has to move closer, and anything in the foreground
+  hides the legs for longer. Look at the new pace through the shot's own camera.
 - The toes do not bend. The recording has no toe motion worth using and the rig has one foot bone.
 - One character and one style of walk. Stairs, turns and a carried load have not been tried.
 - The new walk has not been rendered in Unreal.

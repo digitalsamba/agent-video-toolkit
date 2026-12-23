@@ -73,7 +73,7 @@ through. Look at the cloth as well as the number. Only 703 bones have been tried
 One of the two approved sessions was used. The second 4K pass repeated the first to correct a single frame. The
 native map, sequence and materials were saved this time, 462 MB without the licensed trees.
 
-## After the owner watched it
+## Played at full speed
 
 The walk read as stunted. It took 3 steps a second on knees that never straightened, and no check looked at that.
 [A recorded walk](../../blender/discoveries/recorded-walk.md) has the cause, the fix and a replacement from motion

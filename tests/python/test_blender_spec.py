@@ -875,17 +875,28 @@ class BlenderCheckTests(unittest.TestCase):
 
     def test_a_turn_at_the_end_does_not_eat_the_time_the_walk_was_given(self):
         """A walk given plenty of time spends it on walking: a turn at the end takes what its steps need, not a
-        share of the whole, so the steps come little faster than in the same walk with no turn."""
-        def pace(**more):
-            checks, _ = self.compile({
-                'cast': [{'id': 'dev', 'posture': 'stand', 'at': [2.6, 2.0], 'facing': -58}],
+        share of the whole, so the steps come little faster than in the same walk with no turn. The report's
+        `steps_s` is checked against the steps themselves, and the turns against where they end up facing."""
+        def pace(start, **more):
+            checks, events = self.compile({
+                'cast': [{'id': 'dev', 'posture': 'stand', 'at': [2.6, 2.0], 'facing': start}],
                 'set': {'kind': 'desk_room', 'door': {}},
                 'shots': [{'id': 'A', 'dur': 9, 'type': 'full', 'follow': True}],
                 'beats': [{'at': 'A+0.2', 'do': 'walk', 'to': [0, 0.41], 'until': 'A+8.4', **more}]})
-            return checks['walks'][0]['steps_s']
-        plain, turned = pace(), pace(facing=30)
-        self.assertLess(plain, 2.0)
-        self.assertLessEqual(turned, plain * 1.2)
+            landed = [e['frame'] for e in events['events'] if e['kind'] == 'step']
+            turns = [m for m in checks.get('moves', []) if m['do'] == 'turn']
+            self.assertAlmostEqual(landed[-1] / events['fps'], 8.4, delta=0.5)   # and still there on time
+            return checks['walks'][0]['steps_s'], landed, turns, events['fps']
+        plain, landed, turns, fps = pace(-58)
+        gaps = sorted(b - a for a, b in zip(landed, landed[1:]))
+        self.assertAlmostEqual(plain, fps / gaps[len(gaps) // 2], delta=0.15)
+        self.assertEqual(turns, [])
+        for start, more in ((-58, {'facing': 30}), (40, {})):   # a turn at the end, then one at the start
+            with self.subTest(start=start, **more):
+                turned, landed, turns, fps = pace(start, **more)
+                self.assertEqual(len(turns), 1)
+                self.assertGreater(turns[0]['chest_turn_deg'], 60)
+                self.assertLessEqual(turned, plain * 1.2)
 
     def test_a_longer_stride_takes_fewer_steps_and_a_whistle_purses_the_lips(self):
         """`stride` makes the same walk in fewer, longer steps; outside 0.3 to 0.85 of a leg it is a named error.

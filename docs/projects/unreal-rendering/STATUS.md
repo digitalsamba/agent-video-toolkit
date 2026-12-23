@@ -1,6 +1,6 @@
 # Unreal offline rendering, 23 December 2026
 
-U21 DONE offline. [A recorded walk](../../blender/discoveries/recorded-walk.md) replaces the stunted walk the owner saw in U20, with a real stop at the stone and the cloak simulated again. Built and previewed in local Blender with no GPU spend. The owner chose it from a side by side. Rendering it in Unreal needs a new budget.
+U21 DONE offline. [A recorded walk](../../blender/discoveries/recorded-walk.md) replaces the stunted U20 walk, with a real stop at the stone and the cloak simulated again. Built and previewed in local Blender with no GPU spend. The owner chose it from a side by side. Rendering it in Unreal needs a new budget.
 
 U20 DELIVERED. [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) brought a soft character and a simulated cloak from Blender into the oak wood: ten seconds in 4K, with feet planted on uneven ground and a hand resting on a stone. One 49 minute rental, estimated USD 0.74 of an approved USD 2. The owner watched it: the walk read as stunted and the rest looked good.
 

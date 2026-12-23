@@ -55,6 +55,7 @@ class RecordedWalkTests(unittest.TestCase):
         np.testing.assert_allclose(places[0], [[0, 0, 1], [0, 0, 0.6], [0, -0.1, 0.6]], atol=1e-9)
         np.testing.assert_allclose(places[1], [[0, -0.5, 1], [0, -0.5, 0.6], [0.1, -0.5, 0.6]], atol=1e-9)
         np.testing.assert_allclose(turns[0], np.tile(np.eye(3), (3, 1, 1)), atol=1e-9)
+        np.testing.assert_allclose(turns[1, 0] @ [0, -1, 0], [1, 0, 0], atol=1e-9)    # turned left, from -Y to +X
 
     def test_strides_round_a_circle_come_out_as_one_straight_walk(self):
         places, turns = walk()
@@ -67,6 +68,14 @@ class RecordedWalkTests(unittest.TestCase):
         self.assertLess(ahead[:, 1].max(), -0.98)
         with self.assertRaises(ValueError):
             rw.strides(places, turns, 0, 1, 60, 60)
+
+    def test_level_frames_at_the_top_of_a_reach_are_one_stride(self):
+        n = 32 * 12
+        hip = np.c_[np.zeros(n), -np.arange(n) / 32, np.ones(n)]      # sums that come out exact, so ties are ties
+        swing = np.round(0.25 * np.cos(2 * np.pi * np.arange(n) / 32) * 16) / 16
+        places = np.stack([hip, hip + np.c_[np.zeros(n), -swing, -np.full(n, 0.75)]], 1)
+        parts = rw.strides(places, np.tile(np.eye(3), (n, 2, 1, 1)), 0, 1, 32, 6, speed=(0.8, 1.2))
+        self.assertEqual([len(path) for path, _turn in parts], [33] * 6)
 
     def test_a_join_between_unlike_parts_does_not_jump(self):
         n = 60
@@ -85,6 +94,13 @@ class RecordedWalkTests(unittest.TestCase):
         out, _ = rw.fit(path, turns, 60, 30, 0.64)
         self.assertAlmostEqual(-out[1, 1] * 30, 0.8, places=6)     # speed goes by the square root of the leg
         self.assertAlmostEqual(out[0, 2], 0.576)
+        turning = rw._axis("X", np.linspace(0, 60, 121))[:, None]
+        same, turn = rw.fit(path, turning, 60, 60, 1)                # nothing asked for, nothing changed
+        np.testing.assert_allclose(same, path, atol=1e-9)
+        np.testing.assert_allclose(turn, turning, atol=1e-6)
+        half, turn = rw.fit(path, turning, 60, 30, 1)
+        np.testing.assert_allclose(turn, turning[::2], atol=1e-6)
+        np.testing.assert_allclose(half[-1], path[-1], atol=1e-9)    # to the last pose
         with self.assertRaises(ValueError):
             rw.fit(path, turns, 60, 30, 0)
 
@@ -97,6 +113,10 @@ class RecordedWalkTests(unittest.TestCase):
         self.assertLess(np.abs(np.diff(out[:18, 1])).max(), 1e-9)
         np.testing.assert_allclose(out[down, 2], 0.09)
         self.assertGreater(out[25, 2], 0.11)
+        first = np.r_[np.arange(12) * 0.05, 0.6 + np.zeros(20), 0.6 + np.arange(1, 13) * 0.05]   # in the air at both ends
+        out, down = rw.plant(np.c_[np.zeros(44), -first, np.full(44, 0.085)], np.tile(np.eye(3), (44, 1, 1)), sole, 30)
+        self.assertFalse(down[:10].any() or down[-10:].any())
+        self.assertGreater(min(out[:8, 2].min(), out[-8:, 2].min()), 0.11)
         with self.assertRaises(ValueError):
             rw.plant(ankle + [0, 0, 1], np.tile(np.eye(3), (52, 1, 1)), sole, 30)
 

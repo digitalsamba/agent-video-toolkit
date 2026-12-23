@@ -108,7 +108,10 @@ def strides(places, turns, pelvis, ankle, fps, count, speed=(0.0, 9.0), longest=
     heading = np.unwrap(np.arctan2(going[:, 1], going[:, 0]))
     ahead = ((places[:, ankle] - hip)[:, :2] * np.stack([np.cos(heading), np.sin(heading)], 1)).sum(1)
     near = max(2, round(fps / 2))
-    reach = [i for i in range(near, len(ahead) - near) if ahead[i] == ahead[i - near:i + near + 1].max() and ahead[i] > 0.1]
+    reach = []
+    for i in range(near, len(ahead) - near):   # (level frames at the top of a reach are one reach)
+        if ahead[i] > 0.1 and ahead[i] == ahead[i - near:i + near + 1].max() and (not reach or i - reach[-1] > near):
+            reach.append(i)
     found = []
     for a, b in zip(reach, reach[1:]):
         pace = float(np.linalg.norm(smooth[b] - smooth[a]) * fps / (b - a))
@@ -152,7 +155,8 @@ def fit(path, turns, fps, to_fps, scale):
     if scale <= 0:
         raise ValueError("The scale is the character's leg over the actor's, above zero")
     rate = scale ** -0.5
-    t = np.arange(0, (len(path) - 1) / fps / rate, 1 / to_fps) * fps * rate
+    last = len(path) - 1
+    t = np.minimum(np.arange(int(last / fps / rate * to_fps + 1e-6) + 1) / to_fps * fps * rate, last)
     i = np.minimum(t.astype(int), len(path) - 2)
     f = (t - i)[:, None]
     q = quaternions(turns)
@@ -186,6 +190,9 @@ def plant(ankle, turns, sole, fps, slow=0.45, near=0.05, clear=0.03, least=5):
     for a, b in zip(known, known[1:]):
         if b - a > 1:
             height[a + 1:b] = clear * np.sqrt(np.sin(np.pi * np.arange(1, b - a) / (b - a)))
+    rise = max(1, round(fps / 8))   # before the first plant and after the last the foot is only on one side of a step
+    for lifted, gap in ((frames < known[0], known[0] - frames), (frames > known[-1], frames - known[-1])):
+        height[lifted] = clear * np.sqrt(np.minimum(1, gap[lifted] / rise))
     ankle[:, :2] += np.stack([np.interp(frames, known, move[known, i]) for i in (0, 1)], 1)
     ankle[:, 2] = np.where(down, -low, np.maximum(ankle[:, 2], height - low))
     return ankle, down

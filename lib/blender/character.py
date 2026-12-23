@@ -163,6 +163,7 @@ class ClayPerson:
         self.moves: list[tuple] = []   # each posture verb's stretch (verb, first frame, last), for how_it_moves
         self.looks: list[tuple] = []   # each look that turned the head (first frame, last), for how_it_looks
         self.walks: list[tuple] = []   # each walk (first frame, last, curved or not), for walk_report
+        self.landings: dict[int, list] = {}  # the frames each walk's own steps land on, by its first frame
         self.grips: list[dict] = []    # each time a hand with fingers held something: how open it still was
         self.posture, self.at, self.yaw, self.arm_pose = "sit", Vector((0, 0)), 0.0, "type"
         self._build_body()
@@ -3299,6 +3300,7 @@ class ClayPerson:
             self._carry(b, 0 if last else s, lean=0.0 if last else 3.5, bank=bank, look=look)
             self._swing(b, s if not last else 0, apart * 0.85)
         self.walks.append((f_start, f1, bool(curve)))
+        self.landings[f_start] = frames[1:]
         if after:
             f1 = self.turn(f1, f1 + after[0], after[1])
         return f1
@@ -3307,7 +3309,7 @@ class ClayPerson:
         """What a walk did, read back from the animation: how far its path bows from the straight line between
         its ends (`bow_m`), how far it turns on the way (`turn_deg`), the most the chest leans sideways
         (`lean_deg`) and how much of that lean is into the bend (`into_bend`: 1 is all of it, -1 is leaning out).
-        `steps_s` is the steps a second as a rule (the median gap between landings): people stroll at 1.4 to 2,
+        `steps_s` is the steps a second as a rule (the median gap between the walk's own landings, not a turn's): people stroll at 1.4 to 2,
         and near 3 it is a scurry, which no other number here shows."""
         sc = bpy.context.scene
         rows = []
@@ -3328,9 +3330,8 @@ class ClayPerson:
         into = float(np.sum(lean[turning] * np.sign(rate[turning])) / max(1e-6, np.sum(np.abs(lean[turning])))) if turning.any() else 0.0
         out = {"curve": curve, "bow_m": round(float(bow.max()), 3), "turn_deg": round(math.degrees(float(yaw[-1] - yaw[0])), 1),
                "lean_deg": round(float(np.abs(lean).max()), 1), "into_bend": round(into, 2)}
-        landed = sorted({e["frame"] for e in self.events if e["kind"] == "step" and f0 <= e["frame"] <= f1})
-        if len(landed) > 1:
-            out["steps_s"] = round(kit.FPS / float(np.median(np.diff(landed))), 2)
+        gap = float(np.median(np.diff(self.landings[f0])))
+        out["steps_s"] = round(kit.FPS / max(1.0, gap), 2)
         if self.desc.get("model"):
             out["arms"] = self.arms_report(f0, f1)
         return out
