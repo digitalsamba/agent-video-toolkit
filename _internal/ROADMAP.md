@@ -111,7 +111,8 @@ Blender stays optional: nothing else in the toolkit depends on it.
 Ideas from other Blender and AI projects (surveyed 2026-11-14, nothing copied): a strip of frames per acting beat
 and a bones view beside the contact sheet; studio light ratios by material and an HDRI world; dropping noisy maps
 from generated models and a weights check in the fit; library props by Poly Haven id with a credit file; shot
-templates for two people. Not yet: motion capture clips as verbs.
+templates for two people. Not yet: motion capture clips as verbs (`lib/blender/recorded_walk.py` has the
+first half: a clip into a long straight walk; turning the character's bones by it is still a private script).
 
 ### Parody shorts
 

@@ -163,6 +163,7 @@ class ClayPerson:
         self.moves: list[tuple] = []   # each posture verb's stretch (verb, first frame, last), for how_it_moves
         self.looks: list[tuple] = []   # each look that turned the head (first frame, last), for how_it_looks
         self.walks: list[tuple] = []   # each walk (first frame, last, curved or not), for walk_report
+        self.landings: dict[int, list] = {}  # the frames each walk's own steps land on, by its first frame
         self.grips: list[dict] = []    # each time a hand with fingers held something: how open it still was
         self.posture, self.at, self.yaw, self.arm_pose = "sit", Vector((0, 0)), 0.0, "type"
         self._build_body()
@@ -3030,9 +3031,10 @@ class ClayPerson:
             fit["handle_off"] = round(max(0.07, 2.2 * self._girth()["hand"]), 3)
         return fit
 
-    def _step(self, s, f0, f1, to, yaw, roll=True):
+    def _step(self, s, f0, f1, to, yaw, roll=True, flat=None):
         """One step: foot `s` peels off the floor heel first, swings through and lands on its heel at `to` by
-        f1, then settles flat; the other stays planted. `roll` off is a flat-footed shuffle (turning on the spot)."""
+        f1, then settles flat; the other stays planted. `roll` off is a flat-footed shuffle (turning on the spot).
+        `flat` is the most frames the toes may take to come down, when the same foot has to lift again soon."""
         start, start_yaw = self.foot_at[s].copy(), self.foot_yaw[s]
         span = f1 - f0
         self._foot_key(s, f0)
@@ -3044,7 +3046,7 @@ class ClayPerson:
         self._foot_key(s, f0 + span * 3 // 5, mid, (start_yaw + yaw) / 2, pitch=6 if roll else 10)
         self._foot_key(s, f1, Vector(to) + Vector((0, 0, self.foot_len * 0.13 if roll else 0)), yaw, pitch=-12 if roll else 0)
         if roll:  # the toes come down after the heel
-            self._foot_key(s, f1 + max(1, span // 5), to, yaw, pitch=0)
+            self._foot_key(s, f1 + max(1, min(span // 5, span if flat is None else flat)), to, yaw, pitch=0)
         self._foot_key(-s, f1)
         self.events.append({"frame": f1, "kind": "step"})
 
@@ -3234,7 +3236,7 @@ class ClayPerson:
         # a leg can't swing round that far in one step (on a curve the path itself turns them, up to a point)
         if abs(yaw_w - self.yaw) > (R(110) if curve else R(30)):
             pivots = 2 * max(1, math.ceil(abs(yaw_w - self.yaw) / R(100)))
-            turned = f0 + pivots * n(8) if f1 is None else f0 + round((f1 - f0) * 0.3)
+            turned = f0 + (pivots * n(8) if f1 is None else min(pivots * n(18), round((f1 - f0) * 0.3)))
             self.turn(f0, turned, math.degrees(yaw_w), settle=False)
             f0 = turned
         yaw0 = self.yaw
@@ -3248,7 +3250,9 @@ class ClayPerson:
         after = None  # a big turn at the end is made on the spot too, once they have arrived
         if abs(yaw1 - yaw_w) > R(30):
             pivots = 2 * max(1, math.ceil(abs(yaw1 - yaw_w) / R(100)))
-            after = (pivots * n(8) if f1 is None else round((f1 - f0) * 0.3), math.degrees(yaw1))
+            # (three quarters of a second a step is unhurried: a share of a long walk took more, and they scurried
+            # there at three steps a second. Much quicker and a right angle is a spin that throws a hand into the body)
+            after = (pivots * n(8) if f1 is None else min(pivots * n(18), round((f1 - f0) * 0.3)), math.degrees(yaw1))
             f1 = None if f1 is None else f1 - after[0]
             yaw1 = yaw_w
         steps = max(2, math.ceil(dist / (stride * leg)) + 1)  # the last step brings the feet together
@@ -3284,7 +3288,8 @@ class ClayPerson:
             spot = self._foot_spot(s, "stand")
             spot.x *= 0.8  # feet fall nearer the line of travel than they stand
             self._step(s, a, b, self._world(spot if not last else self._foot_spot(s, "stand"),
-                                            at=point(land(k)), yaw=yaw), yaw)
+                                            at=point(land(k)), yaw=yaw), yaw,
+                       flat=round(after[0] * 0.16) if last and after else None)  # (flat before the turn's first step)
             apart = land(k) - land(k - 1)
             low = self.ankle_h - self.hip_at.z + math.sqrt((0.985 * leg) ** 2 - (apart / 2) ** 2) - 0.012
             mid = (a + b) // 2
@@ -3297,6 +3302,7 @@ class ClayPerson:
             self._carry(b, 0 if last else s, lean=0.0 if last else 3.5, bank=bank, look=look)
             self._swing(b, s if not last else 0, apart * 0.85)
         self.walks.append((f_start, f1, bool(curve)))
+        self.landings[f_start] = frames[1:]
         if after:
             f1 = self.turn(f1, f1 + after[0], after[1])
         return f1
@@ -3304,7 +3310,9 @@ class ClayPerson:
     def walk_report(self, f0: int, f1: int, curve: bool) -> dict:
         """What a walk did, read back from the animation: how far its path bows from the straight line between
         its ends (`bow_m`), how far it turns on the way (`turn_deg`), the most the chest leans sideways
-        (`lean_deg`) and how much of that lean is into the bend (`into_bend`: 1 is all of it, -1 is leaning out)."""
+        (`lean_deg`) and how much of that lean is into the bend (`into_bend`: 1 is all of it, -1 is leaning out).
+        `steps_s` is the steps a second as a rule (the median gap between the walk's own landings, not a turn's): people stroll at 1.4 to 2,
+        and near 3 it is a scurry, which no other number here shows."""
         sc = bpy.context.scene
         rows = []
         for f in range(f0, f1 + 1):
@@ -3324,6 +3332,8 @@ class ClayPerson:
         into = float(np.sum(lean[turning] * np.sign(rate[turning])) / max(1e-6, np.sum(np.abs(lean[turning])))) if turning.any() else 0.0
         out = {"curve": curve, "bow_m": round(float(bow.max()), 3), "turn_deg": round(math.degrees(float(yaw[-1] - yaw[0])), 1),
                "lean_deg": round(float(np.abs(lean).max()), 1), "into_bend": round(into, 2)}
+        gap = float(np.median(np.diff(self.landings[f0])))
+        out["steps_s"] = round(kit.FPS / max(1.0, gap), 2)
         if self.desc.get("model"):
             out["arms"] = self.arms_report(f0, f1)
         return out

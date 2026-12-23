@@ -12,6 +12,7 @@ Living specification and implementation plan, 15 December 2026. Target UE 5.9.0.
 | Prove a pickup, carry and release before moving it to Unreal | [Carry a mug between two stands](blender/discoveries/carry-shot.md) | Local Blender only. The action has not been imported into Unreal |
 | Render scanned trees and ground plants with wind | [An oak wood at dawn](unreal/discoveries/oak-wood.md) | `lib/unreal_studio/foliage.py` packs assets, places instances and sets the wind |
 | Bring a soft character and a simulated cloak from Blender | [A cloaked walker](unreal/discoveries/cloaked-walker.md) | `lib/blender/skin_cloth.py` puts cloth on bones, `lib/blender/ground.py` plants a walk on uneven ground, `lib/unreal_studio/skinned.py` holds two render fixes |
+| Check that a walk looks like a person's before paying to render it | [A recorded walk](blender/discoveries/recorded-walk.md) | Local Blender only. `lib/blender/recorded_walk.py` turns a motion capture clip into a long straight walk |
 | Compare a jointed performance | [Beacon walkthrough](../examples/unreal-studio/README.md#compare-two-beacon-performances) | [Timing checks](unreal/discoveries/beacon.md) |
 | Direct a fresh product shot | [Blank stage and selection journal](../examples/unreal-studio/README.md#direct-a-new-radio-shot) | [Managed authoring trials](unreal/discoveries/managed-authoring.md) |
 | Reuse one set across episodes | [Shared set timings and review](unreal/discoveries/short-series.md) | Separate restore, editor, capture and retrieval time. |

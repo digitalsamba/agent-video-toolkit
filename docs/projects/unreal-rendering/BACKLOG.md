@@ -118,6 +118,12 @@ DELIVERED. One ten second 4K shot of a hooded, cloaked character walking into th
 
 See [A cloaked walker](../../unreal/discoveries/cloaked-walker.md) for measurements, failures and limits. Closer shots need a face that acts. Finer cloth inside Unreal, wool fibre and sound remain open.
 
+## U21  A walk that passes for a person's
+
+DONE offline. Find why the U20 walk looked stunted, try a recorded walk on the same character, and carry it through the stop, the hand on the stone and the cloak. No GPU spend.
+
+See [A recorded walk](../../blender/discoveries/recorded-walk.md). A new Unreal render, bending toes and other gaits remain open.
+
 ## Season One
 
 SCHEDULED. Eight more one minute films follow the pilot. Some release assets await quota recovery. Use the [local production notes](../../unreal/discoveries/season-one.md) and verify scheduled dates, captions and covers separately.
