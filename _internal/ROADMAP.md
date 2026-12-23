@@ -12,7 +12,7 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 
 | | |
 |---|---|
-| **Release** | v0.32.0 (2026-12-11). v0.33.0 is in preparation |
+| **Release** | v0.33.0 (2026-12-25) |
 | **Phase** | 4, polish and advanced |
 | **Focus** | Unreal Engine shots (experimental, optional), 3D characters fitted from a generated model (Blender, optional), and the long-form and translation gaps contributors keep pointing at |
 
@@ -161,7 +161,7 @@ Detail for each release is in [`CHANGELOG.md`](CHANGELOG.md).
 
 | Release | Date | Headline |
 |---------|------|----------|
-| v0.33.0 | in preparation | Offline voice cloning on Apple silicon, `setup_agent.py`, thumbnails compared at phone size, fonts for Chinese and Japanese shorts, live Blender sessions, hairstyles, supervised cloud rendering, Unreal Engine (experimental) |
+| v0.33.0 | 2026-12-25 | Offline voice cloning on Apple silicon, `setup_agent.py`, thumbnails compared at phone size, fonts for Chinese and Japanese shorts, live Blender sessions, hairstyles, supervised cloud rendering, Unreal Engine (experimental) |
 | v0.32.0 | 2026-12-11 | Burned subtitles and a channel mark in `cutdown.py`, a Short for every release, Ideogram 4.6 and `--edit`, a proxy token on Modal endpoints, a living room set |
 | v0.31.0 | 2026-11-29 | The name Agent Video Toolkit, Manim clips (experimental), product screens in `templates/howto`, a brand's house style, spend receipts |
 | v0.30.0 | 2026-11-22 | `templates/lecture` and `templates/howto`, a logo in 3D and a brand's ident, `TerminalSession`, `data_video.py`, fitted characters in close shots |
