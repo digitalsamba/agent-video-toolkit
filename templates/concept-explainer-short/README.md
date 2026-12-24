@@ -162,7 +162,7 @@ has them. It is tried before the defaults; empty keeps them.
 
 Headlines and the title card wrap text written without spaces (Chinese, Japanese) by its measured width, between
 any two characters, keeping a closing mark such as `，` or `。` on the line before it. Text with spaces wraps at
-the spaces as before. Captions are cut by gen_captions.py, which still splits the script at spaces.
+the spaces as before.
 
 ## Captions
 
@@ -176,6 +176,10 @@ the bottom rows of Ideogram list cards. Set `enabled: false` to skip.
 on CPU. Set an explicit name (`"base"`, `"small"`, `"turbo"`, …) to override —
 e.g. `"base"` on a GPU with less than ~6GB. Only timing comes from whisper, so
 a bigger model buys tighter word boundaries, not different caption text.
+
+Chinese and Japanese captions are cut between characters: two characters count as one of `maxWords`, each takes
+two of `maxChars`, and a caption ends at `，` `。` and the like. Set `language` (`"zh"`, `"ja"`) and a `font` that
+has the characters.
 
 `language` is the narration's whisper code (`"en"` by default, `"de"` for
 German, and so on). Set it to the language you narrate in, or word timings drift.
