@@ -113,6 +113,9 @@ TTS engines do NOT consistently produce 150 WPM output. In practice:
 narration is 140-160 wpm; flag anything over ~170. `--max-wpm` turns the check
 into an automatic fix.
 
+Chinese and Japanese are written without spaces, so their characters are counted, two to a word: 140-160 wpm is
+280-320 characters a minute, and the "ok" band of 110-170 is 220-340.
+
 Words per minute is a rough measure on a short line. A sentence of six or seven words lasts about two seconds,
 so a fraction of a second of breath at either end swings its rate: a 7-word line of two seconds measures 236
 wpm. In one episode voiced a sentence at a time, `--max-wpm 165` slowed half the lines (11 of 22), never below

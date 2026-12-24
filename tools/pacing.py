@@ -60,9 +60,21 @@ def spoken_text(text: str) -> str:
     return _MARKUP.sub(" ", text)
 
 
+# Chinese and Japanese put no spaces between words, so their characters are counted, this many to a
+# word: the 110-170 wpm band is then 220-340 characters a minute. Korean uses spaces.
+CJK_CHARS_PER_WORD = 2
+_CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")   # kana, ideographs
+_CJK_MARK = re.compile(r"[\u3000-\u303f\uff00-\uffef]")   # full-width punctuation, not spoken
+
+
 def count_words(text: str) -> int:
     """Spoken-word count: ignores pause markers, SSML breaks, tone headers."""
-    return len(spoken_text(text).split())
+    spoken = spoken_text(text)
+    chars = len(_CJK_CHAR.findall(spoken))
+    if not chars:
+        return len(spoken.split())
+    rest = _CJK_MARK.sub(" ", _CJK_CHAR.sub(" ", spoken)).split()   # the Latin words and numbers between
+    return len(rest) + max(1, round(chars / CJK_CHARS_PER_WORD))
 
 
 def measure_wpm(text: str, duration_seconds: float | None) -> float | None:
