@@ -12,7 +12,7 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 
 | | |
 |---|---|
-| **Release** | v0.32.0 (2026-12-11). v0.33.0 is in preparation |
+| **Release** | v0.33.0 (2026-12-25) |
 | **Phase** | 4, polish and advanced |
 | **Focus** | Unreal Engine shots (experimental, optional), 3D characters fitted from a generated model (Blender, optional), and the long-form and translation gaps contributors keep pointing at |
 
@@ -23,10 +23,9 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 | What | Where | State |
 |------|-------|-------|
 | Unreal Engine shots (experimental) | [Status](../docs/projects/unreal-rendering/STATUS.md), #340 | The direction being worked on. Paused on 2026-12-23 at a finished shot: a cloaked walker in an oak wood, in 4K with sound |
-| Blender studio and fitted characters (experimental) | #334 | Live sessions, hairstyles, contact checks and offline review pages are in v0.33.0 |
 | Setup for other coding agents | #298 | `scripts/setup_agent.py` covers Codex, Kiro, OpenCode and MCP clients. An `npx` bootstrapper is the open half |
 
-Finished and out of this table: supervised cloud rendering of public Cycles scenes was
+Finished and out of this table: the Blender studio milestones (#334) shipped in v0.33.0, and supervised cloud rendering of public Cycles scenes was
 [accepted on 2026-12-18](../docs/projects/cloud-rendering/FINAL.md). Unattended runs and new Vast.ai starts are
 [deferred](../docs/projects/cloud-rendering/BACKLOG.md).
 
@@ -162,7 +161,7 @@ Detail for each release is in [`CHANGELOG.md`](CHANGELOG.md).
 
 | Release | Date | Headline |
 |---------|------|----------|
-| v0.33.0 | in preparation | Offline voice cloning on Apple silicon, `setup_agent.py`, thumbnails compared at phone size, fonts for Chinese and Japanese shorts, live Blender sessions, hairstyles, supervised cloud rendering, Unreal Engine (experimental) |
+| v0.33.0 | 2026-12-25 | Offline voice cloning on Apple silicon, `setup_agent.py`, thumbnails compared at phone size, fonts for Chinese and Japanese shorts, live Blender sessions, hairstyles, supervised cloud rendering, Unreal Engine (experimental) |
 | v0.32.0 | 2026-12-11 | Burned subtitles and a channel mark in `cutdown.py`, a Short for every release, Ideogram 4.6 and `--edit`, a proxy token on Modal endpoints, a living room set |
 | v0.31.0 | 2026-11-29 | The name Agent Video Toolkit, Manim clips (experimental), product screens in `templates/howto`, a brand's house style, spend receipts |
 | v0.30.0 | 2026-11-22 | `templates/lecture` and `templates/howto`, a logo in 3D and a brand's ident, `TerminalSession`, `data_video.py`, fitted characters in close shots |

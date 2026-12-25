@@ -203,7 +203,8 @@ written again on each run, so copy one aside to keep it. A fitted character's `.
 
 ## Setup
 
-1. Install Blender 4.2 or later. The toolkit is made on 5.3 (see *What it has been run on*, below).
+1. Install Blender 4.2 or later. The toolkit is made on 5.3 (see *What it has been run on*, below). Rendering also needs
+   FFmpeg 5.1 or later for its flicker check.
 
    | Platform | Command |
    |---|---|

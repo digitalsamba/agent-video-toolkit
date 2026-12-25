@@ -8,6 +8,8 @@ All notable changes to Agent Video Toolkit (claude-code-video-toolkit before v0.
 
 ## Unreleased
 
+## 2026-12-25 (v0.33.0)
+
 A cloned voice that runs offline on a Mac, one script that sets up Codex, Kiro, OpenCode or an MCP client, thumbnails
 judged at phone size, and Chinese and Japanese headlines in the concept explainer short. For people with Blender: a
 scene that stays open while you compare takes, hairstyles for fitted characters, offline review pages, and supervised
@@ -16,7 +18,7 @@ accounts are all optional, and nothing else in the toolkit needs them.
 
 ### Check these when you upgrade
 
-No endpoint has to be deployed again and no new key is required. Eight things behave differently:
+No endpoint has to be deployed again and no new key is required. Nine things behave differently:
 
 - **`cutdown.py --brand NAME --subtitles FILE` changes the subtitle colours, in every mode.** The plate takes the brand's `bgDark` (or `background`, then `primary`), where it was near-black, and the text is white or the brand's `textDark`, whichever reads better. Pass `--subtitle-plate "#101014" --subtitle-color "#FFFFFF"` for the old look.
 - **`/thumbnail` no longer starts by generating a picture.** It starts from frames of your video and compares them with the title. Generated artwork is an optional last step.
@@ -24,6 +26,7 @@ No endpoint has to be deployed again and no new key is required. Eight things be
 - **Kitchen shots with a mug move differently (Blender, experimental).** The mug changes between hand and table without a jump. A seated character's hand can draw back another way after putting it down, and reaches differently for a mug it put down earlier. There is no setting for the old movement. Run `check` on an older shot and look at it before you render it again.
 - **`blender_render.py render` fails when it cannot read a clip for its flicker check.** A missing or short video used to be skipped or read as clean. `render_checks.json` now has `flicker_coverage`, with the frames and points measured in each shot.
 - **Fit a character again to get the corrected weights (Blender, experimental).** A fit could leave old arm weights on the body, lose small shares of weight at the neck and leave a grafted finger with less than a full share. A saved fit keeps those faults until `blender_render.py fit` runs on the original model.
+- **Blender renders and `contact_sheet.py --frames` need FFmpeg 5.1 or later.** With an older one, such as the 4.4 in Ubuntu 22.04, the film is still written, but the flicker check fails and `blender_render.py render` exits with status 1. Check yours with `ffmpeg -version`.
 - **`voiceover.py --scene-dir DIR --concat FILE` exits with status 1 when joining the scenes fails.** It used to finish as a success. With `--json`, the top level `success` is false in that case.
 - **`qc.py --layout` can report collisions it missed before.** Text that runs into other text during a camera push is now found.
 
@@ -93,9 +96,19 @@ No endpoint has to be deployed again and no new key is required. Eight things be
 
 ### Fixed
 
+- **A rented Blender session takes video textures and says when it can't take a picture (experimental).** An MP4 beside the
+  scene is sent with it. An image sequence or a tiled image is refused by name, where only its first file used to be sent. A
+  fitted character's scene is no longer refused for a library it was once copied from. See
+  [moving pictures on a Pod](../docs/blender-cloud-studio.md).
+
+- **`voiceover.py --concat` joins scenes given by a relative path.** With a relative `--scene-dir` it failed before and did not say so.
+
+- **The faces on the Christmas tree can be laid out by hand.** `"rows"` sets how many hang in each row, and long names stop
+  short of the next tag.
+
 - **A voice clone survives a failed upload.** `qwen3_tts.py` sends a recording of up to 3 MB inside the request when it cannot be uploaded, and no longer says it went to a public host when it did not. By @atabozkurtyunus-ops (#456).
 
-- **YouTube descriptions keep their accents on Windows.** `youtube_upload.py` reads description files as UTF-8, whatever the system's code page. By @atabozkurtyunus-ops (#456).
+- **YouTube descriptions keep their accents on Windows.** `youtube_upload.py` reads description files as UTF-8, whatever the system's code page. A file saved in another encoding has to be saved as UTF-8 first. By @atabozkurtyunus-ops (#456).
 
 - **`qc.py --layout` follows text through a camera push,** and no longer reports Chinese, Japanese or Korean rows set at line height 1 as overlapping. By @zengtianli (#544).
 
