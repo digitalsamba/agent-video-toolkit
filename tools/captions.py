@@ -48,6 +48,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from fractions import Fraction
 from pathlib import Path
 
@@ -65,7 +66,9 @@ MIN_MATCH_RATIO = 0.6
 
 
 def norm(w: str) -> str:
-    return re.sub(r"[^a-z0-9']", "", w.lower())
+    """The word without case or punctuation: the letters, marks and numbers of any script, and the apostrophe."""
+    word = unicodedata.normalize("NFC", w.lower())
+    return "".join(c for c in word if c == "'" or unicodedata.category(c)[0] in "LMN")
 
 
 # ─── Transcription ──────────────────────────────────────────
