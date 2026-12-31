@@ -77,7 +77,8 @@ interface Page {
 export const captionsFor = (audioPath: string): string =>
   audioPath.replace(/\.[^./]+$/, '') + '.captions.json';
 
-const SENTENCE_END = /[.!?…]["')\]]*$/;
+// Sentence and phrase ends, Latin and CJK (CJK matches the SENTENCE_END convention in tools/captions.py).
+const SENTENCE_END = /[.!?…。！？]["')\]]*$/;
 
 const paginate = (
   words: CaptionWord[],
@@ -95,7 +96,7 @@ const paginate = (
     }
     cur = [];
   };
-  const PHRASE_END = /[,;:]["')\]]*$/;
+  const PHRASE_END = /[,;:，、；：]["')\]]*$/;
   for (const w of words) {
     const prev = cur[cur.length - 1];
     const chars = cur.map((c) => c.text).join('').trim().length + w.text.length;

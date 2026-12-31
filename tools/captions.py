@@ -109,6 +109,37 @@ def transcribe_whisper(model, audio: Path, language: str | None) -> list[dict]:
 
 # ─── Script alignment ───────────────────────────────────────
 
+# Chinese and Japanese put no spaces between words, so whitespace splitting hands align() one
+# giant token per sentence and every comparison fails. Each CJK character is its own token,
+# the same convention pacing.py uses to count words; Latin and digit runs stay whole words.
+CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+def script_tokens(text: str) -> list[str]:
+    """The spoken script as tokens align() can match: whitespace words, with CJK characters one per token."""
+    tokens: list[str] = []
+    for word in spoken_text(text).split():
+        for run, is_cjk in _cjk_runs(word):
+            if is_cjk:
+                tokens.extend(run)
+            elif run:
+                tokens.append(run)
+    # A punctuation-only token matches nothing and only drags the match ratio down.
+    return [t for t in tokens if norm(t)]
+
+
+def _cjk_runs(word: str) -> list[tuple[str, bool]]:
+    """Split a whitespace word into (run, is_cjk) runs of CJK and non-CJK characters."""
+    runs: list[tuple[str, bool]] = []
+    for ch in word:
+        cjk = bool(CJK_CHAR.match(ch))
+        if runs and runs[-1][1] == cjk:
+            runs[-1] = (runs[-1][0] + ch, cjk)
+        else:
+            runs.append((ch, cjk))
+    return runs
+
+
 def align(script_words: list[str], heard: list[dict]) -> tuple[list[dict], float]:
     """Map script words onto heard-word timings; interpolate unmatched runs.
 
@@ -579,7 +610,7 @@ def main(argv=None) -> None:
             script_path = Path(args.script) if args.script else audio.with_suffix(".txt")
             if not script_path.is_file():
                 script_path = None
-        if script_path and not spoken_text(script_path.read_text(encoding="utf-8-sig")).split():
+        if script_path and not script_tokens(script_path.read_text(encoding="utf-8-sig")):
             # a wordless phrase (music, a sound): its script says there is nothing to caption, and a
             # transcriber would only hear words in the noise
             try:
@@ -616,7 +647,7 @@ def main(argv=None) -> None:
         words = heard
         try:
             if script_path:
-                script_words = spoken_text(script_path.read_text(encoding="utf-8-sig")).split()
+                script_words = script_tokens(script_path.read_text(encoding="utf-8-sig"))
                 if script_words:
                     words, match_ratio = align(script_words, heard)
             if args.joined:
