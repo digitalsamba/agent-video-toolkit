@@ -151,7 +151,7 @@ the scene, and no shot spec setting covers it yet. The page says so.
 
 | For | Read |
 |-----|------|
-| Fur, leaves or water that may shimmer, **before drawing the shot** | [Draw one frame twice](blender/discoveries/cycles-shimmer.md) |
+| Fur, leaves or water that may shimmer, **before drawing the shot** | [Two small tests](blender/discoveries/cycles-shimmer.md) |
 | Flicker in a movie | [Check the video and count the measured points](blender/discoveries/flicker-input.md) |
 | Held animation at a cut | [Decoded pose order and stream duration](blender/discoveries/held-playback.md) |
 | Decoded video against Blender stills | [Check the decoder before changing the grade](blender/discoveries/matched-frames.md#check-the-decoder-before-changing-the-grade) |
