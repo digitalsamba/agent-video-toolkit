@@ -31,6 +31,7 @@ do it. `--clips` and `--alpha` work with a spec as they do on your own machine.
 | Making the finished film | This page |
 
 Judge the movement in a small draft first. A rented card draws a mistake just as fast.
+With fur, leaves or water in Cycles, [run two small tests](blender/discoveries/cycles-shimmer.md) first to see whether it will shimmer.
 
 ### One picture to look at
 
