@@ -19,6 +19,7 @@ afterwards, because it changes the seed and the output settings.
 import bpy
 scene = bpy.context.scene
 scene.frame_set(140)
+scene.render.image_settings.media_type = "IMAGE"
 scene.render.image_settings.file_format = "PNG"
 for seed in (1, 2):
     scene.cycles.seed = seed
@@ -67,8 +68,10 @@ The light and hair changes were made together, so we don't know how much each di
 
 ## Test 2: movement that is too fast
 
-The noise was fixed and the water still flickered. Test 1 could not show it,
-because the cause was the movement itself. Draw nine frames in a row. For each
+The noise was reduced and the water still flickered. Test 1 could not show it,
+because the cause was the movement itself. Noise that changes between frames shows
+in this test too, so run Test 1 first. Draw nine frames in a row as PNGs, here
+`f0071.png` to `f0079.png`, and run this in their folder. For each
 frame, take its difference from the average of the one before and the one after.
 Steady movement mostly cancels. What goes one way and then back stays.
 
@@ -80,12 +83,15 @@ cv2.imwrite("flicker-times-8.png", np.clip(flicker * 8, 0, 255).astype(np.uint8)
 ```
 
 The picture was brightest on the rings made by falling drops and on the edges of
-the reflection they crossed. The rings were a sine wave with a crest every 10 cm
+the reflection they crossed. The rings were a sine wave with a crest every 10.5 cm
 moving at 0.55 m a second, so each point on the water went up and down about five
-times a second. Crests about 20 cm apart at 0.26 m a second, and fewer drops,
-brought that part of the water from 6.0 to 2.3. The first figure is from a
-1920 wide clip at 256 samples and the second from a 960 wide draft at 128, so the
-real gain is probably larger.
+times a second. With crests 21 cm apart at 0.26 m a second that is a little over
+once a second.
+
+Spacing, speed and the number of drops changed together. In a fixed box round the
+animal's legs the flicker went from 6.0 to 2.3 levels out of 255. The first figure
+is from a 1920 wide clip at 256 samples and the second from a 960 wide draft at
+128, both compared at 960 by 540, so this is not a clean measure of the gain.
 
 Work out the rate before drawing: speed divided by the distance between crests is
 how many times a second the water moves. Anything that really does move fast, such as
