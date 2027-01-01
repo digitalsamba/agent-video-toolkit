@@ -1050,6 +1050,40 @@ def add_take(target, store, take):
     return digest(target)
 
 
+def gpu_preview(args):
+    """Build the same deterministic upload as allocate, without opening the account."""
+    from gpu_approval import Review
+    from gpu_plan import require
+
+    require(args.volume and bool(args.blank) != bool(args.take), "Preview needs --volume and either --blank or --take")
+    require(not args.local_store or args.take, "Preview local store requires --take")
+    require(not args.take or re.fullmatch("[a-f0-9]{64}", args.take), "Expected snapshot digest")
+    require(900 <= args.max_seconds <= 3600 and 60 <= args.idle_timeout <= 900, "Invalid lease limits")
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "worker.zip"
+        sha = bundle(target, worker=True)["sha256"]
+        if args.local_store:
+            sha = add_take(target, args.local_store, args.take)
+        with zipfile.ZipFile(target) as archive:
+            members = archive.namelist()
+    scope = dict(volume=args.volume, take=args.take, members=members, centers=args.data_center,
+                 seconds=args.max_seconds, idle=args.idle_timeout, reference=args.reference,
+                 distance_fields=args.distance_fields, engine=SLIM_DIGEST,
+                 startup=digest(EXAMPLE / "worker.sh"), project_budget_usd=args.project_budget_usd,
+                 max_hourly_usd=args.max_hourly_usd)
+    review = Review(args.gpu_plan, requested="auto", workload="unreal", files={"worker.zip": sha},
+                    image=IMAGE, scope=scope)
+    job = review.result["job"]
+    require(job["max_seconds"] == args.max_seconds, "Match the reviewed duration")
+    if review.offer:
+        require(review.offer["region"] != "ANY" and args.data_center == [review.offer["region"]],
+                "Pin the reviewed data center")
+        require(args.project_budget_usd and args.max_hourly_usd, "Supply the project and hourly limits")
+        require(0 < args.max_hourly_usd + STORAGE <= review.offer["hourly_usd"]
+                and args.project_budget_usd >= job["budget_usd"], "Match the reviewed ceilings including disk")
+    return review
+
+
 def allocate(args, entries, *, pair=None):
     if getattr(args, "reference", False) and not getattr(args, "blank", False):
         raise ValueError("The reference rehearsal needs a blank stage")
@@ -1068,6 +1102,12 @@ def allocate(args, entries, *, pair=None):
         raise ValueError("Expected private volume ID")
     if not 900 <= args.max_seconds <= 3600 or not 60 <= args.idle_timeout <= 900:
         raise ValueError("Lease must be 900-3600s and idle limit 60-900s")
+    review = None
+    if getattr(args, "gpu_plan", None):
+        review = gpu_preview(args)
+        review.verify(args.approve_plan)
+        if pair or getattr(args, "warm_tiles", None) is not None or args.budget_usd != review.result["job"]["budget_usd"]:
+            raise ValueError("Expected the approved single worker and budget")
     active = [e for e in entries if e["status"] != "terminated" and not provider.rejected(e)]
     live = provider.pods()
     if active or live:
@@ -1136,6 +1176,12 @@ def allocate(args, entries, *, pair=None):
     if tiles is not None:
         entry.update(warm_series=True, bundle_sha256=sha, upload_bytes=len(data))
     request = body(args, entry, sha)
+    if review:
+        if (review.result["files"]["worker.zip"] != sha or plan["eligible"] != args.data_center
+                or digest(EXAMPLE / "worker.sh") != review.result["scope"]["startup"]):
+            raise ValueError("Changed Unreal placement or upload")
+        review.live(plan["gpu_usd_h"] + STORAGE, len(plan["eligible"]))
+        review.consume(args.approve_plan)
     ledger = HOME / "pod-receipts.json"
     try:
         with provider.defer_shutdown():
@@ -1180,13 +1226,25 @@ def main():
     parser.set_defaults(gpu="4090")
     sub = parser.add_subparsers(dest="op", required=True)
     p = sub.add_parser("start")
-    for action in (p, sub.add_parser("quote")):
+    from gpu_approval import check_flags, options
+    preview = sub.add_parser("quote")
+    for action in (p, preview):
+        options(action)
         action.add_argument("--max-seconds", type=int, default=1800)
         action.add_argument(
             "--data-center",
             action="append",
             help="Repeat to limit placement to selected Runpod locations",
         )
+    preview.add_argument("--volume")
+    preview.add_argument("--take")
+    preview.add_argument("--blank", action="store_true")
+    preview.add_argument("--reference", action="store_true")
+    preview.add_argument("--distance-fields", action="store_true")
+    preview.add_argument("--idle-timeout", type=int, default=600)
+    preview.add_argument("--local-store", type=Path)
+    preview.add_argument("--project-budget-usd", type=float)
+    preview.add_argument("--max-hourly-usd", type=float)
     p.add_argument("--volume", required=True)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--take")
@@ -1264,6 +1322,10 @@ def main():
     for op in ("status", "stop", "inspect", "capture", "reconcile", "pods"):
         sub.add_parser(op)
     args = parser.parse_args()
+    if args.op in ("start", "quote"):
+        check_flags(args, args.op == "start")
+        if args.op == "quote" and args.gpu_plan:
+            return gpu_preview(args).result
     if args.op == "start":
         storage_notice()
     if args.op == "stop":

@@ -118,6 +118,8 @@ class MarketplaceTests(unittest.TestCase):
         self.session = Mock()
         self.session.request.side_effect = self.api
         self.vast = Vast(self.session, ["private-key"])
+        # Exercise the historical transport only on this in-memory HTTP double.
+        self.vast.check_start = lambda: None
         self.salad = Salad(self.session, ["private-key", "org", "project"])
         self.active = None
         self.fail_delete = self.fail_create = False
@@ -339,6 +341,13 @@ class MarketplaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Reconcile"):
             self.execute(self.vast)
         self.assertEqual(len(self.created), 1)
+
+    def test_vast_transport_hold(self):
+        api = Vast(self.session, ["private-key"])
+        with self.assertRaisesRegex(ValueError, "Vast starts"):
+            api._create(None, "name", "image", [], {})
+        self.session.request.assert_not_called()
+        self.assertIsNone(api.find("name"))
 
     def test_vast(self):
         self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")

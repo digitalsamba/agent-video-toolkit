@@ -43,6 +43,10 @@ class Transient(CatalogError):
     """Retry reads and teardown only. Never repeat a create."""
 
 
+class CreateRejected(CatalogError):
+    """The service explicitly rejected the group request before allocation."""
+
+
 class Marketplace:
     def __init__(self, session, args):
         self.session = session
@@ -63,6 +67,9 @@ class Marketplace:
                 raise CatalogError("Incomplete inventory response")
             if missing and response.status_code == 404:
                 return None
+            if (self.provider == "salad" and method == "POST" and path == ""
+                    and response.status_code in (400, 401, 403, 404, 422)):
+                raise CreateRejected(f"Salad rejected group creation with HTTP {response.status_code}")
             if response.status_code in (408, 429) or response.status_code >= 500:
                 raise Transient("Marketplace temporarily unavailable")
             if response.status_code not in (200, 201, 202, 204):
@@ -358,7 +365,11 @@ class Vast(Marketplace):
                 continue
         return result
 
+    def check_start(self):
+        raise ValueError("Vast starts are on hold pending supervised qualification")
+
     def _create(self, quote, name, image, command, env):
+        self.check_start()
         flags = " ".join("-e " + k + "=" + v for k, v in env.items())
         data = self._call(
             "PUT",
@@ -524,6 +535,8 @@ def allocation(
     from blender_batch import preflight
     from blender_watchdog import guard
 
+    if isinstance(api, Vast):
+        api.check_start()
     if checkpoint is not None and (not callable(checkpoint) or wave is not None):
         raise ValueError("Expected a single worker recovery callback")
     doc = job.to_dict()

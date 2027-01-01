@@ -131,7 +131,7 @@ This is a supervised trial interface. **Applying approval can upload assets and 
 
 1. Prepare an independently renderable public job with [the pinned image](../../../tools/blender_channel.py), CUDA, GPU 4090, region ANY, max_workers 1 and max_seconds at most 600. Use a single private controller directory (0700) and authoritative journal per provider for the entire spending period. Never replace a ledger or use another path to bypass holds.
 2. Verify membership and [recovery access](research/setup.md#optional-vast-recovery-access) for the selected provider. Check [R2 placement](#recover-transfers-without-renting-a-worker). Configure a fresh private [receiver slot](#restrict-receiver-access) with a new random scope, fixed provider and trusted SSH profile. Keep the profile and request private (0600). Independently record account, bucket, job ID and scope.
-3. Use a request file like this synthetic example. Replace the expired timestamp with a UTC expiry covering the maximum job duration and no more than one hour ahead. For Salad use provider salad and the organisation/project string for account. For Vast use provider vast and the positive integer user ID. Never put API keys in the request.
+3. Use a request file like this synthetic example. Replace the expired timestamp with a UTC expiry covering the maximum job duration and no more than one hour ahead. For Salad use provider salad and the organisation/project string for account. Vast accepts a positive integer user ID for offline previews only. The command blocks starts. Never put API keys in the request.
 
 ```json
 {

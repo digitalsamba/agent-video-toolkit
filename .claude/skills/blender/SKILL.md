@@ -67,7 +67,7 @@ Read the page before using a tool. `docs/blender.md` lists every page by the job
   the accepted change in the spec and rerun `check`. [Rebuild and compare](../../../examples/blender-studio/README.md#carry-a-live-pitch-edit-into-the-source).
 - In a two-person reaction, look at eye lead, neck and shoulder timing and the lips on the saved take. A smile can
   [break a lip seal](../../../examples/blender-studio/README.md#check-a-two-person-exchange).
-- Sessions, batches and rented GPUs render Cycles, and specs default to EEVEE, so the look changes. Renting needs the
+- Sessions and older batches require Cycles. The film command supports EEVEE on RunPod and public Cycles on up to ten Salad machines. Renting needs the
   person's explicit agreement on spend and on what is uploaded. Private scenes go to one RunPod Secure Pod only.
 - Before finishing, record evidence, versions, failures and limits on the method page or in
   `docs/blender/discoveries/`. Keep project choices private. Turn a repeated lesson into a test or a helper.

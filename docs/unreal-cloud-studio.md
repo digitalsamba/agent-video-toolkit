@@ -4,6 +4,10 @@
 shots, on your own machine or on a rented RunPod GPU. Nothing else in the toolkit needs Unreal. A person still has to
 watch the result and approve any spending. No unattended Unreal job is registered.
 
+For Blender, [finished Cycles films](cloud-render.md) can use up to ten Salad machines. The older supervised batch command uses one. Neither qualifies a machine for Unreal graphics. See the [provider roadmap](projects/gpu-providers/ROADMAP.md).
+
+Use [a saved offer and archive preview](unreal/discoveries/provider-preview.md) to review the payload offline before a live quote.
+
 ## What it can do today
 
 | You can | Evidence | Limit |

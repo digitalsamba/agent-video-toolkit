@@ -245,7 +245,7 @@ def delete_later(ledger: Path, entry: dict, *, sleep=time.sleep, clock=time.mono
     return entry
 
 
-def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
+def runpod(info, work: Path, folder: Path, todo, budget, limit, rate, *, review=None):
     import blender_channel
     import blender_pod
     sessions = ROOT / "scratch/blender-sessions"
@@ -257,6 +257,10 @@ def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
     args = SimpleNamespace(op="start", quiet=True, gpu="4090", max_seconds=limit, temporary_key=True, image=blender_channel.IMAGE,
                            authorize_spend=True, provision_timeout=min(420, limit), budget_usd=budget + 0.01,
                            project_budget_usd=spent + budget + 0.01, max_hourly_usd=rate)
+    if review:
+        args.gpu_review = review
+        args.budget_usd = budget
+        args.project_budget_usd = spent + budget
     progress, end, times = Progress(info, todo, rate, limit, 1), time.monotonic() + limit, {}
     wanted, home, heard = {f"{f:06d}.png" for f in todo}, set(), time.monotonic()
     try:
@@ -265,6 +269,8 @@ def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
             dial = [pod.ssh[0], "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", *pod.ssh[1:]]
             ssh = lambda command, wait=120, **kw: subprocess.run(dial + [command], capture_output=True, timeout=max(  # noqa: E731
                 20, min(wait, end - time.monotonic())), **({"stdin": subprocess.DEVNULL} | kw if "input" not in kw else kw))
+            if review:
+                review.check_payload(work, WORKER)
             (work / "plan.json").write_text(json.dumps(dict(frames=todo, backends=["OPTIX", "CUDA"])))
             buffer = io.BytesIO()
             import tarfile
@@ -368,33 +374,103 @@ def stop_times(at: float) -> list[dict]:
 
 def salad_rate(api, priority):
     from blender_preflight import _salad
-    gpu, tiers, _ = _salad(api.session, *api.args, details=True)
-    return gpu, tiers[priority]["usd_h"], tiers[priority]["available"]
+    gpu, tiers, quotas = _salad(api.session, *api.args, details=True, cpu=SALAD_CPU)
+    free = max(0, quotas["container_replicas_quota"] - quotas["container_replicas_used"])
+    return gpu, tiers[priority]["usd_h"], min(free, tiers[priority]["available"])
 
 
-def salad_delete(api, names, *, sleep=None) -> list[str]:
-    """Delete by exact name. Gone means not seen three times in a row: a new group can take a moment to be listed.
+def _remove_group(api, name, handle, deleting, save):
+    """Return true only for absence. A name can be reused after a deletion."""
+    current = api.find(name)
+    if current is None:
+        return name in deleting
+    if current[0] != handle:
+        return False
+    if name not in deleting:
+        deleting.append(name)
+        save()
+    api._call("DELETE", "/" + name, missing=True)
+    return False
 
-    Returns the ones that could not be confirmed. Ctrl-C waits until this is done."""
+
+def salad_delete(api, receipts, *, sleep=None, intent=None, record=None):
+    """Match the receipt or recover a lost POST by exact group and per-launch nonce."""
     from blender_pod import defer_shutdown
-    absent = dict.fromkeys(names, 0)
+    from blender_session import write
+
+    def save():
+        if record:
+            write(record, intent)
+
+    deleted = intent["deleting"] if intent else []
+    absent = dict.fromkeys(receipts, 0)
     with defer_shutdown():
         for _ in range(12):
-            for name in [n for n, seen in absent.items() if seen < 3]:
+            for name, handle in receipts.items():
+                if absent[name] >= 3:
+                    continue
                 try:
-                    there = api.find(name) is not None
-                except Exception:  # noqa: BLE001 (no usable answer: ask for the deletion all the same)
-                    there = True
-                absent[name] = 0 if there else absent[name] + 1
-                if there:
-                    try:
-                        api._call("DELETE", "/" + name, missing=True)
-                    except Exception:  # noqa: BLE001 (one refused call must not leave the others running)
-                        pass
+                    if not handle:
+                        if not intent:
+                            continue
+                        group = api._call("GET", "/" + name, missing=True)
+                        if not group or group.get("name") != name:
+                            continue
+                        nonce = group["container"]["environment_variables"].get("CR_RECEIPT")
+                        handle = group.get("id")
+                        if (not nonce or nonce != intent["nonces"][name] or not isinstance(handle, str)
+                                or not handle or handle in receipts.values()):
+                            continue
+                        receipts[name] = handle
+                        save()
+                    gone = _remove_group(api, name, handle, deleted, save)
+                    absent[name] = absent[name] + 1 if gone else 0
+                except Exception:
+                    absent[name] = 0
             if all(seen >= 3 for seen in absent.values()):
                 break
             (sleep or time.sleep)(3)
     return [n for n, seen in absent.items() if seen < 3]
+
+
+def recover_salad(work):
+    """Explicit cleanup only. Never use an old name-only receipt to delete a group."""
+    from blender_market import connect
+    from blender_session import lock
+    with lock(work / "in-use.lock"):
+        for record in pending_salad(work):
+            intent = json.loads(record.read_text())
+            receipts = intent.get("receipts")
+            if (record.is_symlink() or intent.get("provider") != "salad" or not receipts
+                    or any(not re.fullmatch(record.stem + "-[0-9]", name) for name in receipts)):
+                raise Stop("Missing exact group receipts. Inspect the provider account")
+            with connect("salad") as api:
+                if intent["account"] != salad_account(api):
+                    raise Stop("Restore the original Salad account before cleanup")
+                left = salad_delete(api, receipts, intent=intent, record=record)
+            if left:
+                raise Stop("Unresolved Salad groups. Keep the receipt and check the provider account")
+            record.unlink()
+            say("Confirmed removal of", len(receipts), "groups")
+        for record in list(work.glob("film-*-storage.json")):
+            if not record.exists():
+                continue
+            saved = json.loads(record.read_text())
+            folder = work / saved["folder"]
+            if (not re.fullmatch("frames-[0-9a-f]{10}", saved["folder"]) or folder.is_symlink()
+                    or not folder.is_dir() or not saved.get("size")):
+                raise Stop("Missing original frame dimensions or output directory")
+            leftovers(work, folder, saved)
+            if record.exists():
+                raise Stop("Restore access to the original storage bucket")
+
+
+def salad_account(api):
+    return hashlib.sha256(json.dumps(api.args[1:]).encode()).hexdigest()
+
+
+def pending_salad(work):
+    return [p for p in work.glob("film-*.json") if re.fullmatch(r"film-[a-f0-9]{10}\.json", p.name)]
 
 
 def plain(text) -> str:
@@ -444,22 +520,29 @@ def leftovers(work: Path, folder: Path, info: dict):
         if old["folder"] != folder.name:
             continue
         from file_transfer import get_r2_client
-        client, _ = get_r2_client()
+        client, config = get_r2_client()
         if client is None:
             return
+        run = record.name.removesuffix("-storage.json")
+        if (record.is_symlink() or not re.fullmatch("film-[0-9a-f]{10}", run)
+                or old["prefix"] != f"cloud-render/{run}/" or old["bucket"] != config["bucket_name"]):
+            raise Stop("Storage receipt does not match the original film and bucket")
         pages = client.get_paginator("list_objects_v2").paginate(Bucket=old["bucket"], Prefix=old["prefix"])
         for item in [i for page in pages for i in page.get("Contents", [])]:
+            if not item["Key"].startswith(old["prefix"]):
+                raise Stop("Storage listed an unrelated object")
             name = item["Key"].removeprefix(old["prefix"] + "frames/")
             # Any frame of this film, wanted today or not: it was paid for
             if re.fullmatch(r"[0-9]{6}\.png", name) and item["Size"] <= largest(info) and not good(folder / name, info["size"]):
-                bring_home(client, old["bucket"], item["Key"], folder / name, info["size"])
+                if not bring_home(client, old["bucket"], item["Key"], folder / name, info["size"]):
+                    raise Stop("Check the invalid stored frame before clearing storage")
             client.delete_object(Bucket=old["bucket"], Key=item["Key"])
         record.unlink()
 
 
-def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority):
+def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority, *, review=None):
     import blender_channel
-    from blender_market import connect
+    from blender_market import CreateRejected, connect
     from blender_pod import defer_shutdown
     from file_transfer import get_r2_client
     client, config = get_r2_client()
@@ -487,14 +570,21 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
     def fetch(frame) -> bool:
         return bring_home(client, bucket, f"{prefix}frames/{frame:06d}.png", folder / f"{frame:06d}.png", info["size"])
 
+    from blender_session import write
+    receipts, nonces = {}, {}
     names, states, times, record = {}, {}, {}, work / f"{run}.json"
     pool = ThreadPoolExecutor(8)
     with connect("salad") as api:
-        gpu, rate, _ = salad_rate(api, priority)
+        gpu, rate, stock = salad_rate(api, priority)
+        if review:
+            review.live(rate, stock)
+            review.check_payload(work, WORKER)
         progress = Progress(info, todo, rate, limit, machines)
         clock, end, begun, closing = time.time(), time.time() + limit, {}, set()
+        intent = dict(provider="salad", account=salad_account(api), receipts=receipts, nonces=nonces,
+                      ends=end, reserved_usd=budget, deleting=[])
         storage = work / f"{run}-storage.json"
-        storage.write_text(json.dumps(dict(bucket=bucket, prefix=prefix, folder=folder.name)))
+        write(storage, dict(bucket=bucket, prefix=prefix, folder=folder.name, size=info["size"]))
         try:
             code = io.BytesIO()
             with zipfile.ZipFile(code, "w") as archive:
@@ -512,9 +602,8 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
             boot = base64.b64encode(BOOT.encode()).decode()
             for n in range(machines):
                 name = f"{run}-{n}"
-                names[n] = name
-                record.write_text(json.dumps(dict(provider="salad", names=list(names.values()), ends=end)))
-                api._call("POST", "", body={
+                nonce = uuid.uuid4().hex
+                body = {
                     "name": name, "replicas": 1, "autostart_policy": True, "restart_policy": "never",
                     "scheduled-scaling-enabled": True, "scaling-actions": stop_times(end),
                     "container": {
@@ -522,9 +611,33 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                         "resources": {"cpu": SALAD_CPU, "memory": SALAD_MEMORY, "gpu_classes": [gpu]},
                         "command": ["/opt/blender/5.3/python/bin/python3.13", "-c",
                                     f"import base64;exec(base64.b64decode('{boot}'))"],
-                        "environment_variables": {"CR_CODE": link("get_object", "code"), "CR_PLAN": link("get_object", f"plan-{n}"),
-                                                  "CR_SHA": hashlib.sha256(code.getvalue()).hexdigest()}}})
+                        "environment_variables": {"CR_RECEIPT": nonce, "CR_CODE": link("get_object", "code"), "CR_PLAN": link("get_object", f"plan-{n}"),
+                                                  "CR_SHA": hashlib.sha256(code.getvalue()).hexdigest()}}}
+                if review:
+                    review.verify(review.result["approval"])
+                if time.time() + 90 >= end:
+                    raise Stop("Too little time left to schedule another group")
+                names[n] = name
+                receipts[name] = None
+                nonces[name] = nonce
+                write(record, intent)
+                try:
+                    reply = api._call("POST", "", body=body)
+                except CreateRejected as exc:
+                    del receipts[name], nonces[name]
+                    if receipts:
+                        write(record, intent)
+                    else:
+                        record.unlink()
+                    raise Stop(str(exc)) from None
+                handle = reply.get("id")
+                if not isinstance(handle, str) or not handle or handle in receipts.values():
+                    raise Stop("Missing or duplicate Salad receipt. Reconcile before retrying")
+                receipts[name] = handle
+                write(record, intent)
                 back = api._call("GET", "/" + name)
+                if back.get("id") != handle or back.get("name") != name:
+                    raise Stop("Salad group identity changed")
                 if not back.get("scheduled-scaling-enabled") or len(back.get("scaling-actions") or []) < 7:
                     raise Stop("Salad did not confirm the stop time, so the machine was deleted. Nothing was drawn")
             say(f"{machines} machines asked for. Salad has confirmed that each stops by itself")
@@ -550,10 +663,10 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                     if n in closing:
                         if "ended" not in states[n]:  # it costs money until it is really gone
                             try:
-                                if api.find(names[n]) is None:
+                                name = names[n]
+                                if _remove_group(api, name, receipts[name], intent["deleting"],
+                                                 lambda: write(record, intent)):
                                     states[n]["ended"] = time.time()
-                                else:
-                                    api._call("DELETE", "/" + names[n], missing=True)
                             except Exception:  # noqa: BLE001 (asked again in a moment. The other machines draw on)
                                 pass
                         continue
@@ -589,7 +702,7 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
         finally:
             with defer_shutdown():  # a second Ctrl-C waits until the machines are gone and this has said so
                 say("Deleting the machines")
-                left = salad_delete(api, names.values())
+                left = salad_delete(api, receipts, intent=intent, record=record)
                 over = time.time()
                 ran = sum(states.get(n, {}).get("ended", over) - at for n, at in begun.items())
                 if left:
@@ -599,23 +712,29 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                     record.unlink(missing_ok=True)
                     say(f"All machines deleted, confirmed by Salad. They ran {ran:.0f} s in all, about ${ran * rate / 3600:.3f}. "
                         "The bill can take a day")
-            # Nothing is rented any more: bring home what was paid for, and only then empty the storage
-            for job in [pool.submit(fetch, f) for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])]:
-                try:
-                    job.result()
-                except OSError:
-                    pass
-            pool.shutdown(wait=True)
-            (work / f"{run}-machines.json").write_text(json.dumps({str(n): s for n, s in states.items()}, indent=1))
-            waiting = {f"{prefix}frames/{f:06d}.png" for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])}
-            for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-                for item in page.get("Contents", []):
-                    if item["Key"] not in waiting:
-                        client.delete_object(Bucket=bucket, Key=item["Key"])
-            if waiting:
-                say(f"{len(waiting)} finished frames are still in your storage. The next run fetches them first")
+            if left:
+                # Preserve both records and any original error for explicit recovery.
+                pool.shutdown(wait=True)
             else:
-                storage.unlink()
+                # Bring home what was paid for, and only then empty the storage
+                for job in [pool.submit(fetch, f) for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])]:
+                    try:
+                        job.result()
+                    except OSError:
+                        pass
+                pool.shutdown(wait=True)
+                (work / f"{run}-machines.json").write_text(json.dumps({str(n): s for n, s in states.items()}, indent=1))
+                waiting = {f"{prefix}frames/{f:06d}.png" for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])}
+                for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+                    for item in page.get("Contents", []):
+                        if item["Key"].startswith(prefix) and item["Key"] not in waiting:
+                            client.delete_object(Bucket=bucket, Key=item["Key"])
+                if waiting:
+                    say(f"{len(waiting)} finished frames are still in your storage. The next run fetches them first")
+                else:
+                    storage.unlink()
+    if left:
+        raise Stop("Recover unresolved groups and storage with --recover-salad")
     return times
 
 
@@ -638,29 +757,76 @@ def wait_for_card(attempt, minutes: float, *, sleep=time.sleep, clock=time.monot
 
 
 def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False, machines=None, public=False, size=None,
-         samples=None, frames=None, priority="medium", key=None, wait=15):
+         samples=None, frames=None, priority="medium", key=None, wait=15, gpu_plan=None, approve_plan=None):
     """Frames on this computer, or None when it was only asked what it would do."""
+    if (provider == "auto" or approve_plan) and not gpu_plan:
+        raise Stop("Automatic selection and plan approval require --gpu-plan")
+    if gpu_plan and bool(approve_plan) != rent:
+        raise Stop("A planned rental requires both --rent and --approve-plan")
+    if provider not in ("runpod", "salad", "auto"):
+        raise Stop("Unsupported film provider")
+    if machines is not None and (type(machines) is not int or not 1 <= machines <= 10):
+        raise Stop("Choose one to ten machines")
     if not budget or not math.isfinite(budget) or budget <= 0:
         raise Stop("Say the most it may cost: --budget-usd 1")
     from blender_session import lock
     work.mkdir(parents=True, exist_ok=True)
     try:
         with lock(work / "in-use.lock"):
-            return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait)
+            return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait, gpu_plan, approve_plan)
     except RuntimeError as error:
         if str(error).startswith("Already busy: ") and str(work) in str(error):
             raise Stop("This film is already being drawn from another window") from None
         raise
 
 
-def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait):
-    info = pack(scene, work, size=size, samples=samples, frames=frames)
-    info["spec"] = bool(key)
+def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
+          gpu_plan, approve_plan):
+    from blender_session import digest, write
+    review = None
+    prepared = work / "gpu-preview.json"
+    if rent and pending_salad(work):
+        raise Stop("Run --recover-salad on this work directory before another start")
+    if approve_plan:
+        # Blender saves can differ byte for byte. Send only the exact copy reviewed.
+        info = json.loads(prepared.read_text())
+    else:
+        info = pack(scene, work, size=size, samples=samples, frames=frames)
+        info["spec"] = bool(key)
     folder = keep(work, info, scene, key)
-    leftovers(work, folder, info)
+    if rent and not gpu_plan:
+        leftovers(work, folder, info)
     for note in info.get("notes", []):
         say("NOTE      " + note)
     todo = missing(folder, info)
+    if gpu_plan:
+        from blender_channel import IMAGE
+        from gpu_approval import Review
+        payload = [work / "scene.blend", *(work / name for name in info["files"])]
+        if any(f.parent != work or f.is_symlink() or not f.is_file() for f in payload):
+            raise Stop("Review regular files in the film directory")
+        files = {f.name: digest(f) for f in payload}
+        scripts = {name: digest(WORKER / name) for name in ("cloud_frames.py", "cloud_worker.py")}
+        scope = dict(source=digest(scene), key=key, size=size, samples=samples, frames=frames,
+                     info=info, remaining=todo, scripts=scripts, priority=priority, budget=budget,
+                     public=public, machines=machines)
+        review = Review(gpu_plan, requested=provider, workload=info["engine"], files=files, image=IMAGE, scope=scope)
+        job = review.result["job"]
+        if job["budget_usd"] != budget or job["frames"] != len(todo) or not 300 <= job["max_seconds"] <= LONGEST:
+            raise Stop("Match the budget, remaining frame count and 300 to 14400 second film limit")
+        if review.offer:
+            if machines not in (None, review.offer["workers"]) or review.offer["region"] != "ANY":
+                raise Stop("Film placement requires ANY and the reviewed worker count")
+            provider, machines = review.offer["provider"], review.offer["workers"]
+            if provider == "salad" and (not public or priority != review.offer.get("priority", "medium")):
+                raise Stop("Use --public for approved Salad assets and match the reviewed priority")
+        if not rent:
+            write(prepared, info)
+            say(json.dumps(review.result, indent=2))
+            return None
+        review.verify(approve_plan)
+        if any(work.glob("film-*-storage.json")):
+            raise Stop("Run --recover-salad on this work directory to recover earlier storage")
     if not todo:
         say(f"All {info['last'] - info['first'] + 1} frames are already here")
         return info, folder
@@ -679,6 +845,9 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
         machines = machines or max(1, min(10, len(todo) // 30))
         free = stock >= machines
     limit = int(min(LONGEST, budget / machines / rate * 3600))
+    if review:
+        review.live(rate, int(free) if provider == "runpod" else stock)
+        limit = review.result["job"]["max_seconds"]
     summary(info, todo, provider, rate, machines, budget, limit, folder)
     if limit < 300:
         raise Stop(f"${budget:.2f} buys {limit} s on {machines} machine(s), too little to start and draw")
@@ -690,11 +859,14 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
     if provider == "salad" and not public:
         raise Stop("Salad's machines belong to strangers who can read your files. Add --public if anybody may see this scene")
     check_clock("https://api.runpod.io/v2/pods" if provider == "runpod" else "https://api.salad.com/api/public")
+    if review:
+        review.consume(approve_plan)
+        wait = 0
     start = time.monotonic()
     if provider == "runpod":
-        times = wait_for_card(lambda: runpod(info, work, folder, todo, budget, limit, quote["gpu_usd_h"]), wait)
+        times = wait_for_card(lambda: runpod(info, work, folder, todo, budget, limit, quote["gpu_usd_h"], review=review), wait)
     else:
-        times = salad(info, work, folder, todo, budget, limit, machines, priority)
+        times = salad(info, work, folder, todo, budget, limit, machines, priority, review=review)
     if times:
         say(f"{len(todo)} frames in {(time.monotonic() - start) / 60:.1f} minutes, "
             f"{sorted(times.values())[len(times) // 2]:.2f} s each on a machine")
@@ -736,6 +908,8 @@ def _salad_names():
 
 
 def add_options(parser):
+    from gpu_approval import options
+    options(parser)
     parser.add_argument("--budget-usd", type=float, help="the most this run may cost, start-up included")
     parser.add_argument("--rent", action="store_true", help="really rent. Without it, only say what it would do")
     parser.add_argument("--wait", type=float, default=15, help="with runpod: minutes to wait for a free card (default 15)")
@@ -747,15 +921,28 @@ def add_options(parser):
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("scene", nargs="?", help="a .blend file")
-    p.add_argument("--provider", choices=["runpod", "salad"], default="runpod")
+    p.add_argument("--provider", choices=["runpod", "salad", "auto"], default="runpod")
     p.add_argument("--frames", help="FIRST-LAST (default: the scene's own range)")
     p.add_argument("--size", help="WIDTHxHEIGHT (default: the scene's own)")
     p.add_argument("--samples", type=int)
     p.add_argument("--audio", help="a sound file to put in the film")
     p.add_argument("--out", help="the film (default: beside the scene)")
+    p.add_argument("--recover-salad", type=Path, metavar="WORK", help="clean up pending film groups by exact receipt")
     p.add_argument("--running", action="store_true", help="list rented machines that may still cost money")
     add_options(p)
     a = p.parse_args()
+    if a.recover_salad:
+        if a.rent or a.running or a.scene or a.gpu_plan or a.approve_plan:
+            p.error("Run --recover-salad WORK separately")
+        try:
+            recover_salad(a.recover_salad)
+            return 0
+        except Stop as error:
+            say(str(error))
+            return 2
+        except Exception as error:
+            say("Cleanup incomplete. Keep the journal and check the account.", type(error).__name__)
+            return 2
     if a.running:
         return running()
     if not a.scene:
@@ -775,7 +962,8 @@ def main() -> int:
         out = Path(a.out).resolve() if a.out else scene.with_name(scene.stem + (f"-{a.frames}" if frames else "") + ".mp4")
         say(f"Film      {out}" + ("" if a.audio else ", silent (add sound with --audio mix.wav)"))
         found = draw(scene, scene.parent / f"{scene.stem}-cloud", provider=a.provider, budget=a.budget_usd, rent=a.rent,
-                     machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait)
+                     machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait,
+                     gpu_plan=a.gpu_plan, approve_plan=a.approve_plan)
         if found:
             info, folder = found
             film(folder, info, out, Path(a.audio).resolve() if a.audio else None)
@@ -785,7 +973,7 @@ def main() -> int:
     except KeyboardInterrupt:
         say("Stopped. Finished frames are kept")
         return 130
-    except (Stop, ValueError, RuntimeError, OSError) as error:
+    except (Stop, ValueError, RuntimeError, OSError, KeyError, TypeError) as error:
         say(f"STOPPED: {error}")
         return 2
     except Exception as error:  # noqa: BLE001 (a storage or service library's own error: the machines are deleted by now)

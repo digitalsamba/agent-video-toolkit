@@ -55,7 +55,7 @@ def _rate(value):
     return rate
 
 
-def _salad(session, key, org, project, *, details=False):
+def _salad(session, key, org, project, *, details=False, cpu=2):
     base = "https://api.salad.com/api/public/organizations/" + org
     headers = {"Salad-Api-Key": key}
 
@@ -68,7 +68,7 @@ def _salad(session, key, org, project, *, details=False):
     (gpu,) = [c for c in classes if c["name"] == "RTX 4090 (24 GB)"]
     # Use the pilot shape. The availability API accepts arbitrary storage
     # bytes that the container creation API can reject.
-    shape = dict(cpu=2, memory=16384)
+    shape = dict(cpu=cpu, memory=16384)
     counts = query(
         "Availability",
         "/availability/sce-gpu-availability",

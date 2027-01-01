@@ -464,6 +464,8 @@ def lease(args, folder, files, deadline, *, progress=None, batch=None):
                     )
                     write(ledger, entries)
 
+        if review := getattr(args, "gpu_review", None):
+            review.live(plan["gpu_usd_h"] + STORAGE, 1)
         with defer_shutdown():
             entries.append(entry)
             write(ledger, entries)

@@ -1339,6 +1339,10 @@
       "path": "tools/unreal_cloud.py",
       "description": "Quote a Runpod editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
       "usage": "uv run tools/unreal_cloud.py quote",
+      "options": {
+        "--gpu-plan": "Preview a saved editor offer and worker archive offline",
+        "--approve-plan": "Bind a start to the reviewed preview"
+      },
       "status": "experimental",
       "env": [
         "RUNPOD_API_KEY"
@@ -1352,6 +1356,20 @@
       "status": "experimental",
       "category": "3d"
     },
+    "gpu_plan": {
+      "path": "tools/gpu_plan.py",
+      "description": "Compare saved GPU offers for Blender and Unreal with workload evidence, delivery estimates and cost limits",
+      "usage": "uv run tools/gpu_plan.py examples/gpu-planning/december.json --as-of 2026-12-30T12:02:00Z",
+      "status": "experimental",
+      "category": "3d"
+    },
+    "gpu_canary": {
+      "path": "tools/gpu_canary.py",
+      "description": "Simulate one public Vast probe and its cleanup in a fresh local journal",
+      "usage": "uv run tools/gpu_canary.py --drill scratch/v1-rehearsal.sqlite",
+      "status": "experimental",
+      "category": "3d"
+    },
     "cloud_render": {
       "path": "tools/cloud_render.py",
       "description": "Draw a Blender film on a rented graphics card and bring back the MP4: Eevee or Cycles on one private RunPod card, public Cycles scenes on several SaladCloud machines. Says the cost first and rents only with --rent",
@@ -1359,7 +1377,10 @@
       "status": "experimental",
       "options": {
         "--rent": "Really rent, within --budget-usd",
-        "--provider": "runpod (default) or salad",
+        "--provider": "runpod (default), salad or auto with a saved plan",
+        "--gpu-plan": "Compare saved offers offline",
+        "--approve-plan": "Bind a rental to a reviewed preview",
+        "--recover-salad": "Recover pending film groups and storage without renting",
         "--running": "List machines that may still cost money"
       },
       "category": "3d"

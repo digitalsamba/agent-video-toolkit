@@ -23,6 +23,8 @@ uv run tools/cloud_render.py scene.blend --budget-usd 1
 what it would do. It does not look at your credit. Add `--rent` to
 do it. `--clips` and `--alpha` work with a spec as they do on your own machine.
 
+See [compare saved GPU offers](projects/gpu-providers/USAGE.md) for automatic selection, offline previews and Salad recovery.
+
 ## What are you doing?
 
 | | Use |
