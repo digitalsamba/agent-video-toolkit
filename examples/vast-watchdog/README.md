@@ -19,12 +19,19 @@ The runtime test advances the fixture deadline into the past and intercepts all 
 
 ## Hosted synthetic drill
 
+If the browser is on a different device, use `wrangler login --device --browser=false --use-keyring --scopes account:read user:read workers_scripts:write d1:write`. Approve the short-lived code on Cloudflare's verification page. Check the account with `wrangler whoami`. Keep authorization details private.
+
 Use a fresh D1 database and an unused Worker name on the intended account. Never overwrite another deployment. Use Wrangler from above as `wrangler`. Copy wrangler.toml to ignored wrangler.private.toml and replace the placeholder database ID with the result of the create command. Keep fixture mode and leave all secrets unset.
 
 ```sh
 wrangler d1 create studio-vast-watchdog-v1
 wrangler d1 execute DB -c wrangler.private.toml --remote --file schema.sql
 wrangler deploy -c wrangler.private.toml
+```
+
+Confirm the deploy output lists the one-minute schedule before seeding. On a new account an upload can succeed while the schedule fails with Cloudflare error 10063. Open the account's Workers overview to initialize its workers.dev subdomain. Keep workers_dev and preview_urls disabled. Retry only `wrangler triggers deploy -c wrangler.private.toml` and confirm the schedule.
+
+```sh
 wrangler d1 execute DB -c wrangler.private.toml --remote --file drill.sql
 wrangler d1 execute DB -c wrangler.private.toml --remote --command "SELECT state, checked, attempted-deadline AS delay_s, acknowledged, absent FROM lease"
 ```

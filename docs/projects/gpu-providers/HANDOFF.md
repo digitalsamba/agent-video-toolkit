@@ -15,7 +15,7 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P4 | The single probe simulation ran locally. Failure tests cover provider replies, ownership, receipt recovery, delayed bills and storage cleanup |
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
-| Local tests passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
+| Hosted drill completed late | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
 | Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
@@ -92,4 +92,8 @@ After the signed links expired, both inventory views returned zero matching grou
 
 ### Cloudflare cleanup drill on 1 January 2027
 
-All 16 watchdog tests passed. Wrangler validated the fixture bundle and imported the schema locally. Miniflare executed the scheduled handler against D1 with zero outbound requests for the fixture and one intercepted inventory and deletion pair for the mock provider. Wrangler authorization timed out before hosted deployment. Resume with [the synthetic drill](../../../examples/vast-watchdog/README.md#hosted-synthetic-drill). No Vast credential or actual rental is needed. Keep V1 blocked.
+All 16 watchdog tests passed. Wrangler validated the fixture bundle and imported the schema locally. Miniflare executed the scheduled handler against D1 with zero outbound requests for the fixture and one intercepted inventory and deletion pair for the mock provider. The initial browser authorization timed out. Device authorization succeeded. See the [synthetic drill](../../../examples/vast-watchdog/README.md#hosted-synthetic-drill) for the account initialization step after error 10063.
+
+The hosted Worker ran in fixture mode without a Vast key. The first observed check removed the synthetic instance 466 seconds after seeding, **346 seconds past the two-minute deadline**. D1 recorded absence at 526 and 586 seconds and zero remaining fixture rows. The schedule was new. This measures first activation and cannot predict steady-state delay. The laptop polled read-only status after seeding. No real provider deletion, laptop outage, disk cleanup or billing was tested.
+
+The Worker and consumed D1 slot remain deployed for inspection. After the drill the API returned an empty cron list and disabled public and preview URLs. Keep V1 blocked. For the next rehearsal verify a recent scheduled heartbeat before arming a fresh timed fixture. Require independent receipt recovery, alert delivery, bounded compute and storage and approval before any live trial.
