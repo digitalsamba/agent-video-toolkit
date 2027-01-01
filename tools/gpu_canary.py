@@ -24,9 +24,17 @@ def begin(db, name, request, approval, expires, create, *, clock=time.time):
         db.execute("""CREATE TABLE IF NOT EXISTS v1 (
             slot INTEGER PRIMARY KEY CHECK(slot=1), name TEXT UNIQUE, approval TEXT, handle TEXT, state TEXT)""")
         db.execute("INSERT INTO v1 VALUES(1,?,?,NULL,'pending')", (name, approval))
-    require(clock() < expires, "Canary expired after reservation")
+    if clock() >= expires:
+        with db:
+            db.execute("UPDATE v1 SET state='expired_before_dispatch' WHERE slot=1")
+        raise ValueError("Canary expired after reservation")
     handle = create(name, public_probe())
-    receipt(db, name, handle)
+    if type(handle) is int:
+        handle = str(handle)
+    try:
+        receipt(db, name, handle)
+    except sqlite3.Error as error:
+        raise RuntimeError(f"Keep private receipt {handle} for manual reconciliation. Do not retry") from error
     return handle
 
 
@@ -42,24 +50,107 @@ def recover(db, api, *, sleep=time.sleep):
     name, handle, state = db.execute("SELECT name,handle,state FROM v1 WHERE slot=1").fetchone()
     if state == "closed":
         return
+    require(state != "expired_before_dispatch", "Expired without dispatch. Keep the consumed slot")
     require(handle, "Unconfirmed creation. Obtain the exact receipt before cleanup")
     inventory = api.audit_inventory()
     matches = [r for r in inventory if r["name"] == name or r["id"] == handle]
-    require(matches == [dict(name=name, id=handle)] or (state == "deleting" and not matches),
+    require(matches == [dict(name=name, id=handle)] or (state in ("deleting", "acknowledged") and not matches),
             "Ambiguous or missing canary")
-    with db:
-        db.execute("UPDATE v1 SET state='deleting' WHERE slot=1")
-    api.destroy(name, handle, sleep=sleep, acknowledged=state == "deleting" and not matches)
+    def acknowledge():
+        with db:
+            db.execute("UPDATE v1 SET state='acknowledged' WHERE slot=1")
+
+    acknowledged = state == "acknowledged" and not matches
+    if not acknowledged:
+        with db:
+            db.execute("UPDATE v1 SET state='deleting' WHERE slot=1")
+    api.destroy(name, handle, sleep=sleep, acknowledged=acknowledged, on_delete=acknowledge)
+    acknowledge()
     require(not any(r["name"] == name or r["id"] == handle for r in api.audit_inventory()),
             "Verify deletion before closing")
     with db:
         db.execute("UPDATE v1 SET state='closed' WHERE slot=1")
 
 
+LOSS_KEYS = ("stopped_s", "compute_deleted_s", "storage_deleted_s", "final_bill_micros")
+
+
+def check_loss(events):
+    for key in LOSS_KEYS:
+        require(type(events.get(key)) is int and events[key] >= 0, f"Unconfirmed {key}")
+    require(events["stopped_s"] <= 900, "Provider deadline missed")
+    require(events["stopped_s"] <= events["compute_deleted_s"] <= events["storage_deleted_s"] <= 960,
+            "Unbounded compute or storage cleanup")
+    require(events["final_bill_micros"] <= 100000, "Simulated charge exceeded reserve")
+
+
+def loss_drill(path, *, boot_deadline=900, disk_delay=35, bill=85000):
+    """Simulated remote journal, stalled boot and laptop loss before a creation reply."""
+    from contextlib import closing
+
+    with path.open("xb"):
+        pass
+    request = public_probe()
+    name = "v1-" + uuid.uuid4().hex
+
+    # A hypothetical provider has a hard deadline and an independent receipt log.
+    # No Vast client or credentials are available to this simulation.
+    with closing(sqlite3.connect(path)) as provider:
+        provider.execute("CREATE TABLE simulated_events (event TEXT PRIMARY KEY, value INTEGER)")
+        provider.execute("CREATE TABLE simulated_contract (name TEXT, handle TEXT, deadline INTEGER)")
+
+        def record(key, value):
+            with provider:
+                provider.execute("INSERT INTO simulated_events VALUES (?,?)", (key, value))
+
+        def create(label, payload):
+            with provider:
+                provider.execute("INSERT INTO simulated_contract VALUES (?,?,?)", (label, "1", boot_deadline))
+            raise TimeoutError("Lost controller before receipt")
+
+        with closing(sqlite3.connect(path)) as laptop:
+            try:
+                begin(laptop, name, request, fingerprint([name, request, 120]), 120, create, clock=lambda: 0)
+            except TimeoutError:
+                pass
+
+        label, handle, deadline = provider.execute("SELECT * FROM simulated_contract").fetchone()
+        record("stopped_s", deadline)
+
+        class Cleaner:
+            def audit_inventory(self):
+                if provider.execute("SELECT 1 FROM simulated_events WHERE event='compute_deleted_s'").fetchone():
+                    return []
+                return [dict(name=label, id=handle)]
+
+            def destroy(self, worker, resource, *, on_delete, **kwargs):
+                require((worker, resource) == (label, handle), "Wrong simulated resource")
+                record("compute_deleted_s", deadline + 5)
+                on_delete()
+
+        with closing(sqlite3.connect(path)) as cleaner:
+            receipt(cleaner, label, handle)
+            recover(cleaner, Cleaner())
+        # Instance deletion is durable before closing compute. Disk and bill arrive later.
+        deleted, = provider.execute("SELECT value FROM simulated_events WHERE event='compute_deleted_s'").fetchone()
+        if disk_delay is not None:
+            record("storage_deleted_s", deleted + disk_delay)
+        if bill is not None:
+            record("final_bill_micros", bill)
+        evidence = dict(provider.execute("SELECT event,value FROM simulated_events"))
+        check_loss(evidence)
+    return dict(status="simulated_settled", simulated=True, live_enabled=False, evidence=evidence)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--drill", type=Path, help="new local SQLite journal for one simulated launch")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--loss-drill", type=Path, help="new journal for simulated controller loss during boot")
+    modes.add_argument("--drill", type=Path, help="new local SQLite journal for one simulated launch")
     args = parser.parse_args()
+    if args.loss_drill:
+        print(json.dumps(loss_drill(args.loss_drill)))
+        return
     if not args.drill:
         parser.error("Live V1 disabled. Use --drill with a new journal")
     # Exclusive creation also prevents opening historical ledgers.

@@ -1363,6 +1363,13 @@
       "status": "experimental",
       "category": "3d"
     },
+    "gpu_s1": {
+      "path": "tools/gpu_s1.py",
+      "description": "Check the public Disk Panic benchmark against reference pictures and audio and rehearse missing frame recovery offline",
+      "usage": "uv run tools/gpu_s1.py REFERENCE FRAMES MOVIE SOUND --replay 5",
+      "status": "experimental",
+      "category": "3d"
+    },
     "gpu_canary": {
       "path": "tools/gpu_canary.py",
       "description": "Simulate one public Vast probe and its cleanup in a fresh local journal",

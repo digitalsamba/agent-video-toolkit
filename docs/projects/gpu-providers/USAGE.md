@@ -51,3 +51,37 @@ Only a selected cloud route gets an approval digest. It covers the plan, files, 
 Use `uv run tools/cloud_render.py --recover-salad WORK` with the original private film work directory. For a spec this is the cloud subfolder of its output directory. For a blend file use the folder ending in -cloud beside it. This command can delete matching rented groups, retrieve frames and remove their temporary objects. It never creates a group.
 
 Use the original account and bucket. Cleanup checks the provider ID. A lost creation reply requires a matching launch marker on the exact group. If the service hides the marker or inventory is uncertain, keep the journal and inspect the account. A crash before dispatch or a manual deletion before the controller recorded its attempt can leave no proof of the outcome. Review the exact provider inventory and billing history before retiring the record. Older records without the required identity or dimensions need manual reconciliation. A slow upload can consume the approval and outlast the quote. Recheck storage and obtain a fresh preview. Verify the provider bill separately. The [older batch command](../cloud-rendering/OPERATIONS.md) has its own recovery procedure.
+
+## S1 rehearsal for Disk Panic
+
+Use trusted local benchmark copies only. The [public shot spec](../../../examples/blender-disk-panic/spec.json) defaults to EEVEE. Use the Cycles variant with Blender 5.3, 64 samples, 540 frames at 1920 by 1080 and 24 fps. Freeze one scene for both runs. The December RunPod reference and original mono mix are private local fixtures. Their SHA-256 fingerprints are pinned in [the checker](../../../tools/gpu_s1.py). A new reference needs a separate review.
+
+Set REF to the reference PNG directory, MIX to its sound.wav, and FRAMES and MOVIE to the candidate PNG directory and MP4. Use a fresh temporary directory with at least 2 GiB free. FFmpeg and ffprobe must be on PATH.
+
+```sh
+uv run --offline --frozen tools/gpu_s1.py "$REF" "$FRAMES" "$MOVIE" "$MIX" --replay 1
+uv run --offline --frozen tools/gpu_s1.py "$REF" "$FRAMES" "$MOVIE" "$MIX" --replay 5
+```
+
+The replay uses the film command's frame assignment and missing-frame scan. It omits one frame and truncates the next on the last worker in a disposable copy. It requires exactly those two in the retry list, copies them back from the retained render and checks the sequence hash. This tests local resume logic. Only a paid trial can test actual worker loss. Omit the replay flag for quality checks alone.
+
+Require exactly 540 numbered PNGs, a matching decoded H.264 sequence, square pixels, limited range, BT.709 matrix and primaries, and timestamps within 1 ms of the 24 fps grid. Record the transfer tag. The historical films use sRGB transfer. Expect BT.709 from the current film command. Check each RGB channel on a 0 to 255 scale. Mean absolute error must stay at or below 1 for PNG against reference and 5 for movie against PNG. The corresponding 16 pixel tile limits are 24 and 60. These tolerances can miss small changes or swaps of very similar pictures. Review the picture before acceptance.
+
+Require a single mono AAC track, start within 1 ms, duration within one frame and zero-lag correlation at least 0.98 at 44.1 kHz. In every quarter second, RMS difference may be at most 35 percent of reference RMS plus 0.002 full scale. Keep hashes and JSON results private.
+
+## S1 live prerequisites
+
+1. Recheck the [Salad quota and availability](https://docs.salad.com/container-engine/explanation/core-concepts/overview) for 4 CPU cores, 16 GiB and one RTX 4090 per group. Use medium priority and any region only for an explicitly public bundle. Inspect the scene, scripts and every dependency. Keep the mix local. Compare local rendering before paying.
+2. Use separate clean work folders with identical scene bytes. Preview the current film command for one worker first and five next. Only an approved trial may interrupt one identified group. Record the frame set before recovery. Use the recovery command above on unresolved runs before any restart. Require zero unexpected retries, no duplicate output names and the first recovered frame within 600 seconds. A new paid attempt needs a new review.
+3. Proposed time limits are 1800 seconds for one worker, 900 for five and 600 for one recovery worker. Stop at the first missed limit. At USD 0.347 per worker-hour that is USD 0.6651 for 6900 scheduled worker-seconds rounded up. Reserve cleanup and storage separately. Count boot, scheduling delays, replacements, transfers and retries. Require zero open groups and objects after cleanup. Recheck after signed links expire, up to 900 seconds after the limit. Reconcile posted charges within the larger of USD 0.01 and 10 percent of the measured estimate, always inside the approved ceiling.
+4. Check [R2 billing](https://developers.cloudflare.com/r2/pricing/) against actual remaining allowances. Standard has free direct egress. Budget up to USD 0.0185 per GB-month, USD 4.50 per million Class A requests and USD 0.36 per million Class B requests at 1 January 2027 rates. Count lists, writes, status polling, reads and retries. Include rounding across the billing account. Existing plans may have transitional rates. Do not assume unused free tier. Leave the trial blocked while any exposure is unbounded.
+
+These are draft limits. They provide no spend or upload authority. Require a fresh price, approved payload, expiry, attempt count, maximum total and cleanup owner before dispatch. Preserve the existing supervised route and all historical holds.
+
+## V1 controller loss rehearsal
+
+```sh
+uv run --offline --frozen tools/gpu_canary.py --loss-drill scratch/v1-loss.sqlite
+```
+
+Always choose a new journal. A simulated provider records a contract and loses the reply before boot. A separate connection uses the simulated receipt to clean up. The exercise requires compute stopped by 900 seconds, compute and disk deleted by 960 seconds and a final charge at most USD 0.10. These are hypothetical provider guarantees. The local 120 second dispatch expiry does not end a rental. A slot protects one journal only. No live adapter exists. A live implementation would need independent contract enforcement, an external durable receipt and shared attempt limits across controllers. See the [Vast evidence](../../unreal/discoveries/vast-cache.md).

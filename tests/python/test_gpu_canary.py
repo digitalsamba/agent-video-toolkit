@@ -75,3 +75,38 @@ class Canary(unittest.TestCase):
             trial.recover(db, api)
             self.assertTrue(api.destroy.call_args.kwargs["acknowledged"])
             self.assertEqual(db.execute("SELECT state FROM v1").fetchone()[0], "closed")
+
+    def test_crash_before_delete_is_not_acknowledgement(self):
+        self.begin()
+        api = Mock()
+        api.audit_inventory.side_effect = [[dict(name="probe", id="42")], [], []]
+        api.destroy.side_effect = [TimeoutError(), None]
+        with self.assertRaises(TimeoutError):
+            trial.recover(self.db, api)
+        trial.recover(self.db, api)
+        self.assertFalse(api.destroy.call_args.kwargs["acknowledged"])
+
+    def test_expiry_after_reservation_never_dispatches(self):
+        approval = fingerprint(["probe", self.request, 60])
+        with self.assertRaisesRegex(ValueError, "after reservation"):
+            trial.begin(self.db, "probe", self.request, approval, 60, self.create,
+                        clock=Mock(side_effect=[0, 0, 61]))
+        self.create.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "without dispatch"):
+            trial.recover(self.db, Mock())
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.begin()
+
+    def test_numeric_receipt_survives_database_error_in_private_exception(self):
+        self.create.return_value = 42
+        with patch.object(trial, "receipt", side_effect=sqlite3.OperationalError()), self.assertRaisesRegex(
+                RuntimeError, "42"):
+            self.begin()
+        self.assertEqual(self.db.execute("SELECT state FROM v1").fetchone()[0], "pending")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.begin()
+
+    def test_numeric_receipt(self):
+        self.create.return_value = 42
+        self.assertEqual(self.begin(), "42")
+        self.assertEqual(self.db.execute("SELECT handle FROM v1").fetchone()[0], "42")
