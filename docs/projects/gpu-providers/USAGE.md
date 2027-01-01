@@ -80,6 +80,8 @@ These are draft limits. They provide no spend or upload authority. Require a fre
 
 ## V1 controller loss rehearsal
 
+See the [Cloudflare watchdog](../../../examples/vast-watchdog/README.md) for a separate synthetic scheduled cleanup drill. It cannot certify provider expiry or settle charges.
+
 ```sh
 uv run --offline --frozen tools/gpu_canary.py --loss-drill scratch/v1-loss.sqlite
 ```

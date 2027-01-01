@@ -1,0 +1,147 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import worker, { tick } from './worker.mjs'
+
+const sql = name => readFileSync(new URL(name + '.sql', import.meta.url), 'utf8')
+function setup(mode = 'destroy', pending = false) {
+  const db = new DatabaseSync(':memory:')
+  db.exec(sql('schema'))
+  db.exec(sql('drill').replace(',123);',pending ? ',NULL);' : ',123);').replace("1,'fixture'", "1,'" + mode + "'"))
+  const read = () => db.prepare('SELECT * FROM lease').get()
+  const { deadline: t, label, receipt: id } = read()
+  const env = {MODE:mode, VAST_API_KEY:'fake', DB:{
+    prepare(query) {
+      const stmt = db.prepare(query)
+      let args = []
+      return {
+        bind(...values) { args = values; return this },
+        first: () => stmt.get(...args),
+        all: () => ({results:stmt.all(...args)}),
+        run: () => ({meta:stmt.run(...args)}),
+      }
+    },
+  }}
+  const item = {id,label}
+  const actions = []
+  let rows = [item]
+  const send = async (url, opts) => {
+    assert.equal(opts.redirect,'manual')
+    if (opts.method === 'DELETE') {
+      actions.push(url)
+      rows = []
+      return Response.json({success:true})
+    }
+    return page(rows)
+  }
+  return {env, db, read, t, item, actions, send, run:(at, transport=send)=>tick(env,at,transport)}
+}
+function page(rows, overrides={}) {
+  return Response.json({success:true,instances:rows,instances_found:rows.length,
+    total_instances:rows.length,next_token:null,...overrides})
+}
+
+test('fixture cannot reach Vast, even with credentials',async()=>{
+  const {run,t,read} = setup('fixture')
+  for (const delta of [-60,0,60,90,120]) await run(t+delta,()=>assert.fail())
+  assert.equal(read().state,'instance_absent')
+})
+test('receipt + exact label, deadline and two later confirmations',async()=>{
+  const {run,t,actions,read} = setup()
+  assert.equal(await run(t-1),'watching')
+  assert.deepEqual(actions,[])
+  assert.equal(await run(t),'acknowledged')
+  assert.equal(await run(t+60),'checking_absence')
+  assert.equal(await run(t+120),'instance_absent')
+  assert.deepEqual(actions,['https://console.vast.ai/api/v0/instances/123/'])
+  assert.equal(read().attempted,t)
+})
+test('no receipt never authorises deletion',async()=>{
+  const {run,t,actions,item} = setup("destroy", true)
+  assert.equal(await run(t-30,()=>page([])),"ready")
+  assert.equal(await run(t,()=>page([{...item,id:123}])),"missing_receipt")
+  assert.equal(await run(t+2,()=>page([])),"unresolved")
+  assert.deepEqual(actions,[])
+})
+test('immutable receipt and deadline',()=>{
+  const {db} = setup()
+  for (const change of ['deadline=deadline+1','receipt=42','mode=\'fixture\'','label=\'a\''])
+    assert.throws(()=>db.exec('UPDATE lease SET '+change),/Immutable/)
+})
+test('observe mode never sends delete',async()=>{
+  const {run,t,actions} = setup('observe')
+  assert.equal(await run(t),'would_destroy')
+  assert.deepEqual(actions,[])
+})
+test('invalid, incomplete or ambiguous inventory fails closed',async()=>{
+  const {run,t,item,actions,send} = setup()
+  let at=t
+  for (const response of [page([]),page([{...item,id:1}]),page([{...item,label:null}]),
+    page([item,{...item,id:1}]),page([item,item]),page([item],{total_instances:2}),
+    page([item],{success:false}),new Response('',{status:401})]) {
+    assert.match(await run(at++,(url,opts)=>opts.method==='GET'?response:send(url,opts)),
+      /^(identity_conflict|inventory_error|unconfirmed_absence)$/)
+  }
+  assert.deepEqual(actions,[])
+})
+test('later page can veto an exact match',async()=>{
+  const {run,t,item} = setup()
+  assert.equal(await run(t,url=>url.includes('after_token=next')?
+    page([{...item,id:42}],{total_instances:2}):page([item],{total_instances:2,next_token:'next'})),
+    'identity_conflict')
+})
+test('uncertain deletion stays open and can retry a matching instance',async()=>{
+  const {run,t,send} = setup()
+  assert.equal(await run(t,(url,opts)=>opts.method==='GET'?send(url,opts):Promise.reject(Error())),'delete_uncertain')
+  assert.equal(await run(t+60,()=>page([])),'unconfirmed_absence')
+  assert.equal(await run(t+120),'acknowledged')
+})
+test('overlapping ticks cannot both delete',async()=>{
+  const {run,t,actions} = setup()
+  await Promise.allSettled([run(t),run(t)])
+  assert.equal(actions.length,1)
+})
+test('mode mismatch never runs the transport',async()=>{
+  const {env} = setup()
+  env.MODE='fixture'
+  await assert.rejects(worker.scheduled({},env),/Invalid/)
+})
+test('slot cannot be recycled',()=>{
+  const {db} = setup()
+  assert.throws(()=>db.exec('DELETE FROM lease'),/Retain/)
+  assert.throws(()=>db.exec('INSERT OR REPLACE INTO lease SELECT * FROM lease'),/Consumed/)
+})
+test('lagging list and failed repeat preserve prior acknowledgment',async()=>{
+  const {run,t,item} = setup()
+  assert.equal(await run(t),'acknowledged')
+  assert.equal(await run(t+60,(_,opts)=>opts.method==='GET'?page([item]):new Response('',{status:404})),'delete_uncertain')
+  assert.equal(await run(t+120),'checking_absence')
+  assert.equal(await run(t+180),'instance_absent')
+})
+test('redirect blocks credential forwarding',async()=>{
+  const {run,t} = setup()
+  assert.equal(await run(t,()=>Response.redirect('https://example.com/')),'inventory_error')
+})
+test('receipt arriving during inventory forces a fresh check',async()=>{
+  const {db,run,t,actions} = setup('destroy',true)
+  await assert.rejects(run(t,()=>{
+    db.exec('UPDATE lease SET receipt=123')
+    return page([])
+  }),/Concurrent/)
+  assert.deepEqual(actions,[])
+})
+test('a later tick leaves an outstanding deletion alone',async()=>{
+  const {run,t,send,read} = setup()
+  await run(t,async(url,opts)=>{
+    const response = await send(url,opts)
+    if (opts.method==='DELETE') assert.equal(await run(t+60),undefined)
+    return response
+  })
+  assert.equal(read().state,'acknowledged')
+})
+test('a crashed deletion can retry after the grace period',async()=>{
+  const {run,t,db} = setup()
+  db.prepare("UPDATE lease SET state='deleting', attempted=?").run(t)
+  assert.equal(await run(t+120),'acknowledged')
+})

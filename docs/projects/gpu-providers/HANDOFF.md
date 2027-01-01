@@ -15,6 +15,7 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P4 | The single probe simulation ran locally. Failure tests cover provider replies, ownership, receipt recovery, delayed bills and storage cleanup |
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
+| Local tests passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
 | Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
@@ -88,3 +89,7 @@ The [Salad stop endpoint](https://docs.salad.com/reference/saladcloud-api/contai
 The controller can count an externally stopped worker until group deletion. Do not equate its estimate with posted charges. R2 reported no billable usage after the runs. Both Salad inventories and each temporary prefix were empty after cleanup. Keep automatic selection disabled pending settlement, review and qualification evidence. This exercise covers the supervised public Cycles path only.
 
 After the signed links expired, both inventory views returned zero matching groups and all three temporary prefixes were empty. The final check finished at 22:47 UTC.
+
+### Cloudflare cleanup drill on 1 January 2027
+
+All 16 watchdog tests passed. Wrangler validated the fixture bundle and imported the schema locally. Miniflare executed the scheduled handler against D1 with zero outbound requests for the fixture and one intercepted inventory and deletion pair for the mock provider. Wrangler authorization timed out before hosted deployment. Resume with [the synthetic drill](../../../examples/vast-watchdog/README.md#hosted-synthetic-drill). No Vast credential or actual rental is needed. Keep V1 blocked.
