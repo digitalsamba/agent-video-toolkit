@@ -365,6 +365,21 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(self.created[0]["replicas"], 1)
         self.assertEqual(self.created[0]["container"]["priority"], "medium")
 
+    def test_empty_accepted_salad_stop_only(self):
+        session = Mock()
+        response = requests.Response()
+        response.status_code = 202
+        response._content = b""
+        session.request.return_value = response
+        api = Salad(session, ("key", "org", "project"))
+        self.assertEqual(api._call("POST", "/example/stop"), {})
+        for method, path in (("POST", ""), ("GET", "/example"), ("POST", "/example/start")):
+            with self.subTest(path=path), self.assertRaises(CatalogError):
+                api._call(method, path)
+        response.status_code = 403
+        with self.assertRaises(CatalogError):
+            api._call("POST", "/example/stop")
+
     def test_resume_acknowledged_salad_delete(self):
         find = self.salad.find
 

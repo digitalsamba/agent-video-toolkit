@@ -4,7 +4,7 @@ Updated 1 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 ## Next session
 
-S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). For S1, confirm remaining R2 allowances, bound requests and storage, inspect the exact public payload, refresh stock and cost, then request separate trial authority. For V1, require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
+S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. No further rentals are approved. For V1, require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
 
 | State | Work | Evidence |
 |---|---|---|
@@ -14,7 +14,8 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P3 | The [historical exercise](USAGE.md#try-a-replay) selects Salad for 540 frames and local for five. Illustrative timings cannot certify new work |
 | Done | P4 | The single probe simulation ran locally. Failure tests cover provider replies, ownership, receipt recovery, delayed bills and storage cleanup |
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
-| Preparation only | S1, V1, V2, V3, U1, U2 | No new spend, engine staging, asset transfers or live fault drills approved. Historical holds remain in place |
+| Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
+| Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
 ## Repeat after each change
@@ -62,3 +63,28 @@ S1 used three local packs from the December Cycles exercise. All were 540 frames
 The read-only Salad sample at 20:58 UTC had seven medium priority RTX 4090s at USD 0.347 per worker-hour and enough available replica quota for five. Keep quota details private. Previous [startup times](../../cloud-render.md) ranged from 40 to 420 seconds. The film command estimated 13.7 to 91 minutes on one worker and 4.34 to 26.2 on five. The draft limits deliberately allow a slow run to fail. Refresh prices before any approval. Do not treat this sample as a current quote.
 
 V1 exercised a lost creation reply, stalled boot, a separate simulated cleaner, disk cleanup and delayed settlement. Tests reject a late stop, missing or late disk removal and an absent or excessive bill. The simulated deadline and receipt log are assumptions. No qualifying short offer was found. Keep the existing supervised routes and all historical holds.
+
+### S1 allocation timeout on 1 January 2027
+
+At revision 948d84f2, the supervised film command requested one medium priority Salad RTX 4090, four CPU cores and 16 GiB for 1800 seconds. Both previews used identical Disk Panic scene bytes. The local audio stayed on the controller. The live request used the public Cycles scene at 64 samples, 540 frames and 1080p24. The 21:15 UTC check reported four available at USD 0.347 per worker-hour. The provider confirmed the stop schedule. At 21:32 the estimate was two. Every observed group state was allocating, including the last check with 56 seconds remaining. No worker heartbeat or frame arrived. The controller used the final seconds for cleanup and confirmed deletion at 21:45 UTC.
+
+The [availability estimate](https://docs.salad.com/container-engine/explanation/core-concepts/overview) did not predict placement. Record time to first frame as a timeout, with no throughput sample. Do not mix this run into an average of successful startup times or claim a rendering failure. The [billing FAQ](https://docs.salad.com/container-engine/explanation/core-concepts/faqs) excludes allocation time. Observed running time was zero, with USD 0 estimated compute pending settlement. Both inventory checks were empty and the exact R2 prefix contained zero objects after deletion. The five-worker comparison, interruption and recovery did not run. No new qualification.
+
+### S1 high priority retry on 1 January 2027
+
+A separately approved retry used the same public scene, Blender 5.3 and the supervised film command at 948d84f2 with high priority RTX 4090s at USD 0.44 per worker-hour. The timer includes startup, transfer and remote cleanup. MP4 times include local encoding from the start of staging, before the independent quality check. All amounts are provisional.
+
+| Workers requested | First frame home | Film command through remote cleanup | MP4 ready | Estimated compute |
+|---|---:|---:|---:|---:|
+| One | 204 s | 20.0 min | 20 min 19 s | USD 0.114 |
+| Five, one interrupted | 54 s | 8.3 min | 8 min 34 s | USD 0.185 |
+
+The controller received all 540 numbered frames once in each final folder. Both films passed [the frozen checks](USAGE.md#s1-rehearsal-for-disk-panic). Worst PNG channel mean absolute error was below 0.023, decoded movie error below 1.019 and audio correlation above 0.99945. Both were 22.5 seconds, H.264 with mono AAC, sRGB transfer and BT.709 matrix and primaries. Keep human visual approval separate.
+
+The five workers reported starts at 51, 61, 70, 116 and 321 seconds. The controller had 13 frames when we requested a stop for worker one. The client raised a transport error. A separate read matched the receipt and confirmed stopped 12 seconds later. Of 108 assigned frames, 95 still needed recovery. They arrived between 143 and 269 seconds after the request. Other workers reported all 95. No replacement was rented. The final status samples contained 741 timings for 539 distinct frame numbers, including 202 repeated measurements across workers. Timings are incomplete and overlap. Count accepted files separately. Investigate sharing unfinished ranges without making all helpers start from the same end.
+
+The [Salad stop endpoint](https://docs.salad.com/reference/saladcloud-api/container-groups/stop-container-group) accepts a request with HTTP 202. An empty 202 reproduced the error locally. The live response body was not captured. The narrow follow-up fix accepts an empty 202 only for Salad stop. Continue checking identity, state and deletion separately. Opus found no blocker. All 426 regression tests passed.
+
+The controller can count an externally stopped worker until group deletion. Do not equate its estimate with posted charges. R2 reported no billable usage after the runs. Both Salad inventories and each temporary prefix were empty after cleanup. Keep automatic selection disabled pending settlement, review and qualification evidence. This exercise covers the supervised public Cycles path only.
+
+After the signed links expired, both inventory views returned zero matching groups and all three temporary prefixes were empty. The final check finished at 22:47 UTC.

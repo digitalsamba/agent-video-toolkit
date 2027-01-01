@@ -74,6 +74,10 @@ class Marketplace:
                 raise Transient("Marketplace temporarily unavailable")
             if response.status_code not in (200, 201, 202, 204):
                 raise CatalogError(f"Marketplace {method} returned HTTP {response.status_code}")
+            # Salad accepts stop asynchronously. The caller must still check the group.
+            if (self.provider == "salad" and method == "POST" and path.endswith("/stop")
+                    and response.status_code == 202 and not response.content):
+                return {}
             if method == "DELETE":
                 return {}
             data = response.json()
