@@ -35,6 +35,17 @@ def _lease_times(db, key, windows, now):
 def enrich(db, key, status, rows):
     now = db.clock()
     budget = Budget(db)
+    history = {}
+    if db.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_events'").fetchone():
+        for worker, actor, phase, outcome in db.db.execute(
+            """SELECT e.worker,e.actor,e.phase,e.outcome FROM market_events e
+               JOIN workers w ON w.id=e.worker WHERE w.job=? ORDER BY e.seq""", (key,)
+        ):
+            if (actor in ("controller", "watchdog", "recovery")
+                    and phase in ("create", "receipt", "startup", "render", "cleanup")
+                    and outcome in ("waiting", "lock_timeout", "started", "closed", "transient", "provider",
+                                    "timeout", "interrupted", "validation", "io", "error")):
+                history.setdefault(worker, []).append(dict(actor=actor, phase=phase, outcome=outcome))
     prices = {}
     if db.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='worker_prices'").fetchone():
         prices = {p["worker"]: dict(p) for p in db.db.execute(
@@ -49,6 +60,8 @@ def enrich(db, key, status, rows):
                    and status["outstanding"] > 0 and status["eta_s"] is not None
                    and not status["counts"].get("FAILED") and not expired)
     for row, view in zip(rows, status["workers"], strict=True):
+        if row["id"] in history:
+            view["market_events"] = history[row["id"]]
         price = prices.get(row["id"], {})
         rate = price.get("hourly")
         seconds = max(0, windows[row["id"]][1] - row["started"])
@@ -148,4 +161,6 @@ def display(data):
     ]
     for worker in data["workers"]:
         lines.append(f"{worker['provider']} {worker['gpu']} {worker['state']}  last update {worker['age_s']:.0f}s ago")
+        for event in worker.get("market_events", []):
+            lines.append(f"  {event['actor']} {event['phase']} {event['outcome']}")
     return "\n".join(lines)

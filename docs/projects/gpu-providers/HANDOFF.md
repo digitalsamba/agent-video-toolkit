@@ -170,4 +170,12 @@ After `e1948b9e`, the [polling rehearsal](USAGE.md#v1-polling-rehearsal) reprodu
 
 Vast account audit, receipt lookup and historical absence review now use the same pagination and identity checks. Cleanup retries transient listing inconsistencies and refuses incomplete evidence. Both configured keys passed the updated empty inventory lookup at 01:39 UTC. The two posted charges still totalled USD 0.029. No rental or upload occurred in this rehearsal.
 
-Keep the launch hold. The next integration needs a single cleanup owner across processes, durable evidence for both monitoring and cleanup failures, and independent expiry and storage evidence. The virtual clock does not enforce provider deadlines.
+Keep the launch hold. See [local cleanup recovery](#local-cleanup-recovery) for the controller and watchdog changes. Independent expiry and storage evidence remain open. The virtual clock does not enforce provider deadlines.
+
+### Local cleanup recovery
+
+2 January 2027, following `9a6fcecb`. The [operator procedure](../cloud-rendering/OPERATIONS.md#recover-an-interrupted-worker-cleanup) covers controller and watchdog contention, diagnostic history and interrupted deletion. A separate lock per worker lets other workers shut down independently. A waiting process rereads the original journal after acquiring ownership. The controller records its failure phase before teardown. Read-only reports show approved categories without labels, receipts or exception text.
+
+Tests reproduced competing deletion and a receipt timeout hidden by cleanup failure. Separate local processes then exercised suspension, normal completion and owner death after acknowledgement. Opus flagged indefinite lock waits, lagging inventory and missing diagnostics. The second review found no remaining defect in the patch. A further test confirmed that reissuing a deletion preserves the original acknowledgement and reservation. A lost retry reply also retains the prior acknowledgement. Opus checked this final case and all 457 Python regression tests passed locally.
+
+No cloud rental was used for these tests. This work covers local marketplace reconciliation. A suspended owner can outlast all watchdog attempts. A host outage, a divergent journal or a provider that never deletes the worker still requires separate recovery. Keep Vast starts disabled pending independent expiry and storage safeguards.

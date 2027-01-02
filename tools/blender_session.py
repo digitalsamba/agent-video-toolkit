@@ -253,6 +253,10 @@ class Worker:
             self.proc = None
 
 
+class LockBusy(RuntimeError):
+    """Another process owns this local lock."""
+
+
 @contextlib.contextmanager
 def lock(path):
     with path.open("a+b") as f:
@@ -269,7 +273,7 @@ def lock(path):
         except OSError as exc:
             if exc.errno not in (errno.EACCES, errno.EAGAIN):
                 raise
-            raise RuntimeError(f"Already busy: {path.parent}") from None
+            raise LockBusy(f"Already busy: {path.parent}") from None
         try:
             yield
         finally:

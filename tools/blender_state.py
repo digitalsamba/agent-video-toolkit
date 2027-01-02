@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS storage_endpoints(
  PRIMARY KEY(job,bucket_hash));
 CREATE TABLE IF NOT EXISTS channel_cleanup(
  worker TEXT PRIMARY KEY REFERENCES workers(id), bucket_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS market_events(
+ seq INTEGER PRIMARY KEY, worker TEXT NOT NULL REFERENCES workers(id), at REAL NOT NULL,
+ actor TEXT NOT NULL, phase TEXT NOT NULL, outcome TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_deletions(
  worker TEXT PRIMARY KEY REFERENCES workers(id), handle TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_starts(

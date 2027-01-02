@@ -343,6 +343,24 @@ class MarketplaceTests(unittest.TestCase):
         row = self.db.db.execute("SELECT * FROM workers").fetchone()
         self.assertEqual(row["state"], "CLEANUP_REQUIRED")
         self.assertGreater(row["reserved"], 0)
+        from blender_dispatch import report
+        from blender_reporting import display
+        self.db.db.execute("INSERT INTO market_events(worker,at,actor,phase,outcome) VALUES(?,?,?,?,?)",
+                           (row["id"], 0, "controller", "cleanup", "private-key"))
+        view = report(self.db, self.key)
+        self.assertIn("controller receipt timeout", display(view))
+        self.assertIn("controller cleanup transient", display(view))
+        self.assertNotIn("private-key", json.dumps(view))
+        self.db.db.execute("DELETE FROM market_events WHERE outcome='private-key'")
+        from contextlib import closing
+
+        with closing(Journal(self.root / "state", readonly=True)) as reopened:
+            events = list(map(tuple, reopened.db.execute(
+                "SELECT actor,phase,outcome FROM market_events WHERE worker=? ORDER BY seq", (row["id"],)
+            )))
+        self.assertEqual(events, [("controller", "receipt", "timeout"),
+                                  ("controller", "cleanup", "started"),
+                                  ("controller", "cleanup", "transient")])
         self.assertFalse(self.storage.frames)
         with self.assertRaisesRegex(ValueError, "Reconcile"):
             self.execute(self.vast)
@@ -882,6 +900,151 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(put.call_args.kwargs["body"], self.storage.png)
         self.assertEqual(json.loads(put.call_args_list[0].kwargs["body"])["frame"], 1)
         proc.kill.assert_called_once()
+
+    def test_watchdog_waits_for_owner_and_recovers_after_crash(self):
+        self._race_cleanup(crash=True)
+
+    def test_watchdog_skips_completed_cleanup_after_waiting(self):
+        self._race_cleanup(crash=False)
+
+    def _race_cleanup(self, *, crash):
+        import subprocess
+        import select
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        name = self.active
+        code = """
+import sys
+from contextlib import nullcontext
+from unittest.mock import Mock
+from blender_watchdog import watch, Journal
+from blender_market import reconcile
+from blender_budget import Budget
+db = Journal(sys.argv[1])
+api = Mock(provider="vast")
+def destroy(*args, **kwargs):
+    print("destroy", flush=True)
+    if kwargs["acknowledged"]:
+        return
+    kwargs["on_delete"]()
+    print("ack", flush=True)
+    sys.stdin.readline()
+api.destroy.side_effect = destroy
+if sys.argv[3] == 'owner':
+    reconcile(api, Budget(db), sys.argv[2])
+else:
+    watch(db, sys.argv[2], sys.stdin, lambda: print("ready", flush=True),
+          connector=lambda _: nullcontext(api), sleep=lambda _: None)
+    if sys.argv[3] == 'recover':
+        assert api.destroy.call_args.kwargs['acknowledged']
+    else:
+        api.destroy.assert_not_called()
+"""
+        def launch(role):
+            child = subprocess.Popen(
+                [sys.executable, "-u", "-c", code, str(self.root / "state"), name, role],
+                cwd=Path(__file__).resolve().parents[2] / "tools",
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0,
+            )
+            self.enterContext(child)
+            self.addCleanup(child.kill)
+            return child
+
+        def line(child):
+            self.assertTrue(select.select([child.stdout], [], [], 5)[0])
+            return child.stdout.readline()
+
+        owner = launch("owner")
+        self.assertEqual(line(owner), b"destroy\n")
+        self.assertEqual(line(owner), b"ack\n")
+        import signal
+        owner.send_signal(signal.SIGSTOP)
+        with patch("blender_market._CLEANUP_WAIT_SECONDS", 0.05), patch("sys.stderr"), \
+                patch.object(self.vast, "destroy") as delete, self.assertRaises(TimeoutError):
+            reconcile(self.vast, self.budget, name, watchdog=True)
+        delete.assert_not_called()
+        self.assertEqual(self.db.db.execute(
+            "SELECT outcome FROM market_events ORDER BY seq DESC LIMIT 1").fetchone()[0], "lock_timeout")
+        guard = launch("recover" if crash else "skip")
+        self.assertEqual(line(guard), b"ready\n")
+        guard.stdin.close()
+        import time
+
+        deadline = time.monotonic() + 5
+        while self.db.db.execute("SELECT outcome FROM market_events ORDER BY seq DESC LIMIT 1").fetchone()[0] != "waiting":
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+        self.assertFalse(select.select([guard.stdout], [], [], 0)[0])
+        if crash:
+            owner.kill()
+            owner.wait(timeout=5)
+            self.assertEqual(line(guard), b"destroy\n")
+        else:
+            owner.send_signal(signal.SIGCONT)
+            owner.stdin.close()
+            self.assertEqual(owner.wait(timeout=5), 0)
+        self.assertEqual(guard.wait(timeout=5), 0)
+        row = self.db.db.execute("SELECT state,reserved FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLOSED")
+        self.assertGreater(row["reserved"], 0)
+        with patch.object(self.vast, "destroy") as delete:
+            reconcile(self.vast, self.budget, name)
+            delete.assert_not_called()
+
+    def test_acknowledged_delete_waits_for_inventory_lag(self):
+        for api in (self.vast, self.salad):
+            with patch.object(api, "find", side_effect=[("42", True, None)] + [None] * 5), \
+                    patch.object(api, "_delete") as delete:
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+                delete.assert_not_called()
+
+    def test_acknowledged_delete_retries_only_persistent_exact_identity(self):
+        for api in (self.vast, self.salad):
+            seen = ("42", True, None)
+            checks = [seen, seen, None, seen, seen, seen] + [None] * 5
+            with patch.object(api, "find", side_effect=checks) as find, patch.object(api, "_delete") as delete:
+                delete.side_effect = lambda *_: self.assertEqual(find.call_count, 6)
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+                delete.assert_called_once_with("ours", "42")
+            with patch.object(api, "find", side_effect=[seen, seen, ("43", True, None)]), \
+                    patch.object(api, "_delete") as delete, self.assertRaises(CatalogError):
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+            delete.assert_not_called()
+
+    def test_lost_retry_reply_preserves_prior_acknowledgement(self):
+        from blender_market import Transient
+
+        checks = [("42", True, None)] * 3 + [None] * 5
+        with patch.object(self.vast, "find", side_effect=checks), \
+                patch.object(self.vast, "_delete", side_effect=Transient()) as retry:
+            self.vast.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+        retry.assert_called_once_with("ours", "42")
+
+    def test_persistent_worker_after_ack_keeps_receipt_and_reservation(self):
+        with patch.object(self.vast, "_delete") as ineffective, self.assertRaisesRegex(
+            CatalogError, "removal unconfirmed"
+        ):
+            self.execute(self.vast)
+        ineffective.assert_called_once()
+        name = self.active
+        before = self.db.db.execute("SELECT reserved FROM workers").fetchone()[0]
+        self.assertGreater(before, 0)
+        self.assertEqual(self.db.db.execute("SELECT handle FROM market_deletions").fetchone()[0], "42")
+        with patch.object(self.vast, "_delete", wraps=self.vast._delete) as retry:
+            reconcile(self.vast, self.budget, name, sleep=lambda _: None, watchdog=True)
+        retry.assert_called_once_with(name, "42")
+        self.assertEqual(list(map(tuple, self.db.db.execute("SELECT * FROM market_deletions"))), [(name, "42")])
+        self.assertEqual(tuple(self.db.db.execute("SELECT state,reserved FROM workers").fetchone()), ("CLOSED", before))
+
+    def test_missing_diagnostic_table_does_not_prevent_cleanup(self):
+        self.db.db.execute("DROP TABLE market_events")
+        with patch("sys.stderr") as warning:
+            self.execute(self.vast)
+        self.assertTrue(warning.write.called)
+        self.assertIsNone(self.active)
+        self.assertEqual(self.db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
 
     def test_controller_pipe_loss(self):
         import subprocess

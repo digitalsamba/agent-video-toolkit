@@ -3,8 +3,10 @@
 import hashlib
 import json
 import re
+import sqlite3
+import sys
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -92,20 +94,23 @@ class Marketplace:
     def destroy(self, name, handle, *, sleep=time.sleep, acknowledged=False, on_delete=None):
         """Never delete by fuzzy label or after an ownership mismatch."""
         absent = 0
-        deleted = False
+        deleted = acknowledged
+        visible = 0
         failures = 0
         for _ in range(15):
             try:
                 current = self.find(name, expected=handle)
                 if current and current[0] != handle:
                     raise CatalogError("Worker identity changed")
-                if not current and acknowledged:
-                    # An earlier DELETE succeeded. Restart the full absence window.
-                    deleted = True
-                if not deleted and (current or self.provider == "vast"):
+                # Allow lag after an earlier acknowledgement. Retry only the exact
+                # receipt after three consecutive sightings, once per recovery.
+                visible = visible + 1 if current else 0
+                retry_delete = acknowledged and visible >= 3
+                if retry_delete or (not deleted and (current or self.provider == "vast")):
                     # Vast deletes by immutable receipt ID even on a lagging list.
                     # A Salad name is reusable and must first resolve to our receipt.
                     self._delete(name, handle)
+                    acknowledged = False
                     if on_delete is not None:
                         on_delete()
                     deleted = True
@@ -116,7 +121,7 @@ class Marketplace:
                 else:
                     absent = 0
             except Transient:
-                absent = 0
+                visible = absent = 0
                 failures += 1
                 if failures >= 4:
                     raise
@@ -442,12 +447,91 @@ def connect(provider):
         yield {"vast": Vast, "salad": Salad}[provider](session, args)
 
 
-def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
-    row = budget.journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
-    if not row or row["provider"] != api.provider or not re.fullmatch("studio-[a-f0-9]{16}", name):
-        raise ValueError("Unknown worker")
-    if row["state"] == "CLOSED":
-        return
+def _market_event(journal, name, actor, phase, outcome):
+    # Diagnostics must never delay recovery with a second exception on legacy snapshots.
+    try:
+        journal.db.execute(
+            "INSERT INTO market_events(worker,at,actor,phase,outcome) VALUES(?,?,?,?,?)",
+            (name, journal.clock(), actor, phase, outcome),
+        )
+    except sqlite3.Error:
+        _warn_cleanup("Could not save worker diagnostics. Inspect the controller journal.")
+
+
+def _warn_cleanup(message):
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+class _CheckpointTimeout(ValueError):
+    """Preserve the timeout category without exposing the transport exception."""
+
+
+def _failure(error):
+    if isinstance(error, _CheckpointTimeout):
+        return "timeout"
+    for kind, label in ((Transient, "transient"), (CatalogError, "provider"), (TimeoutError, "timeout"),
+                        (KeyboardInterrupt, "interrupted"), (ValueError, "validation"), (OSError, "io")):
+        if isinstance(error, kind):
+            return label
+    return "error"
+
+
+_CLEANUP_WAIT_SECONDS = 90
+
+
+@contextmanager
+def _cleanup_owner(journal, name, actor):
+    from pathlib import Path
+    from blender_session import LockBusy, lock
+
+    path = journal.db.execute("PRAGMA database_list").fetchone()[2]
+    if not path or journal.db.in_transaction or not re.fullmatch("studio-[a-f0-9]{16}", name):
+        raise ValueError("Expected durable idle journal and worker name")
+    # Never steal a suspended owner's lock. It may resume inside a provider request.
+    deadline = time.monotonic() + _CLEANUP_WAIT_SECONDS
+    waiting = False
+    with ExitStack() as stack:
+        while True:
+            try:
+                stack.enter_context(lock(Path(path + "." + name + ".cleanup.lock")))
+                break
+            except LockBusy:
+                if not waiting:
+                    _market_event(journal, name, actor, "cleanup", "waiting")
+                    waiting = True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    _market_event(journal, name, actor, "cleanup", "lock_timeout")
+                    _warn_cleanup("Worker cleanup busy. Check provider inventory and the local owner.")
+                    raise TimeoutError("Worker cleanup still owned") from None
+                time.sleep(min(0.25, remaining))
+        yield
+
+
+def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False, watchdog=False):
+    """Serialize local cleanup per worker. Never hold a SQLite transaction while waiting."""
+    journal = budget.journal
+    actor = "watchdog" if watchdog else "recovery" if require_receipt else "controller"
+    with _cleanup_owner(journal, name, actor):
+        row = journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
+        if not row or row["provider"] != api.provider:
+            raise ValueError("Unknown worker")
+        if row["state"] == "CLOSED":
+            return
+        _market_event(journal, name, actor, "cleanup", "started")
+        try:
+            _reconcile_owned(api, budget, row, sleep, require_receipt)
+        except BaseException as error:
+            _market_event(journal, name, actor, "cleanup", _failure(error))
+            raise
+        _market_event(journal, name, actor, "cleanup", "closed")
+
+
+def _reconcile_owned(api, budget, row, sleep, require_receipt):
+    name = row["id"]
     budget.record(name, "CLEANUP_REQUIRED")
     if require_receipt:
         if not row["handle"]:
@@ -521,10 +605,13 @@ def _checkpoint(callback, row, handle=None):
     started = time.monotonic()
     try:
         reply = callback("intent" if handle is None else "receipt", payload)
+    except TimeoutError:
+        raise _CheckpointTimeout("Recovery acknowledgement unavailable") from None
     except Exception:
         raise ValueError("Recovery acknowledgement unavailable") from None
-    if (time.monotonic() - started >= 10 or type(reply) is not str
-            or reply != hashlib.sha256(payload).hexdigest()):
+    if time.monotonic() - started >= 10:
+        raise _CheckpointTimeout("Invalid recovery acknowledgement")
+    if type(reply) is not str or reply != hashlib.sha256(payload).hexdigest():
         raise ValueError("Invalid recovery acknowledgement")
 
 
@@ -633,6 +720,7 @@ def allocation(
                         ):
                             raise RuntimeError("Worker guard expired")
                         conn.execute("INSERT INTO market_submissions(worker) VALUES(?)", (name,))
+                    phase = "create"
                     submitted = True
                     try:
                         handle = api._create(fresh, name, image, worker.command, worker.env)
@@ -642,10 +730,12 @@ def allocation(
                         raise
                     if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
                         raise CatalogError("Invalid creation receipt")
+                    phase = "receipt"
                     budget.record(name, "PROVISIONING", handle=handle)
                     if checkpoint is not None:
                         _checkpoint(checkpoint, row, handle)
                         _check_reservation(db, row, handle)
+                    phase = "startup"
                     if provisioned is not None:
                         provisioned.set()
                     while db.clock() < worker.end and not budget.due(row, db.clock()):
@@ -672,13 +762,16 @@ def allocation(
                                 if stop is None:
                                     budget.record(name, "BUSY")
                                 worker.watchdog = child
+                                phase = "render"
                                 yield worker
                                 return
                         sleep(6)
                     raise TimeoutError("Worker provisioning expired")
-                except BaseException:
+                except BaseException as error:
                     if stop is not None:
                         stop.set()
+                    if submitted:
+                        _market_event(db, name, "controller", phase, _failure(error))
                     raise
                 finally:
                     if submitted:
