@@ -62,6 +62,11 @@ class Routing(unittest.TestCase):
         for args in (dict(public=False), dict(independent=False), dict(engine="eevee"),
                      dict(frames=4), dict(machines=2)):
             self.assertNotIn("trial", preview(**args)["vast"])
+        self.assertIn("--frame-seconds", preview(frames=12)["vast"]["sequence"]["preview"])
+        for args in (dict(frames=49), dict(frames=12, public=False), dict(frames=12, independent=False)):
+            self.assertNotIn("sequence", preview(**args)["vast"])
+        with patch.object(film, "missing", return_value=[1, 2, 4, 5]):
+            self.assertNotIn("sequence", preview(frames=5)["vast"])
         self.check.side_effect = lambda *a, **kw: dict(ok=False)
         self.assertNotIn("trial", preview()["vast"])
 

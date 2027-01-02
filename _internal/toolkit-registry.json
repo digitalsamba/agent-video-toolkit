@@ -1487,7 +1487,7 @@
       "usage": "uv run tools/blender_render.py check spec.json && uv run tools/blender_render.py render spec.json [--clips --alpha --to projects/NAME/public/blender]",
       "status": "beta",
       "options": {
-        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit supports supervised Salad. For a separate public Cycles trial use batch vast JOB --run DIR to preview. Both --supervised and --approve-start DIGEST are needed to rent one Vast GPU",
+        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit supports supervised Salad. For a separate public Cycles trial use batch vast JOB --run DIR to preview. Add --frame-seconds N for short consecutive sequences. Both --supervised and --approve-start DIGEST are needed to rent one Vast GPU",
         "doctor": "Find Blender, ffmpeg and Pillow, and time a test render on this machine (s/frame and minutes for the spec)",
         "check": "Build, verify shots, measure exposure, write stills + contact_sheet.png (exit 1 on a failed check, 2 on a spec error)",
         "render": "Check, then render the film with sound",

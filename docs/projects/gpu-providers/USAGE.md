@@ -31,7 +31,7 @@ uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.js
 uv run tools/blender_render.py batch vast scratch/vast-job/job.json --run scratch/vast-run
 ```
 
-For another public source, review the project, revision, frame numbers, file visibility and independence before preparing the job. Use one to three frames, a single worker, CUDA, no automatic retries and a maximum of 600 seconds. Use `batch package` for an authored blend only with matching camera and shot metadata. The preview runs local Blender preflight and checks the account, inventory and eligible offers. It writes a private plan and storage scope. Review the job, files, rate, hold and expiry. A refresh replaces the digest. A missing listing ends the attempt without switching hosts.
+For another public source, review the project, revision, frame numbers, file visibility and independence before preparing the job. Use one to three samples or the short sequence workflow below, a single worker, CUDA, no automatic retries and a maximum of 600 seconds. Use `batch package` for an authored blend only with matching camera and shot metadata. The preview runs local Blender preflight and checks the account, inventory and eligible offers. It writes a private plan and storage scope. Review the job, files, rate, hold and expiry. A refresh replaces the digest. A missing listing ends the attempt without switching hosts.
 
 The hold uses the hourly ceiling through the requested duration plus five minutes for cleanup, 30 GB inbound, 1 GB outbound at the quoted rates and USD 0.002 for requests. It covers one attempt in its own journal. Check the entire project budget separately. Real charges can exceed the hold, especially after a controller outage or delayed storage deletion.
 
@@ -44,6 +44,27 @@ After all workers close, use the job UUID from the preview for this cleanup prev
 ```sh
 uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
   --journal scratch/vast-run/state.sqlite --scope-file scratch/vast-run/scope.json --wait-seconds 660
+```
+
+## Short Vast sequences
+
+The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. Only three samples have run live. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
+
+```sh
+uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
+  --engine cycles --config examples/gpu-planning/vast-sequence.json --out scratch/seq-job
+uv run tools/blender_render.py batch vast scratch/seq-job/job.json --run scratch/seq-run --frame-seconds 15
+```
+
+Choose 4 to 48 consecutive opaque 8-bit frames at full scale, up to 2,073,600 pixels each. Set `batch_size` to 1 and omit a separate deadline. Use a conservative whole number of seconds per frame including polling and transfers, measured on comparable material. The example allows 15 seconds per frame based on the earlier sample. With 360 seconds for provisioning and 15 for shutdown, 225 of 600 seconds remain. Twelve frames need an estimated 180 seconds. Slower frames can still time out.
+
+Review the projected time and hold. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
+
+After completion, make a silent MP4 at the job frame rate with FFmpeg. This command checks the journal and stored frames and writes a new file beside the job. A range may cross a shot boundary. Missing frames, gaps, alpha and holds prevent preview assembly.
+
+```sh
+uv run tools/blender_render.py batch assemble scratch/seq-job/job.json \
+  --journal scratch/seq-run/state.sqlite --preview-mp4
 ```
 
 ## Compare saved GPU offers

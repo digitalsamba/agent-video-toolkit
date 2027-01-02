@@ -133,10 +133,35 @@ def film_sources(picture, frames, total, hold, *, lengths=None):
     return sources
 
 
-def assemble(db, job, root, *, clips=False, store=None, hold=1, lengths=None):
-    """Only assemble complete shots. A silent or sparse test must not replace a full film."""
+def assemble(db, job, root, *, clips=False, store=None, hold=1, lengths=None, preview_mp4=False):
+    """Keep range previews separate from complete shots and films."""
     outputs = Outputs(store if store is not None else root, job)
     doc = job.to_dict()
+    if preview_mp4:
+        frames = doc["frames"]
+        picture = doc["picture"]
+        if clips or hold != 1 or lengths is not None or picture["alpha"] or frames[-1] - frames[0] + 1 != len(frames):
+            raise ValueError("A silent preview requires consecutive opaque frames without holds")
+        with tempfile.TemporaryDirectory(dir=root) as tmp:
+            stage = Path(tmp)
+            rows = outputs.sequence(db, stage / "frames")
+            for index, row in enumerate(rows):
+                source = stage / "frames" / row["shot"] / f"f_{row['number']:04d}.png"
+                os.link(source, stage / f"{index:06d}.png")
+            movie = stage / "preview.mp4"
+            encoded = subprocess.run([
+                "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-framerate", str(picture["fps"]),
+                "-i", str(stage / "%06d.png"), "-an", "-vf",
+                "pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv",
+                "-colorspace", "bt709", "-color_range", "tv", "-color_primaries", "bt709",
+                "-color_trc", "iec61966-2-1", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart", str(movie),
+            ])
+            if encoded.returncode:
+                raise ValueError("Preview encoding failed")
+            target = root / f"preview-{frames[0]}-{frames[-1]}-{uuid4().hex[:8]}.mp4"
+            movie.rename(target)
+            return target
     checks = json.loads((root / "checks.json").read_text())
     picture = doc["picture"]
     if (

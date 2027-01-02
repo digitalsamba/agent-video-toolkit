@@ -5,6 +5,9 @@ import io
 import json
 from pathlib import Path
 import sys
+import shutil
+import subprocess
+from PIL import Image
 import unittest
 from unittest.mock import patch
 
@@ -150,8 +153,8 @@ class Trial(unittest.TestCase):
         command = ["batch", "vast", str(self.job), "--run", str(self.run)]
         run = trial.trial
         with patch.object(trial, "trial") as call:
-            call.side_effect = lambda job, folder, token: run(
-                job, folder, token, clock=lambda:self.now, sleep=lambda _:None)
+            call.side_effect = lambda job, folder, token, **kw: run(
+                job, folder, token, **kw, clock=lambda:self.now, sleep=lambda _:None)
             out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(blender_batch.main(parser.parse_args(command)), 0)
@@ -164,3 +167,62 @@ class Trial(unittest.TestCase):
             self.assertEqual(json.loads(out.getvalue())["valid"], 2)
             self.assertNotIn("private-key", out.getvalue())
             self.assertEqual(len(self.case.created), 1)
+
+    def sequence(self, frames):
+        self.doc["execution"].update(batch_size=1, provision_seconds=360)
+        self.doc["picture"]["alpha"] = False
+        self.doc["frames"] = frames
+        self.job.write_text(json.dumps(self.doc))
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 32), "blue").save(buf, format="PNG")
+        self.case.storage.png = buf.getvalue()
+
+    def attempt(self, seconds, token=None):
+        return trial.trial(self.job, self.run, token, frame_seconds=seconds,
+                           clock=lambda: self.now, sleep=lambda _: None)
+
+    def test_sequence_limits_before_network(self):
+        for frames, seconds in [(list(range(1, 13)), None), (list(range(1, 13)), 19),
+                                ([1, 2, 3, 5], 10), (list(range(1, 50)), 1), ([1, 2, 3, 4], 0)]:
+            self.sequence(frames)
+            with self.assertRaises(trial.Refused):
+                self.attempt(seconds)
+        self.assertFalse(self.calls)
+
+    def test_sequence_approval_binds_time_and_range(self):
+        self.sequence(list(range(1, 13)))
+        preview = self.attempt(15)
+        self.assertEqual(preview["sequence"]["render_window_seconds"], 225)
+        token = preview["approval"]
+        with self.assertRaises(trial.Refused):
+            self.attempt(14, token)
+        self.sequence(list(range(2, 14)))
+        with self.assertRaises(trial.Refused):
+            self.attempt(15, token)
+        self.assertNotIn("PUT", self.calls)
+        self.sequence(list(range(1, 13)))
+        self.assertEqual(self.attempt(15, token)["valid"], 12)
+        self.assertEqual(self.case.storage.frames, list(range(1, 13)))
+        self.assertEqual(self.calls.count("PUT"), 1)
+        self.assertEqual(self.calls.count("DELETE"), 1)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
+    def test_preview_movie(self):
+        self.sequence(list(range(1995, 2007)))
+        self.attempt(15, self.attempt(15)["approval"])
+        parser = argparse.ArgumentParser()
+        blender_batch.add_parser(parser.add_subparsers())
+        command = ["batch", "assemble", str(self.job), "--journal", str(self.run / "state.sqlite"), "--preview-mp4"]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = blender_batch.main(parser.parse_args(command))
+        self.assertEqual(rc, 0, out.getvalue())
+        path = json.loads(out.getvalue())["output"]
+        streams = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams",
+                                                      "-of", "json", path]))["streams"]
+        self.assertEqual(len(streams), 1)
+        self.assertEqual(streams[0]["nb_frames"], "12")
+        self.assertEqual(streams[0]["color_space"], "bt709")
+        self.assertEqual(streams[0]["r_frame_rate"], str(self.doc["picture"]["fps"]) + "/1")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(blender_batch.main(parser.parse_args(command + ["--hold", "2"])), 2)

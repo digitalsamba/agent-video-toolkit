@@ -270,3 +270,9 @@ The three exported 1920 by 1080 PNGs passed file and digest checks. Against the 
 The film comparison now points agents to the separate preview for one to three public independent Cycles frames on a single worker. It never sets Vast eligible for ordinary film starts. Opus reviewed this distinction. A second host, cancellation and replacement recovery remain unverified for this command. No graphics, editor or unattended approval follows from this run.
 
 At 04:36 UTC the expiry sweep confirmed all six revoked reply and output keys absent. No temporary objects remained under the project prefix. The private R2 cache retained one public scene input. Both Vast inventories remained empty. Posted GPU charges rose from USD 0.014 to USD 0.019 and then USD 0.031, with zero disk and transfer charges shown. Treat this as provisional until settlement. The controller reservation remains recorded. The regression suite passed 481 tests.
+
+## Short sequence rehearsal
+
+2 January 2027. The [12-frame sequence preview](USAGE.md#short-vast-sequences) passed local Disk Panic preflight. A read-only live quote returned USD 0.4444 per hour and a USD 0.227041 hold. The timing estimate used 180 of 225 available render seconds. No rental or upload occurred.
+
+A simulated worker replayed existing Salad frames 49 through 60 through the controller and in-memory storage. FFprobe confirmed a silent 1920 by 1080 H.264 preview with 12 frames at 24 fps. Separate fixtures exercise a cut and reject changed timing or range. The next live test needs separate approval. Keep full-film routing unchanged until longer runs have evidence.

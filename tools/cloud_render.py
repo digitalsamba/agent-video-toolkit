@@ -149,14 +149,14 @@ def guess(info, count, rate, provider, machines, per_frame=None):
     return minutes, ((a * machines + work[0]) * rate / 3600, (b * machines + work[1]) * rate / 3600)
 
 
-def compare_film(info, frames, budget, public, machines, priority, provider, independent=False):
+def compare_film(info, frames, budget, public, machines, priority, provider, independent=False, *, consecutive=False):
     """Live catalogue advice only. Do not construct a rental or a saved approval."""
     from blender_preflight import check
     result = dict(workload=info["engine"], remaining=frames, budget_usd=budget, preview_only=True,
                   recommendation=None, estimates="GPU time including startup. Transfer and retries are extra")
     vast = check("vast", live=True)
     result["vast"] = dict(catalogue=vast, eligible=False,
-                          reason="Vast supports a separate supervised trial for one to three public Cycles frames only",
+                          reason="Vast supports a separate supervised trial for public Cycles samples and short sequences",
                           evidence="docs/projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command")
     if (info["engine"] == "cycles" and public and independent and 1 <= frames <= 3
             and machines in (None, 1) and vast["ok"]):
@@ -164,6 +164,13 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             guide="docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial",
             preview="uv run tools/blender_render.py batch vast JOB --run DIR",
             requires="Prepare the exact remaining frames as a new job. Review the separate quote. No hard bill limit.",
+        )
+    if (info["engine"] == "cycles" and public and independent and consecutive and 4 <= frames <= 48
+            and machines in (None, 1) and vast["ok"]):
+        result["vast"]["sequence"] = dict(
+            guide="docs/projects/gpu-providers/USAGE.md#short-vast-sequences",
+            preview="uv run tools/blender_render.py batch vast JOB --run DIR --frame-seconds SECONDS",
+            requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )
     if provider == "vast":
         return result
@@ -920,7 +927,8 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
         say(f"All {info['last'] - info['first'] + 1} frames are already here")
         return info, folder
     if not gpu_plan and provider in ("auto", "vast"):
-        comparison = compare_film(info, len(todo), budget, public, machines, priority, provider, independent)
+        comparison = compare_film(info, len(todo), budget, public, machines, priority, provider, independent,
+                                  consecutive=todo[-1] - todo[0] + 1 == len(todo))
         say(json.dumps(comparison, indent=2, allow_nan=False))
         say("Nothing was rented. Review the provider, file permissions and budget before starting.")
         return None

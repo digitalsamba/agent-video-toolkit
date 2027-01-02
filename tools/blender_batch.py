@@ -285,7 +285,10 @@ def add_parser(sub):
                                 help="film only, repeat each pose for this many frames, restarting at cuts")
             timing.add_argument("--hold-lengths", metavar="FILE",
                                 help="film only, JSON array of frame counts in requested pose order")
-            parser.add_argument("--clips", action="store_true")
+            output = parser.add_mutually_exclusive_group()
+            output.add_argument("--clips", action="store_true")
+            output.add_argument("--preview-mp4", action="store_true",
+                                help="silent review of a completed consecutive range at the job frame rate")
             parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
         "job"
@@ -315,6 +318,7 @@ def add_parser(sub):
                               allow_abbrev=False)
     vast.add_argument("job")
     vast.add_argument("--run", required=True, help="new private directory for this one attempt")
+    vast.add_argument("--frame-seconds", type=int, help="measured seconds including transfers for 4 to 48 consecutive frames")
     vast.add_argument("--approve-start", help="rent once with the approved live preview digest")
     vast.add_argument("--supervised", action="store_true", help="accept supervision and possible billing overrun")
     submit = actions.add_parser("submit", help="preview one supervised public marketplace worker",
@@ -460,7 +464,7 @@ def main(args):
 
             if args.supervised != (args.approve_start is not None):
                 raise ValueError("Paid Vast trial requires --supervised and --approve-start together")
-            result = trial(args.job, args.run, args.approve_start)
+            result = trial(args.job, args.run, args.approve_start, frame_seconds=args.frame_seconds)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "submit":
@@ -562,7 +566,7 @@ def main(args):
                             db.db.rollback()  # Release the read lock before decoding and encoding.
                             result = dict(output=str(assemble(
                                 snapshot, job, path.parent, clips=args.clips, store=store, hold=args.hold,
-                                lengths=lengths,
+                                lengths=lengths, preview_mp4=args.preview_mp4,
                             )))
                     elif args.action == "logs":
                         db.row(args.job)
@@ -638,7 +642,7 @@ def main(args):
                     ]
                 elif args.action == "assemble":
                     result = dict(output=str(assemble(db, job, root, clips=args.clips, hold=args.hold,
-                                                     lengths=lengths)))
+                                                     lengths=lengths, preview_mp4=args.preview_mp4)))
                 else:
                     if args.action == "cancel":
                         db.cancel(key)

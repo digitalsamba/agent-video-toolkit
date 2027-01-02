@@ -34,17 +34,40 @@ def require(condition, message):
         raise Refused(message)
 
 
+MAX_SEQUENCE = 48
+
+
 def validate(job):
     doc = job.to_dict()
     opts = doc["execution"]
     require(opts["providers"] == ["vast"] and opts["regions"] == ["ANY"]
             and opts["sensitivity"] == "public" and opts["backends"] == ["CUDA"]
             and opts.get("gpu") == "4090" and opts["max_workers"] == 1
-            and opts["max_retries"] == 0 and 1 <= len(doc["frames"]) <= 3
+            and opts["max_retries"] == 0 and 1 <= len(doc["frames"]) <= MAX_SEQUENCE
             and 120 <= opts["provision_seconds"] < opts["max_seconds"] <= 600
             and IMAGE.endswith("@sha256:" + doc["inputs"]["image_sha256"]),
-            "Use the supervised Vast configuration with one to three public Cycles frames")
+            "Use the supervised Vast configuration for public Cycles frames")
     return opts
+
+
+def sequence_plan(doc, seconds):
+    frames, opts = doc["frames"], doc["execution"]
+    if len(frames) <= 3:
+        require(seconds is None, "Use --frame-seconds only for sequences of four or more frames")
+        return None
+    require(type(seconds) is int and seconds > 0,
+            "Supply --frame-seconds from a representative supervised run")
+    require(frames[-1] - frames[0] + 1 == len(frames) and opts["batch_size"] == 1 and "deadline" not in opts,
+            "Use consecutive frames with batch_size 1 and no separate deadline")
+    picture = doc["picture"]
+    require(picture["depth"] == 8 and math.prod(picture["resolution"]) <= 1920 * 1080
+            and not picture["alpha"] and picture["scale"] == 100,
+            "Use opaque 8-bit frames at full scale up to 1080p pixel count")
+    available = opts["max_seconds"] - opts["provision_seconds"] - 15
+    require(seconds * len(frames) <= available and seconds < opts["lease_seconds"],
+            "Sequence exceeds the render window or frame lease. Prepare a shorter range")
+    return dict(frame_seconds=seconds, projected_render_seconds=len(frames) * seconds,
+                render_window_seconds=available)
 
 
 def quotes(api, now):
@@ -75,13 +98,15 @@ class _TrialBudget(Budget):
                 "Unexpected trial charge")
 
 
-def select(job, candidates, now, address=None):
+def select(job, candidates, now, address=None, *, sequence=None):
     opts = validate(job)
     choices = []
     for quote in candidates:
         if address is not None and quote.address != address:
             continue
         limits = terms(quote.offer, opts)
+        if sequence:
+            limits.update(seconds_per_frame=sequence["frame_seconds"], startup_s=opts["provision_seconds"])
         hold = worker_hold(opts["max_hourly_usd"], 0, opts["max_seconds"], limits["fixed_usd"])
         if hold <= units(opts["budget_usd"]) and not assess(job.to_dict(), {**quote.offer, **limits}, now):
             choices.append((quote, limits, hold))
@@ -142,7 +167,7 @@ def _private_write(path, document):
     temporary.replace(path)
 
 
-def trial(job_file, run, approval=None, *, clock=time.time, sleep=time.sleep):
+def trial(job_file, run, approval=None, *, frame_seconds=None, clock=time.time, sleep=time.sleep):
     from file_transfer import get_r2_client
     consumed = False
     try:
@@ -150,6 +175,7 @@ def trial(job_file, run, approval=None, *, clock=time.time, sleep=time.sleep):
         job = RenderJob(job_path.read_text())
         opts = validate(job)
         doc = job.to_dict()
+        sequence = sequence_plan(doc, frame_seconds)
         verify_tree(job_path.parent, doc["inputs"]["files"])
         folder = Path(run).resolve()
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -176,16 +202,19 @@ def trial(job_file, run, approval=None, *, clock=time.time, sleep=time.sleep):
                         "https://" + config["account_id"] + ".r2.cloudflarestorage.com", "Unexpected R2 endpoint")
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
-                chosen, limits, hold = select(job, quotes(api, now), now, saved["address"] if saved else None)
+                chosen, limits, hold = select(job, quotes(api, now), now,
+                                               saved["address"] if saved else None, sequence=sequence)
                 record = proof(job, folder, config, owner, chosen, hold,
                                saved["tag"] if saved else secrets.token_hex(16),
                                saved["expires"] if saved else int(clock()) + 600)
+                if sequence:
+                    record.update(version="vast-sequence-1", sequence=sequence)
                 token = sha256(_canonical(record).encode()).hexdigest()
                 if approval is None:
                     _private_write(plan, record)
                     _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
                                                               bucket_name=config["bucket_name"]))
-                    return dict(preview=True, provider="vast", job=doc["id"], frames=doc["frames"],
+                    return dict(preview=True, sequence=sequence, provider="vast", job=doc["id"], frames=doc["frames"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],
                                 hourly_usd=record["hourly"], hold_usd=hold/1e6, budget_usd=opts["budget_usd"],
                                 max_seconds=opts["max_seconds"], maximum_liability_usd=None,
