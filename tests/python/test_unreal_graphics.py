@@ -36,7 +36,23 @@ class Graphics(unittest.TestCase):
         result = self.check(self.rows)
         self.assertTrue(result["graphics_verified"])
         self.assertEqual(result["valid_draws"], 2)
+        self.assertTrue(result["reference_png_identical"])
+        self.assertEqual(result["reference_max_channel_delta"], 0)
         self.assertFalse(result["unreal_verified"])
+
+    def test_repeatable_draws_must_also_match_secure_pixels(self):
+        for green in (128, 129):
+            buf = io.BytesIO()
+            with Image.open(io.BytesIO(base64.b64decode(self.rows[4]["png"]))) as image:
+                image.putpixel((64, 64), (255, green, 0, 255))
+                image.save(buf, format="PNG")
+            raw = buf.getvalue()
+            for draw in self.rows[4:6]:
+                draw.update(png=base64.b64encode(raw).decode(), sha256=hashlib.sha256(raw).hexdigest())
+            result = self.check(self.rows)
+            self.assertFalse(result["reference_png_identical"])
+            self.assertEqual(result["reference_max_channel_delta"], green - 127)
+            self.assertEqual(result["graphics_verified"], green == 128)
 
     def test_compute_without_vulkan(self):
         result = self.check(self.rows[:2] + [dict(vulkaninfo=1), dict(failure="vulkaninfo"), self.rows[-1]])

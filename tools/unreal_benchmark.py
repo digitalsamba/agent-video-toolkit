@@ -222,8 +222,18 @@ def graphics_report(path):
                               or row.get("translated") is not False or row.get("backend") != "Vulkan"
                               for i, row in enumerate(draws)):
         return dict(result, reason="Require two ordered native hardware draws from the same adapter")
-    if triangle_pixels(draws[0]) != triangle_pixels(draws[1]):
+    raw = triangle_pixels(draws[0])
+    if raw != triangle_pixels(draws[1]):
         return dict(result, reason="Draws returned different PNGs")
+    from PIL import Image, ImageChops
+
+    reference = Path(__file__).resolve().parents[1] / "examples/unreal-studio/vulkan-4090.png"
+    expected = reference.read_bytes()
+    with Image.open(io.BytesIO(expected)) as target, Image.open(io.BytesIO(raw)) as actual:
+        delta = max(high for _, high in ImageChops.difference(target, actual).getextrema())
+    result.update(reference_png_identical=raw == expected, reference_max_channel_delta=delta)
+    if delta > 1:
+        return dict(result, reason="Hardware draws differ from the Secure reference by over one channel value")
     return dict(result, graphics_verified=True, valid_draws=2, sha256=draws[0]["sha256"],
                 reason="Matching public draws only. Editor compatibility remains untested")
 

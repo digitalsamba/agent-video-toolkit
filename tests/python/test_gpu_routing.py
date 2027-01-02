@@ -97,6 +97,9 @@ class Routing(unittest.TestCase):
         probe = result["vast"]["public_probe"]
         self.assertEqual((probe["tested_hosts"], probe["verified_hosts"], probe["native_draws"]), (2, 1, 2))
         self.assertFalse(probe["editor_verified"])
+        checks = result["vast"]["editor_window_checks"]
+        self.assertEqual(checks[0], "uv run examples/unreal-studio/vast_window.py --live-catalog")
+        self.assertEqual(checks[1:], [checks[0] + " --any-24gb"])
         self.assertEqual(result["supported"], ["local", "runpod-secure"])
         for name in ("salad","vast"):
             self.assertFalse(result[name]["eligible"])

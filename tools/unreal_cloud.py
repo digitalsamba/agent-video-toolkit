@@ -1334,6 +1334,11 @@ def main():
                                reason="Hardware Vulkan failed. Require two accelerated draws on a changed configuration",
                                evidence="docs/unreal/discoveries/salad-vulkan.md"),
                     vast=dict(catalogue=catalogue("vast", live=True), eligible=False,
+                              editor_window_checks=[
+                                  "uv run examples/unreal-studio/vast_window.py --live-catalog" + option
+                                  for option in ("", " --any-24gb")
+                              ],
+                              editor_requirements="Provider shutdown in 900 to 3600 seconds, approved private hosting and verified engine cache",
                               public_probe=dict(tested_hosts=2, verified_hosts=1, native_draws=2, editor_verified=False,
                                                 initial_result="CPU fallback before libxext6 was added",
                                                 tested_utc="2027-01-02", driver="570.158.01"),

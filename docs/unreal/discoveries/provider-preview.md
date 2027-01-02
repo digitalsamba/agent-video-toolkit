@@ -10,7 +10,7 @@ RunPod Secure remains the only qualified remote editor. Keep the [Vast expiry in
 
 ## Live catalogues
 
-2 January 2027. The first `unreal_cloud.py providers` check could not reach either catalogue from the restricted shell. Repeating with network access returned a 50 listing Vast sample and zero available Salad 4090s on the two CPU, 16 GiB probe shape. These are transient inventory observations. The 30 GB Blender offer screen cannot establish editor capacity. [Salad graphics](salad-vulkan.md) failed the hardware draw. [Vast](vast-cache.md) still lacks a verified graphics run and approved editor placement. The new command reports both limitations even with stock. It loads no project or volume and never starts a lease.
+2 January 2027. The first `unreal_cloud.py providers` check could not reach either catalogue from the restricted shell. Repeating with network access returned a 50 listing Vast sample and zero available Salad 4090s on the two CPU, 16 GiB probe shape. These are transient inventory observations. The 30 GB Blender offer screen cannot establish editor capacity. [Salad graphics](salad-vulkan.md) failed the hardware draw. [Vast](vast-cache.md) lacked a verified graphics run and approved editor placement at that point. The new command reports both limitations even with stock. It loads no project or volume and never starts a lease.
 
 ## Check public graphics logs
 
@@ -24,6 +24,8 @@ uv run tools/unreal_benchmark.py graphics-report scratch/probe.log
 
 A successful exit requires the RTX 4090 in the compute and Vulkan reports, a discrete NVIDIA adapter, two ordered native hardware draws on that adapter, matching PNG bytes and digests, and an independent check of every pixel. A CPU adapter can coexist with the GPU. Its draws cannot qualify the GPU. A nonzero exit means the evidence failed or was incomplete. Keep the first reported setup failure when diagnosing a machine.
 
+The offline report also compares both matching draws with the [Secure reference](../../../examples/unreal-studio/vulkan-4090.png). It requires a maximum absolute difference of one across all RGBA channels at every pixel. Check `reference_max_channel_delta` for the measured difference and `reference_png_identical` for exact file equality. A different PNG encoding can preserve every pixel. The triangle has green 127 in the reference and 128 in the analytical check. Values 127 and 128 pass both checks.
+
 Replay of [archived Salad results](salad-vulkan.md) rejected one complete CPU transcript and nine Vulkan enumeration failures. Another CPU transcript lacked its boot record and could not qualify. The positive test uses the [Secure reference image](runpod-vulkan.md) with synthetic log metadata. No new graphics rental took place.
 
 The report checks consistency of self-reported data. It cannot authenticate a host, qualify a private editor or establish billing limits. Neither marketplace becomes eligible from this check. The [corrected Vast draw](vast-vulkan.md) passed on one machine. Repeat the same configuration on another before advancing. On Salad change the graphics configuration before spending on another probe.
@@ -31,6 +33,8 @@ The report checks consistency of self-reported data. It cannot authenticate a ho
 ## Datacenter window recheck
 
 At 04:53 UTC on 2 January 2027 the [read-only 160 GB screen](vast-cache.md#why-a-cheap-offer-failed) sampled nine RTX 4090 offers. The wider search with at least 23,000 MB GPU memory sampled 81 offers. These samples may overlap. The shortest positive windows were approximately 4,961,927 and 122,780 seconds respectively. Neither explicit 900 to 3,600 second query returned a listing. Keep the existing Unreal placement rule. The supervised public Blender exception covers a different workload.
+
+At 06:01 UTC the 160 GB editor search returned seven verified datacenter 4090 offers and 78 offers in the broader memory class. The shortest positive windows were about 4,957,880 and 118,733 seconds. Neither search found an offer in the permitted range. The 30 GB public test uses a separate placement decision. Use the two commands in `vast.editor_window_checks` from `unreal_cloud.py providers` to repeat these read-only searches.
 
 ## Public probe preparation
 
