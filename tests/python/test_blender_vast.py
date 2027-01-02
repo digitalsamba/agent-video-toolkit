@@ -585,6 +585,51 @@ class Trial(unittest.TestCase):
         self.assertEqual(self.calls.count("PUT"), 2)
         self.assertEqual(self.calls.count("DELETE"), 2)
 
+    def test_reported_failure_never_grants_png_upload(self):
+        self._failure_reply("device", "WORKER_DEVICE")
+
+    def test_unknown_failure_is_not_copied_to_journal(self):
+        self._failure_reply("untrusted detail", None)
+
+    def _failure_reply(self, failure, expected):
+        from contextlib import closing
+        self.sequence([1, 2, 3, 4])
+        preview = self.attempt(15)
+        with patch.object(trial.Channel, "_read", return_value=dict(frame=1, failure=failure)):
+            with self.assertRaisesRegex(trial.Refused, "recorded worker closure"):
+                self.attempt(15, preview["approval"])
+        with closing(Journal(self.run / "state.sqlite", readonly=True)) as db:
+            report = trial.report(db, self.doc["id"])
+            self.assertEqual(report["state"], "FAILED")
+            self.assertEqual(report["active_workers"], 0)
+            self.assertEqual(db.db.execute("SELECT COUNT(*) FROM queue_outputs").fetchone()[0], 0)
+            self.assertEqual(report.get("last_frame_failure"), dict(frame=1, kind=expected) if expected else None)
+            self.assertNotIn("untrusted detail", json.dumps(report))
+
+    def test_missing_declaration_and_missing_png_have_different_events(self):
+        from contextlib import closing
+        for issued in (False, True):
+            with self.subTest(issued=issued):
+                t = Trial()
+                t.setUp()
+                self.addCleanup(t.doCleanups)
+                t.sequence([1, 2, 3, 4])
+                def advance(seconds):
+                    t.now += seconds
+
+                def attempt(token=None):
+                    return trial.trial(t.job, t.run, token, frame_seconds=15, clock=lambda: t.now, sleep=advance)
+
+                token = attempt()["approval"]
+                failure = (patch("blender_channel.QueueTransfers.collect", return_value="pending") if issued
+                           else patch.object(trial.Channel, "_read", return_value=None))
+                with failure, self.assertRaisesRegex(trial.Refused, "recorded worker closure"):
+                    attempt(token)
+                with closing(Journal(t.run / "state.sqlite", readonly=True)) as db:
+                    result = trial.report(db, t.doc["id"])
+                    kind = "OUTPUT_TIMEOUT" if issued else "DECLARATION_TIMEOUT"
+                    self.assertEqual(result["last_frame_failure"], dict(frame=1, kind=kind))
+
     def test_timeout_does_not_leave_consumed_trial_rendering(self):
         from contextlib import closing
         self.sequence(list(range(1, 13)))

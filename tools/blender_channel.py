@@ -177,6 +177,8 @@ class Channel:
                 "CR_SHA": hashlib.sha256(code).hexdigest(),
                 "CR_SECONDS": str(seconds),
             }
+            if row["provider"] == "vast":
+                self.env["CR_REPORT_STAGE"] = "1"
             if delivery_sha is not None:
                 self.env["CR_DELIVERY_SHA"] = delivery_sha
             boot = BOOT.format(entrypoint=entrypoint)
@@ -241,6 +243,14 @@ class Channel:
                     if meta is not None:
                         if meta["frame"] != lease.frame:
                             raise ValueError("Unexpected frame")
+                        if "failure" in meta:
+                            stage = meta["failure"]
+                            if (self.env.get("CR_REPORT_STAGE") != "1" or set(meta) != {"failure", "frame"}
+                                    or type(meta["frame"]) is not int
+                                    or stage not in ("inputs", "startup", "device", "render")):
+                                raise ValueError("Invalid worker failure declaration")
+                            self.db.event(self.key, "WORKER_" + stage.upper(), lease.frame)
+                            raise ValueError("Worker reported failure")
                         url = self.queue.issue(lease, meta["sha"], meta["size"], deadline=self.end)
                         self._write(self.task, {"token": lease.token, "output": url})
                         issued = True
@@ -249,6 +259,8 @@ class Channel:
                     if status != "pending":
                         return status
                 sleep(1)
+            if self.env.get("CR_REPORT_STAGE") == "1":
+                self.db.event(self.key, "OUTPUT_TIMEOUT" if issued else "DECLARATION_TIMEOUT", lease.frame)
             raise TimeoutError("Controller deadline reached")
         finally:
             self.store.revoke(reply)

@@ -165,6 +165,13 @@ def enrich(db, key, status, rows):
         settled_usd=actual,
         settled_per_frame_usd=actual / status["valid"] if actual is not None and status["valid"] else None,
     )
+    failure = db.db.execute(
+        "SELECT kind,number FROM events WHERE job=? AND kind IN "
+        "('WORKER_INPUTS','WORKER_STARTUP','WORKER_DEVICE','WORKER_RENDER','DECLARATION_TIMEOUT','OUTPUT_TIMEOUT') "
+        "ORDER BY seq DESC LIMIT 1", (key,)
+    ).fetchone()
+    if failure:
+        status["last_frame_failure"] = dict(kind=failure[0], frame=failure[1])
     timing = _serial_timing(db, key, status, rows)
     if timing:
         status["serial_timing"] = timing
@@ -191,6 +198,8 @@ def display(data):
         f"USD compute per frame {number('estimated_compute_per_frame_usd')}  projected compute {number('projected_compute_usd')}",
         f"USD posted {number('posted_usd')}  settled {number('settled_usd')}  per frame {number('settled_per_frame_usd')}",
     ]
+    if failure := data.get("last_frame_failure"):
+        lines.append(f"Last frame failure {failure['frame']}  {failure['kind']}")
     if timing := data.get("serial_timing"):
         lines.append(f"Seconds before first lease {timing['before_first_lease_s']}  sequence {timing['sequence_s']}  "
                      f"after last frame {timing['after_last_frame_s']}")

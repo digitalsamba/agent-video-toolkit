@@ -831,7 +831,12 @@ class MarketplaceTests(unittest.TestCase):
     def test_worker_bootstrap(self):
         self._exercise_bootstrap(single=False)
 
-    def _exercise_bootstrap(self, single):
+    def test_worker_returns_only_known_failure_stages(self):
+        for stage in ("inputs", "startup", "device", "render"):
+            with self.subTest(stage=stage):
+                self._exercise_bootstrap(single=False, failure=stage)
+
+    def _exercise_bootstrap(self, single, failure=None):
         import time
         import base64
         import os
@@ -879,21 +884,37 @@ class MarketplaceTests(unittest.TestCase):
             TimeoutError(),
         ]
         proc = Mock()
-        proc.stdout = iter(
-            b"STUDIO " + json.dumps(msg).encode() + b"\n"
-            for msg in (info, {"image": base64.b64encode(self.storage.png).decode()})
-        )
+        result = {"image": base64.b64encode(self.storage.png).decode()}
+        if failure:
+            env["CR_REPORT_STAGE"] = "1"
+            if failure == "inputs":
+                spec["files"]["scene.blend"]["sha"] = "0" * 64
+                reads[0] = io.BytesIO(json.dumps(spec).encode())
+            elif failure == "startup":
+                info = {"error": "private-key"}
+            elif failure == "device":
+                info["device"] = "CPU"
+            else:
+                result = {"error": "private-key"}
+        proc.stdout = iter(b"STUDIO " + json.dumps(msg).encode() + b"\n" for msg in (info, result))
         with (
             patch.dict(os.environ, env, clear=True),
             patch.object(market_worker.urllib.request, "urlopen", side_effect=reads),
             patch.object(market_worker.http.client, "HTTPSConnection") as https,
             patch.object(market_worker.time, "sleep"),
             patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
-            nullcontext() if single else self.assertRaises(TimeoutError),
+            nullcontext() if single else self.assertRaises(ValueError if failure else TimeoutError),
         ):
             https.return_value.getresponse.return_value.status = 200
             market_worker.run(single_deadline=time.monotonic() + 30 if single else None)
         put = https.return_value.request
+        if failure:
+            self.assertEqual(put.call_count, 1)
+            self.assertEqual(put.call_args.args, ("PUT", "/metadata"))
+            body = put.call_args.kwargs["body"]
+            self.assertEqual(len(body), 512)
+            self.assertEqual(json.loads(body), {"frame": 1, "failure": failure})
+            return
         self.assertNotIn("VAST_API_KEY", start.call_args.kwargs["env"])
         self.assertEqual(put.call_count, 2)
         self.assertEqual(put.call_args.args, ("PUT", "/put"))

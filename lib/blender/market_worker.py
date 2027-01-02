@@ -15,6 +15,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from contextlib import contextmanager
+
 import certifi
 from frame_upload import upload
 
@@ -53,7 +55,32 @@ def run(*, single_deadline=None):
             time.sleep(1)
         raise TimeoutError()
 
-    with tempfile.TemporaryDirectory() as tmp:
+    @contextmanager
+    def report_failure():
+        # Reuse the current conditional metadata grant. Never send exception text.
+        try:
+            yield
+        except Exception:
+            if stage and os.environ.get("CR_REPORT_STAGE") == "1":
+                try:
+                    current = task
+                    stop = min(deadline, time.monotonic() + 30)
+                    while current is None and time.monotonic() < stop:
+                        message = read(os.environ["CR_TASK"])
+                        if message.get("request"):
+                            current = message
+                        else:
+                            time.sleep(1)
+                    if current is not None:
+                        data = dict(frame=current["request"]["frame"], failure=stage)
+                        upload(current["reply"], json.dumps(data).encode().ljust(512), stop, connect=connect)
+                except Exception:
+                    pass  # The controller still owns the original lease timeout.
+            raise
+
+    task = None
+    stage = "inputs"
+    with report_failure(), tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         spec = read(os.environ["CR_INPUTS"])
         for name, item in spec["files"].items():
@@ -99,6 +126,7 @@ def run(*, single_deadline=None):
             "--",
             "cuda",
         ]
+        stage = "startup"
         with subprocess.Popen(
             cmd,
             cwd=root,
@@ -119,6 +147,7 @@ def run(*, single_deadline=None):
 
             try:
                 info = receive()
+                stage = "device"
                 if (
                     info["device"] != "CUDA configured: NVIDIA GeForce RTX 4090"
                     or info["build"] != spec["build"]
@@ -127,8 +156,10 @@ def run(*, single_deadline=None):
                     raise ValueError("Unexpected device or build")
                 previous = None
                 while True:
+                    stage = None
                     task = wait_for(lambda m, sent=previous: m.get("request") and m["token"] != sent)
                     previous = task["token"]
+                    stage = "render"
                     process.stdin.write(json.dumps(task["request"]).encode() + b"\n")
                     process.stdin.flush()
                     result = receive()
@@ -138,6 +169,7 @@ def run(*, single_deadline=None):
                         "sha": hashlib.sha256(data).hexdigest(),
                         "size": len(data),
                     }
+                    stage = None
                     upload(
                         task["reply"],
                         json.dumps(meta).encode().ljust(512),
