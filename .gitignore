@@ -108,6 +108,7 @@ kits/*
 # Scratch directory (local experiment output — generated images, test renders,
 # one-off scripts). Tools that write to the repo root should target scratch/.
 scratch/
+.wrangler/
 
 # Keep directory structure
 !projects/.gitkeep

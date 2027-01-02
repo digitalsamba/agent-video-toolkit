@@ -186,3 +186,61 @@ class Receipts(unittest.TestCase):
         self.assertFalse(report["automatic_adoption"])
         with self.assertRaises(vr.CatalogError):
             vr.summary(events[1:], path)
+
+
+class ObserverTests(unittest.TestCase):
+    def setUp(self):
+        import vast_observer
+        self.reader = vast_observer
+        self.api = Mock()
+        self.enterContext(patch.object(vr, 'identity', return_value=1))
+        self.intent = vr.Intent(1, 2, 'v1-' + 'a'*32, 100, 200, (), 'studio-v1/1 dispatch-' + 'b'*32)
+        self.create = entry(args=dict(contract_id=41, user_agent=self.intent.user_agent), private='secret')
+        self.delete = entry(11, api_route='api.instance_DELETE', args=dict(instance_id=41), created_at=202)
+        self.api._call.return_value = page(self.delete, self.create)
+        self.api.audit_inventory.return_value = []
+
+    def read(self, times=(260, 261)):
+        return self.reader.snapshot(self.api, self.intent, 'c'*32, now=iter(times).__next__)
+
+    def test_closed_and_active(self):
+        closed = self.read()
+        self.assertNotIn('secret', str(closed))
+        self.assertEqual(closed['evidence']['deletion']['contract'], 41)
+        self.assertIsNone(closed['evidence']['label'])
+        self.api._call.return_value = page(self.create)
+        self.api.audit_inventory.return_value = [dict(id='41', name=self.intent.label)]
+        active = self.read()
+        self.assertEqual(active['evidence']['label'], self.intent.label)
+        self.assertEqual(active['pin'], closed['pin'])
+        self.assertEqual(self.api.audit_inventory.call_count, 4)
+        for args, kwargs in self.api._call.call_args_list:
+            self.assertEqual(args, ('GET', '/v1/audit_logs/'))
+        self.api.destroy.assert_not_called()
+
+    def test_incomplete_or_changed(self):
+        for times in [(259, 260), (260, 291), (261, 260)]:
+            with self.assertRaises(vr.CatalogError):
+                self.read(times)
+        self.api.audit_inventory.side_effect = [[], [dict(id='41', name=self.intent.label)]]
+        with self.assertRaises(vr.CatalogError):
+            self.read()
+        self.api.audit_inventory.side_effect = None
+        self.api._call.side_effect = [page(self.delete, self.create), page(self.create)]
+        with self.assertRaises(vr.CatalogError):
+            self.read()
+
+    def test_transport_refuses_other_operations(self):
+        def probe(api, intent, challenge):
+            for method, url in [('POST', api.base + '/v1/instances/'),
+                                ('DELETE', api.base + '/v0/instances/41/'),
+                                ('GET', api.base + '/v0/keys/'),
+                                ('GET', 'https://other.invalid/v1/instances/')]:
+                with self.assertRaises(vr.CatalogError):
+                    api.session.request(method, url)
+            api.session.get(api.base + '/v1/instances/?page=1')
+
+        with patch.object(self.reader, 'snapshot', side_effect=probe), patch('requests.Session.send') as send:
+            self.reader.read_vast(self.intent, 'c'*32, 'dummy')
+            send.assert_called_once()
+            self.assertFalse(send.call_args.kwargs['allow_redirects'])

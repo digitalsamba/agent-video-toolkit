@@ -213,3 +213,15 @@ Vast acknowledged deletion by the original receipt about 162 seconds after dispa
 After a transient read and cooldown the stricter closeout check also verified unchanged histories across the inventory reads. All 461 Python regression tests passed. The posted charge rose from USD 0.016 to USD 0.025 and then USD 0.039. At 02:55 UTC it included USD 0.038 GPU, USD 0.001 disk and zero transfer. The three posted amounts totalled USD 0.068. This remains provisional. Do not release billing holds or infer final cost from the hourly rate.
 
 This confirms correlation for one normal reply. It does not demonstrate recovery during a real laptop outage, a lost provider response or stalled boot. The scheduled Worker received no Vast credentials. Keep unattended adoption disabled. A future off-host observer should first run read-only, save both full normalised candidates privately before comparing with the original receipt and alert on conflicting evidence. Keep billing and independent shutdown requirements separate.
+
+### Private read-only observer
+
+2 January 2027, following `ef5cacfb`. The [observer](../../../examples/vast-watchdog/README.md#private-read-only-observer) uses a separate evidence database. It has no controller or billing binding. The trusted reader checks the pinned intent and returns only the matched events, active inventory label if present, timing, challenge and intent digest. The local adapter allows only account, audit and inventory GET requests. It disables redirects. No Vast credential, account log or real trial data went to Cloudflare.
+
+The local Miniflare harness saved both normalised observations privately before it opened the original receipt. The gap between the first completion and second start was 61.2 seconds. Both matched the original tagged creation, later deletion and empty inventory. This historical check cannot reconstruct the active label or demonstrate independent live recovery. No new rental was made.
+
+Opus identified a crash window before the first database write. The Worker now claims a row before each read. A missing result remains visible. Replays, gaps over 70 seconds, mismatches and stale evidence require review. The suite passed 58 Node tests and 464 Python tests. Keep all holds and unattended adoption disabled. A failed schedule needs independent monitoring. The observer has no alert destination.
+
+The private hosted fixture returned two complete synthetic observations 60.13 seconds apart. Both agreed with the synthetic receipt. The report passed before and after removing the trigger. Cloudflare listed zero schedules and disabled public and preview URLs. The inactive Worker and its private database remain for inspection. Allow for trigger propagation before relying on any first tick.
+
+The next dependency is a trusted independent reader with an enforced GET allowlist and an independently stored intent. [Vast permissions](https://docs.vast.ai/api-reference/permissions) document additional access even on restricted keys. Keep the existing keys local. Verify a separate source and missed-check alerts before considering a live off-laptop drill.
