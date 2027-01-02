@@ -23,3 +23,11 @@ See [measured timings](../../projects/gpu-providers/HANDOFF.md#live-repeat-and-s
 ## EEVEE resume
 
 The film worker previously inspected the graphics card at loop index zero. If another worker had finished that frame or the local copy existed, the renderer could skip the hardware check entirely. It now checks the first frame actually drawn before publishing its PNG. Tests simulate both skipped cases, software renderers and a hardware name. A local Blender 5.3.0 factory scene skipped frame 1, reported Metal and rendered two matching 480 by 270 stills. Both had channel ranges 51 through 171. This establishes local resume behaviour. Neither Vast nor Salad has a new EEVEE qualification from this test.
+
+## Paired sequence checks
+
+2 January 2027. The [paired workflow](../../projects/gpu-providers/USAGE.md#compare-two-complete-vast-runs) rehearsed frames 61 through 84 twice with simulated workers and the retained single-worker Salad images. Both closed journals supplied 24 frames, the previews assembled and all three image comparisons returned zero mean error as expected for replay. A separate collector check created a repeat job with only its ID and timestamp changed. Deliberately offset images that individually passed against a common reference failed the direct comparison. The checker also rejects a reused job ID, changed frame list and an alpha channel in either output.
+
+A first preview can now require placement data. The old ordinary preview sometimes lacked machine and host fields, preventing a reliable exclusion later. A mock host change after preview stopped the start before creation. Replay cannot establish actual placement, provider cleanup, performance or live image quality.
+
+A fresh local preparation matched the saved picture and execution settings. At 10:44 UTC two read-only previews using the saved blend returned different listings, hosts and machines. The first quoted USD 0.457778 per hour and a USD 0.227083 hold. Excluding that placement returned USD 0.432222 per hour and a USD 0.267365 hold. Each plan left 60 seconds for closure. These quotes are temporary and neither reserves capacity. No upload or rental occurred during preview.

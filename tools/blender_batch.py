@@ -321,6 +321,8 @@ def add_parser(sub):
                          help="include a separately approved job for missing frames")
     choice = collect.add_mutually_exclusive_group()
     choice.add_argument("--out", type=Path, help="export verified PNGs under a new directory")
+    choice.add_argument("--prepare-repeat", action="store_true",
+                        help="write a new unapproved copy of a complete public job using the saved inputs")
     choice.add_argument("--prepare-missing", action="store_true",
                         help="write a new unapproved job beside the original for just the missing frames")
     vast = actions.add_parser("vast", help="preview a supervised public Cycles trial on one Vast GPU",
@@ -331,6 +333,7 @@ def add_parser(sub):
     drill_mode = vast.add_mutually_exclusive_group()
     drill_mode.add_argument("--cancel-after", type=int, help="end this supervised sequence after N accepted frames")
     drill_mode.add_argument("--replace-run", help="require a different machine and host for the missing frames")
+    vast.add_argument("--pin-host", action="store_true", help="bind a first preview to its machine and host for later comparison")
     vast.add_argument("--avoid-run", help="exclude the listing, host and machine of a previous pinned preview")
     vast.add_argument("--approve-start", help="rent once with the approved live preview digest")
     vast.add_argument("--supervised", action="store_true", help="accept supervision and possible billing overrun")
@@ -474,18 +477,21 @@ def main(args):
             path = Path(args.job).resolve(strict=True)
             job = RenderJob(path.read_text())
             result = collect_frames(job, args.journal, args.also, args.out)
-            if args.prepare_missing and result["missing"]:
+            if args.prepare_repeat and (args.also or not result["complete"]):
+                raise ValueError("A repeat needs one complete original job")
+            if args.prepare_repeat or (args.prepare_missing and result["missing"]):
                 if not result["verified"]:
                     raise ValueError("No verified frames. Review the original failure before planning a new job")
                 doc = job.to_dict()
                 verify_tree(path.parent, doc["inputs"]["files"])
-                doc.update(id=str(uuid4()), frames=result["missing"],
+                kind = "repeat" if args.prepare_repeat else "remaining"
+                doc.update(id=str(uuid4()), frames=doc["frames"] if args.prepare_repeat else result["missing"],
                            created=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
-                remaining = RenderJob(json.dumps(doc))
-                dest = path.with_name(f"remaining-{doc['id']}.json")
+                prepared = RenderJob(json.dumps(doc))
+                dest = path.with_name(f"{kind}-{doc['id']}.json")
                 with dest.open("x") as stream:
-                    stream.write(remaining.json_text)
-                result.update(remaining_job=str(dest), requires_new_approval=True)
+                    stream.write(prepared.json_text)
+                result.update({kind + "_job": str(dest), "requires_new_approval": True})
             print(json.dumps(result, indent=2))
             return 0 if result["complete"] else 3
         if args.action == "assemble":
@@ -500,7 +506,8 @@ def main(args):
             if args.supervised != (args.approve_start is not None):
                 raise ValueError("Paid Vast trial requires --supervised and --approve-start together")
             result = trial(args.job, args.run, args.approve_start, frame_seconds=args.frame_seconds,
-                           cancel_after=args.cancel_after, replace_run=args.replace_run, avoid_run=args.avoid_run)
+                           cancel_after=args.cancel_after, replace_run=args.replace_run, avoid_run=args.avoid_run,
+                           pin_host=args.pin_host)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "submit":

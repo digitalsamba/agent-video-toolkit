@@ -75,7 +75,7 @@ Choose 4 to 48 consecutive opaque 8-bit frames at full scale, up to 2,073,600 pi
 
 Review the projected time and hold. The preview reports `planned_closure_seconds` after subtracting the full provisioning allowance and estimated render time from the worker limit. A `closure_warning` appears below 60 seconds. This is planning guidance. Actual cleanup can take longer. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
 
-For a [full repeat on another host](../../blender/discoveries/marketplace-qualification.md#repeating-a-sequence), prepare a fresh job and use a new run directory. Add `--avoid-run PREVIOUS_RUN` to the preview and keep it on the separately approved start. The earlier preview must contain a listing, machine and host. Check `excluded_prior_host` and independently confirm the actual placement while the rental is live. This option excludes one placement. It neither cancels the new run nor limits it to missing frames.
+For a [full repeat on another host](#compare-two-complete-vast-runs), use the saved inputs and a new run directory. Add `--avoid-run PREVIOUS_RUN` to the preview and keep it on the separately approved start. The earlier preview must contain a listing, machine and host. Check `excluded_prior_host` and independently confirm the actual placement while the rental is live. This option excludes one placement. It neither cancels the new run nor limits it to missing frames.
 
 After completion, check the timing from the controller journal using the job UUID from the preview.
 
@@ -97,6 +97,35 @@ Make a silent MP4 at the job frame rate with FFmpeg. This command checks the jou
 ```sh
 uv run tools/blender_render.py batch assemble scratch/seq-job/job.json \
   --journal scratch/seq-run/state.sqlite --preview-mp4
+```
+
+## Compare two complete Vast runs
+
+Use the [24-frame Disk Panic configuration](../../../examples/gpu-planning/vast-repeat.json) for frames 61 through 84. This is one second at 24 fps with the shot change at 73. The plan allows 180 seconds for startup, 360 for rendering at 15 seconds per frame and 60 for closure. A slow startup can consume the attempt. Each worker has a USD 0.30 allowance within a USD 0.60 plan. Holds cannot cap a bill. Check [the qualification record](../../blender/discoveries/marketplace-qualification.md#paired-sequence-checks) before quoting.
+
+For the first preview use `--pin-host` to require a known listing, machine and host even without a previous placement. Check `host_pinned`. The start rechecks the saved placement. A pinned offer does not prove which hardware the provider assigned. During each supervised run verify the live instance and its placement independently.
+
+```sh
+uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
+  --engine cycles --config examples/gpu-planning/vast-repeat.json --out scratch/pair-job
+uv run tools/blender_render.py batch vast scratch/pair-job/job.json \
+  --run scratch/pair-a --frame-seconds 15 --pin-host
+```
+
+Only after an approved successful first run, verify the reference images, receipt, deletion and storage as above. Prepare the second job from the first one so the blend file stays byte-identical. The offline collector requires one complete closed job, rechecks the assets and writes a new ID and timestamp. Use its returned `repeat_job` path as `REPEAT_JOB`. The following preview excludes the first placement. Both attempts require explicit spending authority.
+
+```sh
+uv run tools/blender_render.py batch collect scratch/pair-job/job.json \
+  --journal scratch/pair-a/state.sqlite --prepare-repeat
+uv run tools/blender_render.py batch vast "$REPEAT_JOB" --run scratch/pair-b \
+  --frame-seconds 15 --avoid-run scratch/pair-a
+```
+
+After the second approved run and cleanup, compare both complete ranges against Salad and each other. Each comparison applies the channel and tile limits above. The report checks images only. Keep the two independent placement and deletion checks separate.
+
+```sh
+uv run tools/gpu_s1.py "$SALAD_HIGH_FRAMES" scratch/pair-job/job.json \
+  --sequence-journal scratch/pair-a/state.sqlite --repeat "$REPEAT_JOB" scratch/pair-b/state.sqlite
 ```
 
 ## Recover completed public frames

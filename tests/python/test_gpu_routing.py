@@ -98,7 +98,11 @@ class Routing(unittest.TestCase):
         self.assertIn("## " + anchor.replace("-", " "), (root / page).read_text().lower())
         examples = [json.loads((root / path).read_text()) for path in sequence["examples"]]
         self.assertEqual([doc["frames"] for doc in examples], [list(range(49, 61)), list(range(63, 83))])
-        for doc in examples:
+        workflow = film.gpu_workflows()["blender"]["vast"]
+        self.assertEqual(sequence["repeat_guide"], workflow["repeat_guide"])
+        repeat = json.loads((root / workflow["repeat_config"]).read_text())
+        self.assertEqual(repeat["frames"], list(range(61, 85)))
+        for doc in [*examples, repeat]:
             opts = doc["execution"]
             self.assertEqual(opts["providers"], ["vast"])
             self.assertEqual(opts["sensitivity"], "public")

@@ -219,7 +219,7 @@ def _prior_run(path, job):
 
 
 def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None,
-          replace_run=None, avoid_run=None, clock=time.time, sleep=time.sleep):
+          replace_run=None, avoid_run=None, pin_host=False, clock=time.time, sleep=time.sleep):
     from file_transfer import get_r2_client
     consumed = False
     closed_failure = False
@@ -268,7 +268,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
                 drill = bool(prior or cancel_after)
-                placements = {} if drill or avoid or (saved and "placement" in saved) else None
+                placements = {} if pin_host or drill or avoid or (saved and "placement" in saved) else None
                 machine_id = None
                 if saved and placements is not None:
                     machine_id = saved.get("placement", {}).get("machine_id")
@@ -318,7 +318,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                                       closure_warning=("Less than a minute for closure. Recent supervised runs took about "
                                                        "52 seconds after the last frame. Consider a shorter range."
                                                        if remaining < 60 else None))
-                    return dict(preview=True, sequence=sequence, cancel_after=cancel_after, **timing,
+                    return dict(preview=True, host_pinned=placements is not None, sequence=sequence, cancel_after=cancel_after, **timing,
                                 distinct_replacement=bool(prior), excluded_prior_host=bool(avoid),
                                 provider="vast", job=doc["id"], frames=doc["frames"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],

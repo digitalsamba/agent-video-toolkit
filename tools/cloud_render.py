@@ -169,6 +169,8 @@ def gpu_workflows():
                       prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine cycles --config CONFIG.json --out JOB_DIR",
                       sample_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR",
                       sequence_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR --frame-seconds SECONDS",
+                      repeat_guide=guide + "#compare-two-complete-vast-runs",
+                      repeat_config="examples/gpu-planning/vast-repeat.json",
                       sequence_evidence="docs/blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change",
                       sequence_examples=["examples/gpu-planning/vast-sequence.json", "examples/gpu-planning/vast-cut.json"],
                       requires="Review the exact frames and limits in CONFIG.json. Use fresh directories and measured whole seconds per frame.",
@@ -245,6 +247,7 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             guide=workflow["sequence_guide"],
             evidence=workflow["sequence_evidence"],
             examples=workflow["sequence_examples"],
+            repeat_guide=workflow["repeat_guide"],
             preview=workflow["sequence_preview"],
             requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )

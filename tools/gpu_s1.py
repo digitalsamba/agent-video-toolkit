@@ -123,7 +123,7 @@ def check_movie(movie, sound, frames):
     return dict(audio_correlation=coeff, movie_worst_mae=worst, transfer=video["color_transfer"])
 
 
-def check_sequence(reference, job_path, journal):
+def check_sequence(reference, job_path, journal, repeat=None):
     """Compare every frame of a closed public range with the single-worker Salad run."""
     from blender_job import RenderJob
     from blender_storage import collect_frames
@@ -135,20 +135,43 @@ def check_sequence(reference, job_path, journal):
             and frames == list(range(frames[0], frames[-1] + 1)), "Expected a short consecutive S1 range")
     require(doc["picture"]["resolution"] == SIZE and not doc["picture"]["alpha"],
             "Expected opaque S1 resolution")
+    jobs = [(job, journal)]
+    if repeat:
+        other = RenderJob(Path(repeat[0]).read_text())
+        later = other.to_dict()
+        require(later["id"] != doc["id"] and
+                dict(later, id=doc["id"], created=doc["created"]) == doc,
+                "Expected a distinct job with identical inputs, frames, project and settings")
+        jobs.append((other, repeat[1]))
     require(freeze(reference, COUNT) == SALAD_HIGH, "Unrecognized high priority Salad reference")
-    worst = 0
+    worst = [0.0] * len(jobs)
+    between = 0.0
     with tempfile.TemporaryDirectory() as tmp:
-        target = Path(tmp) / "checked"
-        result = collect_frames(job, journal, [], target)
-        require(result["complete"], "Incomplete range")
+        targets = []
+        for i, (current, path) in enumerate(jobs):
+            target = Path(tmp) / str(i)
+            result = collect_frames(current, path, [], target)
+            require(result["complete"], "Incomplete range")
+            targets.append(target / "frames")
         for n in frames:
             name = f"{n:06}.png"
-            with Image.open(reference / name) as ref, Image.open(target / "frames" / name) as candidate:
-                require(list(ref.size) == SIZE and candidate.mode == "RGB", f"Wrong frame {n}")
-                worst = max(worst, compare(ref.convert("RGB"), candidate, 1))
+            with Image.open(reference / name) as ref:
+                require(list(ref.size) == SIZE, f"Wrong frame {n}")
+                baseline = ref.convert("RGB")
+            first = None
+            for i, folder in enumerate(targets):
+                with Image.open(folder / name) as candidate:
+                    worst[i] = max(worst[i], compare(baseline, candidate, 1))
+                    if i:
+                        between = max(between, compare(first, candidate, 1))
+                    elif repeat:
+                        first = candidate.copy()
     require(freeze(reference, COUNT) == SALAD_HIGH, "Reference changed during check")
-    return dict(first=frames[0], last=frames[-1], verified=len(frames), png_worst_mae=worst,
-                reference=SALAD_HIGH, live_qualified=False)
+    report = dict(first=frames[0], last=frames[-1], verified=len(frames), png_worst_mae=worst[0],
+                  reference=SALAD_HIGH, live_qualified=False)
+    if repeat:
+        report.update(repeat_verified=len(frames), repeat_png_worst_mae=worst[1], between_runs_worst_mae=between)
+    return report
 
 
 def main():
@@ -158,13 +181,17 @@ def main():
     for name in ("movie", "sound"):
         parser.add_argument(name, type=Path, nargs="?")
     parser.add_argument("--sequence-journal", type=Path, help="check a closed short range against the high priority Salad run")
+    parser.add_argument("--repeat", type=Path, nargs=2, metavar=("JOB", "JOURNAL"),
+                        help="also compare an identical second job against Salad and the first run")
     parser.add_argument("--replay", type=int, choices=[1, 5])
     args = parser.parse_args()
+    if args.repeat and not args.sequence_journal:
+        parser.error("--repeat requires --sequence-journal")
     if args.sequence_journal:
         if args.movie or args.sound or args.replay:
             parser.error("Use --sequence-journal with just the reference and job")
         try:
-            print(json.dumps(check_sequence(args.reference, args.frames, args.sequence_journal)))
+            print(json.dumps(check_sequence(args.reference, args.frames, args.sequence_journal, args.repeat)))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         return

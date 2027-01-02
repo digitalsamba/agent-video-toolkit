@@ -253,6 +253,80 @@ class Trial(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "tile"):
                     gpu_s1.check_sequence(ref, self.job, journal)
 
+    def test_pinned_first_preview_and_identical_repeat_job(self):
+        host = 21
+
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                response.json()["offers"][0].update(machine_id=10, host_id=host)
+            return response
+
+        self.api.session.request.side_effect = transport
+        self.sequence([1, 2, 3, 4])
+        preview = trial.trial(self.job, self.run, frame_seconds=15, pin_host=True,
+                              clock=lambda: self.now, sleep=lambda _: None)
+        self.assertTrue(preview["host_pinned"])
+        self.assertFalse(preview["excluded_prior_host"])
+        host = 22
+        with self.assertRaises(trial.Refused):
+            self.attempt(15, preview["approval"])
+        self.assertNotIn("PUT", self.calls)
+        host = 21
+        self.assertEqual(self.attempt(15, preview["approval"])["valid"], 4)
+        calls = list(self.calls)
+        parser = argparse.ArgumentParser()
+        blender_batch.add_parser(parser.add_subparsers())
+        command = ["batch", "collect", str(self.job), "--journal", str(self.run / "state.sqlite"),
+                   "--prepare-repeat"]
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(blender_batch.main(parser.parse_args(command)), 0)
+        result = json.loads(stdout.getvalue())
+        other = json.loads(Path(result["repeat_job"]).read_text())
+        self.assertNotEqual(other["id"], self.doc["id"])
+        self.assertEqual(dict(other, id=self.doc["id"], created=self.doc["created"]), self.doc)
+        self.assertTrue(result["requires_new_approval"])
+        self.assertEqual(self.calls, calls)
+
+    def test_repeat_checks_each_run_and_the_difference_between_them(self):
+        import gpu_s1
+        import uuid
+
+        self.sequence([1, 2, 3, 4])
+        repeat = self.case.root / "other.json"
+        later = dict(self.doc, id=str(uuid.uuid4()))
+        repeat.write_text(json.dumps(later))
+        ref = self.case.root / "salad"
+        ref.mkdir()
+        for n in self.doc["frames"]:
+            Image.new("RGB", (64, 32), (100, 0, 0)).save(ref / f"{n:06}.png")
+
+        def export(job, path, additions, out):
+            (out / "frames").mkdir(parents=True)
+            for n in job.to_dict()["frames"]:
+                mode = "RGBA" if path == "alpha" else "RGB"
+                Image.new(mode, (64, 32), (100 if mode == "RGBA" else path, 0, 0)).save(
+                    out / "frames" / f"{n:06}.png")
+            return dict(complete=True)
+
+        with patch.multiple(gpu_s1, COUNT=4, SIZE=[64, 32], SALAD_HIGH=gpu_s1.freeze(ref, 4)), \
+                patch("blender_storage.collect_frames", side_effect=export):
+            result = gpu_s1.check_sequence(ref, self.job, 99, (repeat, 100))
+            self.assertEqual(result["between_runs_worst_mae"], 1)
+            self.assertEqual(result["repeat_verified"], 4)
+            self.assertFalse(result["live_qualified"])
+            for left, right in [(99, 101), (100, 102), (98, 100)]:
+                with self.assertRaisesRegex(ValueError, "Channel mean"):
+                    gpu_s1.check_sequence(ref, self.job, left, (repeat, right))
+            for left, right in [("alpha", 100), (100, "alpha")]:
+                with self.assertRaisesRegex(ValueError, "Wrong image format"):
+                    gpu_s1.check_sequence(ref, self.job, left, (repeat, right))
+            for invalid in [self.doc, dict(later, frames=[1, 2, 3])]:
+                repeat.write_text(json.dumps(invalid))
+                with self.assertRaisesRegex(ValueError, "distinct job"):
+                    gpu_s1.check_sequence(ref, self.job, 100, (repeat, 100))
+
     def test_tight_sequence_flags_closure_time_without_dispatch(self):
         self.sequence(list(range(1, 16)))
         preview = self.attempt(15)
@@ -357,6 +431,9 @@ class Trial(unittest.TestCase):
         blender_batch.add_parser(parser.add_subparsers())
         command = ["batch", "collect", str(self.job), "--journal", str(first)]
         stdout = io.StringIO()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(blender_batch.main(parser.parse_args(command + ["--prepare-repeat"])), 2)
+        self.assertFalse(list(self.job.parent.glob("repeat-*.json")))
         with redirect_stdout(stdout):
             self.assertEqual(blender_batch.main(parser.parse_args(command + ["--prepare-missing"])), 3)
         response = json.loads(stdout.getvalue())
