@@ -11,6 +11,7 @@ import platform
 from pathlib import Path
 import shutil
 import subprocess
+import struct
 import sys
 
 
@@ -121,8 +122,16 @@ def triangle_pixels(record):
     raw = base64.b64decode(payload, validate=True)
     if hashlib.sha256(raw).hexdigest() != record.get("sha256"):
         raise ValueError("Vulkan frame digest mismatch")
-    with Image.open(io.BytesIO(raw)) as im:
-        if im.format != "PNG" or im.mode != "RGBA" or im.size != (128, 128):
+    header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sIIBB", 13, b"IHDR", 128, 128, 8, 6)
+    if not raw.startswith(header) or not raw.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82"):
+        raise ValueError("Expected a complete 128 by 128 RGBA PNG")
+    try:
+        with Image.open(io.BytesIO(raw), formats=["PNG"]) as check:
+            check.verify()
+    except SyntaxError:
+        raise ValueError("Invalid probe PNG") from None
+    with Image.open(io.BytesIO(raw), formats=["PNG"]) as im:
+        if im.is_animated or im.mode != "RGBA" or im.size != (128, 128):
             raise ValueError("Expected a 128 by 128 RGBA PNG")
         # Rasterise the triangle analytically at pixel centres on the receiving side.
         for y in range(128):
@@ -156,6 +165,61 @@ def verify_vulkan(record, destination):
         sha256=record["sha256"],
         png=str(destination),
     )
+
+
+def graphics_report(path):
+    """Review one public probe transcript. Never treat log data as hardware attestation."""
+    if path.stat().st_size > 2**20:
+        raise ValueError("Expected one small probe transcript")
+    rows = [json.loads(line[3:]) for line in path.read_text().splitlines() if line.startswith("U8 ")]
+    if not rows or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("Missing public graphics records")
+    if ([row["phase"] for row in rows if "phase" in row] != ["boot", "finished"]
+            or rows[0].get("phase") != "boot" or rows[-1] != {"phase": "finished"}):
+        raise ValueError("Expected exactly one complete probe run")
+    result = dict(graphics_verified=False, unreal_verified=False, valid_draws=0)
+    device = "NVIDIA GeForce RTX 4090"
+    smi = [row["smi"] for row in rows if "smi" in row]
+    result["compute_visible"] = len(smi) == 1 and isinstance(smi[0], str) and bool(
+        re.fullmatch(r"NVIDIA GeForce RTX 4090, [0-9.]+, [0-9]+ MiB", smi[0]))
+    steps = {"index", "loader", "vulkaninfo", "wgpu", "import", "diagnostic"}
+    for row in rows:
+        if "vulkaninfo" in row and (type(row["vulkaninfo"]) is not int or row["vulkaninfo"] != 0):
+            return dict(result, reason="Public graphics probe failed at vulkaninfo")
+        if "failure" in row and row["failure"] != "draw":
+            step = row["failure"]
+            if not isinstance(step, str) or step not in steps:
+                step = "unknown"
+            return dict(result, reason=f"Public graphics probe failed at {step}")
+    summaries = [row for row in rows if "vulkaninfo" in row]
+    if len(summaries) != 1:
+        return dict(result, reason="Vulkan enumeration failed or missing")
+    summary = summaries[0]
+    adapters = [i for i, row in enumerate(rows) if "adapter" in row and row.get("backend") == "Vulkan"]
+    matches = [i for i in adapters if rows[i]["adapter"] == device and rows[i].get("vendor") == 0x10DE
+               and rows[i].get("kind") == "DiscreteGPU"]
+    if len(matches) != 1:
+        return dict(result, reason="Expected one discrete NVIDIA RTX 4090 Vulkan adapter")
+    if (not result["compute_visible"] or not isinstance(summary.get("devices"), list)
+            or device not in summary["devices"] or rows.index(summary) >= matches[0]):
+        return dict(result, reason="GPU identity differs between compute, Vulkan and adapter records")
+    draws = []
+    for row in rows[matches[0] + 1:]:
+        if "adapter" in row:
+            break
+        if "failure" in row:
+            return dict(result, reason="Hardware draw failed")
+        if "draw" in row:
+            draws.append(row)
+    if len(draws) != 2 or any(type(row["draw"]) is not int or row["draw"] != i
+                              or row.get("device") != device or row.get("hardware") is not True
+                              or row.get("translated") is not False or row.get("backend") != "Vulkan"
+                              for i, row in enumerate(draws)):
+        return dict(result, reason="Require two ordered native hardware draws from the same adapter")
+    if triangle_pixels(draws[0]) != triangle_pixels(draws[1]):
+        return dict(result, reason="Draws returned different PNGs")
+    return dict(result, graphics_verified=True, valid_draws=2, sha256=draws[0]["sha256"],
+                reason="Matching public draws only. Editor compatibility remains untested")
 
 
 def probe():
@@ -344,6 +408,8 @@ def main():
         "image-cache", help="Check all pinned slim image blobs in a Skopeo directory"
     )
     cache.add_argument("folder", type=Path)
+    graphics = sub.add_parser("graphics-report", help="Check one public RTX 4090 probe log offline")
+    graphics.add_argument("file", type=Path)
     verify = sub.add_parser(
         "verify-vulkan",
         help="Validate one returned hardware probe result and save its PNG",
@@ -392,6 +458,8 @@ def main():
         return compare_arc(a.reference, a.replay)
     if a.op == "image-cache":
         return image_cache(a.folder)
+    if a.op == "graphics-report":
+        return graphics_report(a.file)
     if a.op == "verify-vulkan":
         return verify_vulkan(read(a.file), a.out)
     if a.op == "report":
@@ -412,7 +480,7 @@ if __name__ == "__main__":
             print(report)
             sys.exit(0)
         print(json.dumps(report))
-        if report.get("image_verified") is False:
+        if report.get("image_verified") is False or ("valid_draws" in report and not report["graphics_verified"]):
             sys.exit(1)
     except (ValueError, TypeError, KeyError, OSError, subprocess.TimeoutExpired) as e:
         print(

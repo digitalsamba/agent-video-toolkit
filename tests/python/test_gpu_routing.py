@@ -93,6 +93,7 @@ class Routing(unittest.TestCase):
         with patch.object(sys, "argv", ["unreal_cloud.py","providers"]), patch.object(unreal_cloud.provider,"api") as api:
             result = unreal_cloud.main()
         api.assert_not_called()
+        self.assertIn("graphics-report", result["graphics_check"]["offline"])
         for name in ("salad","vast"):
             self.assertFalse(result[name]["eligible"])
             self.assertTrue(result[name]["catalogue"]["ok"])

@@ -1328,6 +1328,8 @@ def main():
         return dict(workload="unreal", preview_only=True, supported=["local", "runpod-secure"],
                     next_step="Use the local editor or unreal_cloud.py quote for Secure site availability",
                     catalogues_only=True, gpu="RTX 4090",
+                    graphics_check=dict(offline="uv run tools/unreal_benchmark.py graphics-report PROBE_LOG",
+                                        guide="docs/unreal/discoveries/provider-preview.md#check-public-graphics-logs"),
                     salad=dict(catalogue=catalogue("salad", live=True), eligible=False,
                                reason="Hardware Vulkan failed. Require two accelerated draws on a changed configuration",
                                evidence="docs/unreal/discoveries/salad-vulkan.md"),
