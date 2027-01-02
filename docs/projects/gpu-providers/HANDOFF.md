@@ -1,6 +1,6 @@
 # GPU provider handoff
 
-Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provider-planning` from `c7a709c4`. Start with [usage and recovery](USAGE.md), [the roadmap](ROADMAP.md), [Blender closeout](../cloud-rendering/HANDOFF.md) and [Unreal studio](../../unreal-cloud-studio.md).
+Updated 2 January 2027. [PR #595](https://github.com/digitalsamba/agent-video-toolkit/pull/595) covers P1 through P5 and the subsequent Blender and Unreal qualification work from `c7a709c4`. Start with [usage and recovery](USAGE.md), [the roadmap](ROADMAP.md), [Blender closeout](../cloud-rendering/HANDOFF.md) and [Unreal studio](../../unreal-cloud-studio.md).
 
 ## Next session
 

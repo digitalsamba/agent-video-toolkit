@@ -278,7 +278,19 @@ Only a selected cloud route gets an approval digest. It covers the plan, files, 
 
 Use `uv run tools/cloud_render.py --recover-salad WORK` with the original private film work directory. For a spec this is the cloud subfolder of its output directory. For a blend file use the folder ending in -cloud beside it. This command can delete matching rented groups, retrieve frames and remove their temporary objects. It never creates a group.
 
-Use the original account and bucket. Cleanup checks the provider ID. A lost creation reply requires a matching launch marker on the exact group. If the service hides the marker or inventory is uncertain, keep the journal and inspect the account. A crash before dispatch or a manual deletion before the controller recorded its attempt can leave no proof of the outcome. Review the exact provider inventory and billing history before retiring the record. Older records without the required identity or dimensions need manual reconciliation. A slow upload can consume the approval and outlast the quote. Recheck storage and obtain a fresh preview. Verify the provider bill separately. The [older batch command](../cloud-rendering/OPERATIONS.md) has its own recovery procedure.
+Use the original account and bucket. Cleanup checks the provider ID. A lost creation reply requires a matching launch marker on the exact group. If the service hides the marker or inventory is uncertain, keep the journal and inspect the account. A crash before dispatch or a manual deletion before the controller recorded its attempt can leave no proof of the outcome. Review the exact provider inventory and billing history before retiring the record. Older records without the required identity or dimensions need manual reconciliation. A slow upload or earlier worker creation can outlast the quote. Approval is consumed before staging and checked again before each group request. Expiry stops further creation and triggers cleanup of any groups already requested. Check charges and storage before seeking a fresh preview. Verify the provider bill separately. The [older batch command](../cloud-rendering/OPERATIONS.md) has its own recovery procedure.
+
+### Reconcile an absent Salad group
+
+For a lost creation reply or a group already removed in the portal, start with ordinary recovery. If no group exists and the receipt remains pending, review the exact project inventory and billing history. Wait at least 30 minutes after the recorded deadline. Use the private receipt filename without `.json` as `RUN`. Run this command only after confirming the run is absent.
+
+```sh
+uv run tools/cloud_render.py --recover-salad "$WORK" --confirm-salad-absent "$RUN"
+```
+
+This checks all recorded names and known IDs against the original project three times. Any visible group, name reuse, conflicting ID or failed read stops archival. Success retains the local receipt as `.absent.json`. This step makes no provider changes. Absence cannot prove that a group never ran or incurred charges. Run ordinary recovery again for storage.
+
+If an invalid stored PNG is reported, recovery still retrieves valid later frames and retains the bad object and storage receipt for inspection. Check the named object in the original bucket. After resolving the damaged object, repeat recovery and preview the remaining frame set before any separately approved rental.
 
 ## S1 rehearsal for Disk Panic
 

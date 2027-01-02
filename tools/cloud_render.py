@@ -746,20 +746,49 @@ def salad_delete(api, receipts, *, sleep=None, intent=None, record=None):
     return [n for n, seen in absent.items() if seen < 3]
 
 
-def recover_salad(work):
+def archive_absent_salad(api, record, intent):
+    """Reconcile a manually reviewed, expired run without issuing any provider mutations."""
+    end = intent.get("ends")
+    receipts = intent["receipts"]
+    if (type(end) not in (int, float) or not math.isfinite(end) or end <= 0 or time.time() < end + 1800
+            or any(v is not None and (not isinstance(v, str) or not v) for v in receipts.values())):
+        raise Stop("Check the original receipt and wait until 30 minutes after its deadline")
+    for attempt in range(3):
+        if attempt:
+            time.sleep(3)
+        if any(api.find(name) is not None for name in receipts):
+            raise Stop("A group still exists. Keep the receipt and verify ownership")
+        for row in api.audit_inventory():
+            if (not row["id"] or not row["name"] or row["name"] in receipts or row["id"] in receipts.values()):
+                raise Stop("Inventory does not confirm absence. Keep the receipt")
+    archived = record.with_suffix(".absent.json")
+    if archived.exists() or archived.is_symlink():
+        raise Stop("An archived receipt already exists. Review the original run")
+    record.rename(archived)
+    say("Archived absent group receipts. Run --recover-salad WORK separately for storage.")
+
+
+def recover_salad(work, confirm_absent=None):
     """Explicit cleanup only. Never use an old name-only receipt to delete a group."""
     from blender_market import connect
     from blender_session import lock
     with lock(work / "in-use.lock"):
-        for record in pending_salad(work):
+        records = pending_salad(work)
+        if confirm_absent is not None:
+            records = [r for r in records if r.stem == confirm_absent]
+            if len(records) != 1:
+                raise Stop("Name one pending film run exactly")
+        for record in records:
             intent = json.loads(record.read_text())
             receipts = intent.get("receipts")
-            if (record.is_symlink() or intent.get("provider") != "salad" or not receipts
+            if (record.is_symlink() or intent.get("provider") != "salad" or not isinstance(receipts, dict) or not receipts
                     or any(not re.fullmatch(record.stem + "-[0-9]", name) for name in receipts)):
                 raise Stop("Missing exact group receipts. Inspect the provider account")
             with connect("salad") as api:
                 if intent["account"] != salad_account(api):
                     raise Stop("Restore the original Salad account before cleanup")
+                if confirm_absent is not None:
+                    return archive_absent_salad(api, record, intent)
                 left = salad_delete(api, receipts, intent=intent, record=record)
             if left:
                 raise Stop("Unresolved Salad groups. Keep the receipt and check the provider account")
@@ -828,6 +857,7 @@ def bring_home(client, bucket, key, target: Path, size) -> bool:
 
 def leftovers(work: Path, folder: Path, info: dict):
     """Frames an earlier run drew and paid for but could not bring home, because the connection here was lost."""
+    invalid = []
     for record in work.glob("film-*-storage.json"):
         old = json.loads(record.read_text())
         if old["folder"] != folder.name:
@@ -840,17 +870,23 @@ def leftovers(work: Path, folder: Path, info: dict):
         if (record.is_symlink() or not re.fullmatch("film-[0-9a-f]{10}", run)
                 or old["prefix"] != f"cloud-render/{run}/" or old["bucket"] != config["bucket_name"]):
             raise Stop("Storage receipt does not match the original film and bucket")
+        keep = False
         pages = client.get_paginator("list_objects_v2").paginate(Bucket=old["bucket"], Prefix=old["prefix"])
         for item in [i for page in pages for i in page.get("Contents", [])]:
             if not item["Key"].startswith(old["prefix"]):
                 raise Stop("Storage listed an unrelated object")
             name = item["Key"].removeprefix(old["prefix"] + "frames/")
             # Any frame of this film, wanted today or not: it was paid for
-            if re.fullmatch(r"[0-9]{6}\.png", name) and item["Size"] <= largest(info) and not good(folder / name, info["size"]):
-                if not bring_home(client, old["bucket"], item["Key"], folder / name, info["size"]):
-                    raise Stop("Check the invalid stored frame before clearing storage")
+            if re.fullmatch(r"[0-9]{6}\.png", name) and not good(folder / name, info["size"]):
+                if item["Size"] > largest(info) or not bring_home(client, old["bucket"], item["Key"], folder / name, info["size"]):
+                    invalid.append(f"{run}/{name}")
+                    keep = True
+                    continue
             client.delete_object(Bucket=old["bucket"], Key=item["Key"])
-        record.unlink()
+        if not keep:
+            record.unlink()
+    if invalid:
+        raise Stop("Review invalid stored frame(s) before clearing storage: " + ", ".join(invalid))
 
 
 def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority, *, review=None, quoted_rate=None, stock_until=None):
@@ -1310,9 +1346,12 @@ def main() -> int:
     p.add_argument("--audio", help="a sound file to put in the film")
     p.add_argument("--out", help="the film (default: beside the scene)")
     p.add_argument("--recover-salad", type=Path, metavar="WORK", help="clean up pending film groups by exact receipt")
+    p.add_argument("--confirm-salad-absent", metavar="RUN", help="archive one expired receipt after manual inventory and billing review")
     p.add_argument("--running", action="store_true", help="list rented machines that may still cost money")
     add_options(p)
     a = p.parse_args()
+    if a.confirm_salad_absent is not None and not a.recover_salad:
+        p.error("--confirm-salad-absent requires --recover-salad WORK")
     if a.providers:
         if len(sys.argv) != 2:
             p.error("Run --providers on its own")
@@ -1322,7 +1361,7 @@ def main() -> int:
         if a.rent or a.running or a.scene or a.gpu_plan or a.approve_plan:
             p.error("Run --recover-salad WORK separately")
         try:
-            recover_salad(a.recover_salad)
+            recover_salad(a.recover_salad, a.confirm_salad_absent)
             return 0
         except Stop as error:
             say(str(error))

@@ -78,8 +78,9 @@ for (const variant of ['fixture', 'destroy', 'alert', 'loss', 'receipt']) {
     }
     const worker = await mf.getWorker()
     if (mode === 'fixture') {
-      await db.prepare('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60)').run()
-      const event = {cron:'* * * * *', scheduledTime: Date.now()}
+      const scheduled = Math.floor(Date.now() / 1000)
+      await db.prepare('INSERT INTO pulse VALUES(?,?)').bind(scheduled-60, scheduled-60).run()
+      const event = {cron:'* * * * *', scheduledTime: scheduled*1000}
       await worker.scheduled(event)
       await worker.scheduled(event)
       assert.equal((await db.prepare('SELECT ready FROM readiness').first()).ready, 1)

@@ -626,10 +626,48 @@ class Salad(unittest.TestCase):
             folder.mkdir()
             record = work / "film-1234567890-storage.json"
             record.write_text(json.dumps(dict(prefix=prefix, bucket="b", folder=folder.name, size=INFO["size"])))
+            picture(work / "good.png")
+            store.files[prefix + "frames/000002.png"] = (work / "good.png").read_bytes()
             with self.assertRaisesRegex(cr.Stop, "invalid stored frame"):
                 cr.recover_salad(work)
+            self.assertTrue(cr.good(folder / "000002.png", INFO["size"]))
+            self.assertNotIn(prefix + "frames/000002.png", store.files)
             self.assertTrue(record.exists())
             self.assertIn(key, store.files)
+
+    def test_expired_lost_reply_needs_manual_confirmation_and_repeated_absence(self):
+        run = "film-1234567890"
+        name = run + "-0"
+        api = mock.Mock(args=("key", "org", "project"))
+        with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+              mock.patch.object(cr.time, "sleep"), mock.patch.object(cr.time, "time", return_value=3000)):
+            connect.return_value.__enter__.return_value = api
+            work = Path(tmp)
+            record = work / (run + ".json")
+            intent = dict(provider="salad", account=cr.salad_account(api), ends=2999,
+                          receipts={name: None, run + "-1": "known"}, deleting=[])
+            record.write_text(json.dumps(intent))
+            for value in (run, "film-aaaaaaaaaa"):
+                with self.assertRaises(cr.Stop):
+                    cr.recover_salad(work, value)
+            api.find.assert_not_called()
+            intent["ends"] = 1000
+            record.write_text(json.dumps(intent))
+            api.find.return_value = None
+            for conflict in (dict(name=name, id="replacement"), dict(name="other", id="known")):
+                api.audit_inventory.side_effect = [[], [], [conflict]]
+                with self.assertRaises(cr.Stop):
+                    cr.recover_salad(work, run)
+                self.assertTrue(record.exists())
+            api.find.return_value = ("reused", True, None)
+            with self.assertRaises(cr.Stop):
+                cr.recover_salad(work, run)
+            api.find.return_value = None
+            api.audit_inventory.side_effect = [[], [], []]
+            cr.recover_salad(work, run)
+            self.assertFalse(cr.pending_salad(work))
+            self.assertEqual(json.loads(record.with_suffix(".absent.json").read_text()), intent)
+            api._call.assert_not_called()
 
     def test_no_deletion_without_confirmed_identity(self):
         api = SimpleNamespace(find=mock.Mock(side_effect=KeyError("odd")), _call=mock.Mock())

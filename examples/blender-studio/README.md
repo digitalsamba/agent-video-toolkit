@@ -249,12 +249,12 @@ uv run tools/blender_render.py batch assemble "$k/job/job.json" \
 [The public EEVEE diagnostic](eevee_probe.py) prints a JSON argument array. It has no provider client. Use a fresh challenge for each run. Run the array directly in the pinned Blender worker with NVIDIA graphics capabilities. Capture standard output to a small local file. On a local machine with Blender on PATH the following check needs no cloud credentials.
 
 ```bash
-k=$(mktemp -d)
+probe=$(mktemp -d)
 challenge=$(uv run python -c 'import secrets; print(secrets.token_hex(16))')
-uv run examples/blender-studio/eevee_probe.py --challenge "$challenge" > "$k/command.json"
+uv run examples/blender-studio/eevee_probe.py --challenge "$challenge" > "$probe/command.json"
 uv run python -c 'import json,subprocess,sys; subprocess.run(json.load(open(sys.argv[1])),check=True)' \
-  "$k/command.json" > "$k/eevee.log"
-uv run examples/blender-studio/eevee_probe.py --verify "$k/eevee.log" --challenge "$challenge"
+  "$probe/command.json" > "$probe/eevee.log"
+uv run examples/blender-studio/eevee_probe.py --verify "$probe/eevee.log" --challenge "$challenge"
 ```
 
 Only the expected RTX 4090 renderer, NVIDIA vendor and OpenGL or Vulkan backend can pass. A Metal control can return two correct draws and still exit 2 at verification. Software rendering should stop at the first device check. Verify the actual host, placement and deletion separately. This diagnostic tests simple emissive geometry. It provides no production evidence for textured scenes, lighting or animation throughput.
