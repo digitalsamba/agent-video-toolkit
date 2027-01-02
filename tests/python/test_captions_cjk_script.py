@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from captions import MIN_MATCH_RATIO, align, align_script, script_tokens, to_remotion  # noqa: E402
+from captions import MIN_MATCH_RATIO, align, align_script, export_subtitles, script_tokens, to_remotion  # noqa: E402
 
 SCRIPT = "規格書到手，3D 配置提案還要等建模師排期？CAD 學習曲線陡，客戶等不起。"
 HEARD = ["規", "格", "書", "到", "手", "3D", "配", "置", "提", "案", "還", "要", "等",
@@ -36,6 +36,18 @@ class CjkScriptTokensTest(unittest.TestCase):
         self.assertEqual("".join(w["text"] for w in to_remotion(words)), text)
         self.assertEqual(script_tokens("(規格)的"), ["(規", "格)", "的"])
         self.assertEqual(script_tokens("R & D"), ["R", "&", "D"])
+
+    def test_subtitle_exports_keep_script_spacing_and_measure_visible_text(self):
+        text = "用CAD。「東京」 3D 配置！"
+        words, _ = align_script(text, heard(["用", "CAD", "東京", "3D", "配置"]))
+        for fmt in ("srt", "vtt"):
+            for style in ("words", "reading"):
+                output = export_subtitles(to_remotion(words), format=fmt, style=style,
+                                          max_line=11, max_lines=1)
+                self.assertIn("用CAD。", output)
+                self.assertIn("「東京」 3D 配置！", output)
+        self.assertEqual(script_tokens("用.NET開発"), ["用", ".NET", "開", "発"])
+        self.assertEqual(script_tokens("か\u3099く"), ["が", "く"])
 
     def test_tokens_are_never_empty(self):
         self.assertEqual(script_tokens("   \n\t "), [])

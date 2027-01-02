@@ -119,20 +119,25 @@ def word_parts(word: str) -> list[str]:
     """Keep punctuation with its neighbour, so page breaks survive alignment."""
     if not CJK_CHAR.search(word):
         return [word]
+    word = unicodedata.normalize("NFC", word)
     parts = []
     prefix = ""
     for run in re.split(f"({CJK_CHAR.pattern})", word):
         if not run:
             continue
         if not CJK_CHAR.fullmatch(run):
-            while run and parts and run[0] in "。，、！？；：…,.!?;:)]」』】）》”’":
+            closing = "。，、！？；：…)]」』】）》”’"
+            if not norm(run):
+                closing += ",.!?;:"
+            while run and parts and run[0] in closing:
                 parts[-1] += run[0]
                 run = run[1:]
         if not norm(run):
             prefix += run
             continue
-        parts.append(prefix + run)
-        prefix = ""
+        core = run.rstrip("「『【（《“‘([")
+        parts.append(prefix + core)
+        prefix = run[len(core):]
     if prefix:
         if not parts:
             return [word]
@@ -292,6 +297,7 @@ def _bind_rules(language: str | None) -> tuple[frozenset, object]:
 
 def _bad_break(left: str, right: str, bind_words: frozenset, before_noun) -> bool:
     """True when ending a line on `left` splits it from the `right` it belongs to."""
+    left, right = left.strip(), right.strip()
     if left[-1:] in ',;:.!?':   # punctuation already ends the phrase
         return False
     word = left.strip('"\'()[]').lower()
@@ -309,7 +315,7 @@ def _wrap_lines(texts: list[str], max_line: int, max_lines: int,
     break after punctuation settles what is left. One word always fits: nothing can be
     done about a word longer than the line.
     """
-    text = ' '.join(texts)
+    text = ''.join(texts).lstrip()
     if len(text) <= max_line or len(texts) < 2:
         return [text]
     # Each break takes one space with it, so this is the most the lines can hold. Checked
@@ -321,7 +327,7 @@ def _wrap_lines(texts: list[str], max_line: int, max_lines: int,
         for cuts in itertools.combinations(range(1, len(texts)), count - 1):
             lines, bad, after_punctuation, start = [], 0, 0, 0
             for cut in (*cuts, len(texts)):
-                lines.append(' '.join(texts[start:cut]))
+                lines.append(''.join(texts[start:cut]).lstrip())
                 if cut < len(texts):
                     bad += _bad_break(texts[cut - 1], texts[cut], bind_words, before_noun)
                     after_punctuation += texts[cut - 1][-1:] in ',;:'
@@ -347,7 +353,7 @@ def _split_run(words: list[dict], max_line: int, max_lines: int,
     best, best_score = None, None
     for index in range(1, len(words)):
         left, right = texts[:index], texts[index:]
-        if len(' '.join(left)) > budget:
+        if len(''.join(left).lstrip()) > budget:
             break
         if not _wrap_lines(left, max_line, max_lines, bind_words, before_noun):
             continue
@@ -355,7 +361,7 @@ def _split_run(words: list[dict], max_line: int, max_lines: int,
         # A break after punctuation is worth about this many characters of imbalance, so a
         # comma wins a close call but never justifies a 15-against-82 split.
         punctuation = 25 if left[-1][-1:] in ',;:' else 0
-        score = (bad, abs(len(' '.join(left)) - len(' '.join(right))) - punctuation)
+        score = (bad, abs(len(''.join(left).lstrip()) - len(''.join(right).lstrip())) - punctuation)
         if best_score is None or score < best_score:
             best, best_score = index, score
     if best is None:
@@ -445,7 +451,14 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         start = max(start, previous)
         end = max(end, start)
         previous = end
-        validated.append({**word, 'text': ' '.join(word['text'].split()), 'startMs': start, 'endMs': end})
+        # Remotion puts a leading space on a new word. Older Latin caption files
+        # omit it, so only honour a missing separator at a CJK boundary.
+        text = ' '.join(word['text'].split())
+        if validated:
+            adjacent = CJK_CHAR.search(text) or CJK_CHAR.search(validated[-1]['text'])
+            if not adjacent or word['text'][0].isspace():
+                text = ' ' + text
+        validated.append({**word, 'text': text, 'startMs': start, 'endMs': end})
 
     def timestamp(value):
         seconds, millis = divmod(round(value), 1000)
@@ -458,7 +471,7 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         groups = _reading_cues(validated, max_line, max_lines, bind_words, before_noun)
         times = _reading_times(groups, min_duration, hold, max_duration)
         wrapped = [_wrap_lines([word['text'] for word in group], max_line, max_lines, bind_words, before_noun)
-                   or [' '.join(word['text'] for word in group)] for group in groups]
+                   or [''.join(word['text'] for word in group).lstrip()] for group in groups]
     else:
         groups, pending = [], []
         for index, word in enumerate(validated):
@@ -470,7 +483,7 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         if pending:
             groups.append(pending)
         times = [[group[0]['startMs'], max(group[0]['startMs'] + 1, group[-1]['endMs'])] for group in groups]
-        wrapped = [[' '.join(word['text'] for word in group)] for group in groups]
+        wrapped = [[''.join(word['text'] for word in group).lstrip()] for group in groups]
 
     blocks = []
     for (start, end), lines in zip(times, wrapped):

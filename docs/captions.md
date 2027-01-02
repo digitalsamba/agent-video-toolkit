@@ -33,7 +33,7 @@ off; any other `Captions` prop in that block restyles them (`fontSize`, `bottom`
   characters, each gets an equal share of the word’s time. The burned
   `<Captions>` component breaks pages at CJK sentence and phrase marks (。？！，、；：) the same
   way it breaks at `.!?` and `,;:`, so a Chinese line reads as whole clauses.
-  Supply a script to keep the original spacing in burned captions. SRT and VTT still put a space between tokens.
+  Supply a script to keep the original spacing in burned captions, SRT and VTT.
 - **Engines:** `scribe` (ElevenLabs, default when `ELEVENLABS_API_KEY` is set) or `whisper`
   (`uv sync --extra whisper`). Both just provide timing when a script is present.
 - **A phrase with no words** (a few seconds of music, a sound effect) gets an empty `.txt`. The
