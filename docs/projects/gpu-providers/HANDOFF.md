@@ -163,3 +163,11 @@ The second key confirmed the receipt about one second after dispatch. From contr
 Six inventory checks ten seconds apart alternated between the two keys and found no instances. The standard launch hold remains in place. This run exercised neither lost-receipt recovery nor off-laptop shutdown.
 
 At 01:29 UTC the post-expiry staging sweep was clean. Both keys showed empty inventories and one creation and deletion per contract. The first charge still showed zero. The retry rose from USD 0.008 to USD 0.029 (GPU 0.028, disk 0.001, transfer zero). The quote prorated through deletion acknowledgement was only USD 0.01367. The charge rows gave day boundaries for both timestamps, so the difference remains unexplained. Keep both reservations pending settlement.
+
+### Supervision rehearsal on 2 January 2027
+
+After `e1948b9e`, the [polling rehearsal](USAGE.md#v1-polling-rehearsal) reproduced separate result collection and inventory polling with throttles at startup and cleanup. The first replay exposed simultaneous handoff reads. Opus flagged that burst, the need to retry inconsistent counts and an inaccurate simulated lookup during cleanup. The revised rehearsal keeps the read delay through handoff and reports the simulated worker until deletion succeeds. Opus rechecked the fixes. The 450 Python checks passed.
+
+Vast account audit, receipt lookup and historical absence review now use the same pagination and identity checks. Cleanup retries transient listing inconsistencies and refuses incomplete evidence. Both configured keys passed the updated empty inventory lookup at 01:39 UTC. The two posted charges still totalled USD 0.029. No rental or upload occurred in this rehearsal.
+
+Keep the launch hold. The next integration needs a single cleanup owner across processes, durable evidence for both monitoring and cleanup failures, and independent expiry and storage evidence. The virtual clock does not enforce provider deadlines.

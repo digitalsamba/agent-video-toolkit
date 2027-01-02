@@ -120,9 +120,9 @@ class Marketplace:
                 failures += 1
                 if failures >= 4:
                     raise
-                sleep(5 * 2**failures)
+                sleep(max(20 if self.provider == "vast" else 0, 5 * 2**failures))
                 continue
-            sleep(6 if self.provider == "vast" else 3)
+            sleep(10 if self.provider == "vast" else 3)
         raise CatalogError("Worker removal unconfirmed")
 
 
@@ -221,7 +221,17 @@ class Vast(Marketplace):
         self.headers = {"Authorization": "Bearer " + args[0]}
 
     def audit_inventory(self):
-        params = {"select_cols": json.dumps(["id", "label"])}
+        return [dict(id=str(row["id"]), name=row["label"]) for row in self._inventory(["id", "label"])]
+
+    def _inventory(self, columns):
+        try:
+            return self._pages(columns)
+        except (KeyError, TypeError, ValueError):
+            raise CatalogError("Malformed Vast inventory") from None
+
+    def _pages(self, columns):
+        params = {"select_cols": json.dumps(columns)}
+        ids = set()
         result = []
         total = None
         seen = set()
@@ -236,12 +246,17 @@ class Vast(Marketplace):
                 or _count(data["instances_found"]) != len(page)
                 or len(result) + len(page) > total
             ):
-                raise CatalogError("Inconsistent Vast inventory")
-            result.extend({"id": str(_count(r["id"])), "name": r["label"]} for r in page)
+                raise Transient("Inconsistent Vast inventory")
+            for row in page:
+                handle = _count(row["id"])
+                if not handle or handle in ids or not (row["label"] is None or isinstance(row["label"], str)):
+                    raise CatalogError("Invalid or duplicate Vast instance")
+                ids.add(handle)
+                result.append(row)
             token = data["next_token"]
             if token is None:
                 if len(result) != total:
-                    raise CatalogError("Truncated Vast inventory")
+                    raise Transient("Truncated Vast inventory")
                 return result
             if not isinstance(token, str) or not token or token in seen or not page:
                 raise CatalogError("Invalid Vast cursor")
@@ -290,8 +305,7 @@ class Vast(Marketplace):
             raise ValueError("Missing previous Vast receipts")
 
         def empty_account():
-            inventory = self._call("GET", "/v1/instances/", params={"select_cols": '["id"]'})
-            if inventory.get("instances") != [] or inventory.get("next_token"):
+            if self.audit_inventory():
                 raise CatalogError("Require complete empty Vast inventory")
 
         empty_account()
@@ -397,20 +411,12 @@ class Vast(Marketplace):
             return str(data["new_contract"])
 
     def find(self, name, *, expected=None):
-        params = {"select_cols": json.dumps(["id", "label", "actual_status", "dph_total"])}
         matches = []
-        for _ in range(50):
-            data = self._call("GET", "/v1/instances/", params=params)
-            for item in data["instances"]:
-                if expected is not None and str(item["id"]) == expected and item.get("label") != name:
-                    raise CatalogError("Worker identity changed")
-                if item.get("label") == name:
-                    matches.append(item)
-            if not data.get("next_token"):
-                break
-            params["after_token"] = data["next_token"]
-        else:
-            raise CatalogError("Incomplete Vast inventory")
+        for item in self._inventory(["id", "label", "actual_status", "dph_total"]):
+            if expected is not None and str(item["id"]) == expected and item["label"] != name:
+                raise CatalogError("Worker identity changed")
+            if item["label"] == name:
+                matches.append(item)
         if not matches:
             return None
         if len(matches) != 1 or not _count(matches[0]["id"]):

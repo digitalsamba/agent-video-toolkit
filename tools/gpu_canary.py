@@ -45,14 +45,25 @@ def receipt(db, name, handle):
         require(result.rowcount == 1, "Duplicate or unknown receipt")
 
 
-def recover(db, api, *, sleep=time.sleep):
+def recover(db, api, *, sleep=time.sleep, spacing=0):
     """Use complete inventory and immutable receipt. Absence alone never releases an intent."""
     name, handle, state = db.execute("SELECT name,handle,state FROM v1 WHERE slot=1").fetchone()
     if state == "closed":
         return
     require(state != "expired_before_dispatch", "Expired without dispatch. Keep the consumed slot")
     require(handle, "Unconfirmed creation. Obtain the exact receipt before cleanup")
-    inventory = api.audit_inventory()
+    from blender_market import Transient
+
+    def audit():
+        for attempt in range(3):
+            try:
+                return api.audit_inventory()
+            except Transient:
+                if attempt == 2:
+                    raise
+                sleep(20)
+
+    inventory = audit()
     matches = [r for r in inventory if r["name"] == name or r["id"] == handle]
     require(matches == [dict(name=name, id=handle)] or (state in ("deleting", "acknowledged") and not matches),
             "Ambiguous or missing canary")
@@ -64,9 +75,13 @@ def recover(db, api, *, sleep=time.sleep):
     if not acknowledged:
         with db:
             db.execute("UPDATE v1 SET state='deleting' WHERE slot=1")
+    if spacing:
+        sleep(spacing)
     api.destroy(name, handle, sleep=sleep, acknowledged=acknowledged, on_delete=acknowledge)
+    if spacing:
+        sleep(spacing)
     acknowledge()
-    require(not any(r["name"] == name or r["id"] == handle for r in api.audit_inventory()),
+    require(not any(r["name"] == name or r["id"] == handle for r in audit()),
             "Verify deletion before closing")
     with db:
         db.execute("UPDATE v1 SET state='closed' WHERE slot=1")
@@ -142,12 +157,133 @@ def loss_drill(path, *, boot_deadline=900, disk_delay=35, bill=85000):
     return dict(status="simulated_settled", simulated=True, live_enabled=False, evidence=evidence)
 
 
+class PollWindow:
+    """Share one monotonic read deadline between observation and cleanup."""
+    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+        self.clock = clock
+        self.sleep = sleep
+        self.next_read = clock()
+
+    def cleanup(self, db, api):
+        remaining = self.next_read - self.clock()
+        if remaining > 0:
+            self.sleep(remaining)
+        recover(db, api, sleep=self.sleep, spacing=10)
+
+
+def monitor(api, name, handle, rate, deadline, healthy, collect, *, window):
+    """Observe an existing receipt. Caller owns cleanup and supplies bounded, validated reads."""
+    from blender_market import Transient
+    from blender_provider import _positive
+
+    require(_positive(rate) and _positive(deadline), "Invalid supervision limits")
+    clock = window.clock
+    failures = 0
+    running = complete = False
+
+    def check():
+        if not healthy():
+            raise RuntimeError("Supervision interrupted")
+        if clock() >= deadline:
+            raise TimeoutError("Supervision expired")
+
+    while True:
+        check()
+        if clock() >= window.next_read:
+            try:
+                row = api.find(name, expected=handle)
+            except Transient:
+                running = False
+                window.next_read = clock() + 20
+                failures += 1
+                if failures >= 3:
+                    raise
+            else:
+                window.next_read = clock() + 14
+                failures = 0
+                running = False
+                if row is not None:
+                    actual, ready, price = row
+                    require(actual == handle, "Worker identity changed")
+                    if ready or price is not None:
+                        require(_positive(price) and price <= rate, "Unverified worker rate")
+                    running = ready is True
+            check()
+        if not complete:
+            complete = collect() is True
+            check()
+        if complete and running:
+            return
+        window.sleep(max(0, min(2, deadline - clock())))
+
+
+def poll_drill():
+    """Replay the supervised trial timing with an injected throttle and no network."""
+    from contextlib import closing
+    from blender_market import Transient, Vast
+
+    now = 0
+    reads = []
+    cleanup_reads = []
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    class Replay(Vast):
+        active = False
+
+        def create(self, name, payload):
+            self.active = True
+            return "1"
+
+        def find(self, name, *, expected=None):
+            if cleanup_reads:
+                cleanup_reads.append(now)
+                if len(cleanup_reads) == 2:
+                    raise Transient("Simulated cleanup throttle")
+            else:
+                reads.append(now)
+                if len(reads) == 2:
+                    raise Transient("Simulated throttle")
+            if self.active:
+                return "1", now >= 82, 0.4
+
+        def audit_inventory(self):
+            cleanup_reads.append(now)
+            return [dict(name="probe", id="1")] if self.active else []
+
+        def _delete(self, name, handle):
+            require((name, handle) == ("probe", "1"), "Wrong simulated receipt")
+            self.active = False
+
+    api = Replay(None, ["offline"])
+    request = public_probe()
+    with closing(sqlite3.connect(":memory:")) as db:
+        handle = begin(db, "probe", request, fingerprint(["probe", request, 120]), 120,
+                       api.create, clock=lambda: now)
+        window = PollWindow(lambda: now, advance)
+        try:
+            monitor(api, "probe", handle, 0.4, 225, lambda: True, lambda: now >= 118,
+                    window=window)
+            returned = now
+        finally:
+            window.cleanup(db, api)
+        state, = db.execute("SELECT state FROM v1").fetchone()
+    return dict(simulated=True, live_enabled=False, inventory_s=reads, returned_s=returned,
+                cleanup_reads_s=cleanup_reads, closed_s=now, status=state)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--loss-drill", type=Path, help="new journal for simulated controller loss during boot")
     modes.add_argument("--drill", type=Path, help="new local SQLite journal for one simulated launch")
+    modes.add_argument("--poll-drill", action="store_true", help="simulate throttled startup and frame collection")
     args = parser.parse_args()
+    if args.poll_drill:
+        print(json.dumps(poll_drill()))
+        return
     if args.loss_drill:
         print(json.dumps(loss_drill(args.loss_drill)))
         return

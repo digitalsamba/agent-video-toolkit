@@ -106,7 +106,88 @@ class Canary(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.begin()
 
+    def test_throttled_audit_retains_receipt(self):
+        from blender_market import Transient
+
+        self.begin()
+        api = Mock()
+        api.audit_inventory.side_effect = Transient()
+        waits = []
+        with self.assertRaises(Transient):
+            trial.recover(self.db, api, sleep=waits.append)
+        self.assertEqual(waits, [20, 20])
+        api.destroy.assert_not_called()
+        self.assertEqual(self.db.execute("SELECT handle,state FROM v1").fetchone(), ("42", "created"))
+
     def test_numeric_receipt(self):
         self.create.return_value = 42
         self.assertEqual(self.begin(), "42")
         self.assertEqual(self.db.execute("SELECT handle FROM v1").fetchone()[0], "42")
+
+
+class Supervision(unittest.TestCase):
+    def setUp(self):
+        self.now = 0
+        self.window = trial.PollWindow(lambda: self.now, self.advance)
+        self.api = Mock()
+        self.api.find.return_value = ("42", True, 0.4)
+        self.guard = Mock(return_value=True)
+        self.collect = Mock(return_value=False)
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    def monitor(self, end=45):
+        return trial.monitor(self.api, "probe", "42", 0.4, end, self.guard, self.collect,
+                             window=self.window)
+
+    def test_independent_collection_and_backoff(self):
+        from blender_market import Transient
+
+        self.api.find.side_effect = [Transient(), ("42", False, None), ("42", True, 0.4)]
+        self.collect.side_effect = lambda: self.now >= 10
+        self.monitor()
+        self.assertEqual(self.now, 34)
+        self.assertEqual(self.api.find.call_count, 3)
+        self.assertEqual(self.collect.call_count, 6)
+
+    def test_no_success_after_deadline_or_guard_loss(self):
+        def slow():
+            self.advance(45)
+            return True
+
+        self.collect.side_effect = slow
+        with self.assertRaises(TimeoutError):
+            self.monitor()
+        self.now = 0
+        self.guard.return_value = False
+        with self.assertRaises(RuntimeError):
+            self.monitor()
+        self.api.find.assert_called_once()
+
+    def test_no_unverified_worker(self):
+        for row in (("9", True, 0.4), ("42", True, None), ("42", False, 0.41), ("42", True, float("nan"))):
+            self.window = trial.PollWindow(lambda: self.now, self.advance)
+            self.api.find.return_value = row
+            with self.assertRaises(ValueError):
+                self.monitor()
+        self.collect.assert_not_called()
+
+    def test_throttle_limit(self):
+        from blender_market import Transient
+
+        self.api.find.side_effect = Transient()
+        with self.assertRaises(Transient):
+            self.monitor()
+        self.assertEqual(self.now, 40)
+        with patch.object(trial, "recover") as recovery:
+            self.window.cleanup(Mock(), self.api)
+            recovery.assert_called_once()
+        self.assertEqual(self.now, 60)
+
+    def test_replay(self):
+        result = trial.poll_drill()
+        self.assertEqual(result["inventory_s"], [0, 14, 34, 48, 62, 76, 90, 104, 118])
+        self.assertEqual(result["returned_s"], 118)
+        self.assertEqual(result["cleanup_reads_s"], [132, 142, 162, 172, 182, 192, 202, 212, 222])
+        self.assertEqual(result["status"], "closed")

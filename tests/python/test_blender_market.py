@@ -27,6 +27,11 @@ from blender_storage import PrivateStore
 from test_blender_job import RenderJob, fixture
 
 
+def vast_page(items, total=None, token=None):
+    return dict(success=True, instances=items, total_instances=len(items) if total is None else total,
+                instances_found=len(items), next_token=token)
+
+
 class MemoryStore:
     def __init__(self):
         self.items = {}
@@ -204,6 +209,7 @@ class MarketplaceTests(unittest.TestCase):
                 if self.active
                 else []
             }
+            data = vast_page(data["instances"])
         elif url.endswith("/stop"):
             data = {}
         elif "/containers/" in url:
@@ -219,7 +225,7 @@ class MarketplaceTests(unittest.TestCase):
             }
         else:
             raise AssertionError("Unexpected provider operation")
-        return Mock(status_code=200, json=Mock(return_value=data))
+        return Mock(status_code=200, links={}, json=Mock(return_value=data))
 
     def execute(self, api, *, quote=None, ceiling=2, checkpoint=None):
         terms = {
@@ -502,7 +508,7 @@ class MarketplaceTests(unittest.TestCase):
 
         with lock(self.root / "state.market.lock"), self.assertRaisesRegex(RuntimeError, "Already busy"):
             review()
-        empty = {"instances": []}
+        empty = vast_page([])
         receipt = {"source": "instance-42"}
         ledger = {"results": [receipt]}
         with self.assertRaises(ValueError):
@@ -511,12 +517,12 @@ class MarketplaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.vast.review_absence(self.db, "lost", reviewed_receipts={"42", "43"})
         for replies in (
-            [{"instances": [], "next_token": "more"}],
+            [vast_page([], 1, "more")],
             [empty, {"results": []}],
             [empty, {"results": [receipt], "next_token": "more"}],
             [empty, {"results": [{"source": "instance-43"}]}],
             [empty, {"results": [{**receipt, "metadata": {"label": "lost"}}]}],
-            [empty, ledger, {"instances": [{"id": 43}]}],
+            [empty, ledger, vast_page([dict(id=43, label="other")])],
         ):
             with patch.object(self.vast, "_call", side_effect=replies), self.assertRaises(CatalogError):
                 review()
@@ -646,12 +652,33 @@ class MarketplaceTests(unittest.TestCase):
         )
         self.assertFalse(any(c.args[0] == "DELETE" for c in self.session.request.call_args_list))
 
+    def test_cleanup_never_accepts_incomplete_absence(self):
+        other = dict(id=1, label="other")
+        for pages in ([vast_page([], 1)] * 4, [dict(instances=[])], [vast_page([other, other])],
+                      [vast_page([other], 2, "cursor"), vast_page([other], 2)],
+                      [vast_page([dict(id=0, label=None)])], [vast_page([dict(id=1)])]):
+            with self.subTest(pages=pages), patch.object(self.vast, "_call", side_effect=pages) as read, \
+                    patch.object(self.vast, "_delete") as delete, self.assertRaises(CatalogError):
+                self.vast.destroy("ours", "42", sleep=lambda _: None)
+            self.assertEqual(read.call_count, len(pages))
+            delete.assert_not_called()
+
+    def test_cleanup_spacing_after_throttle(self):
+        from blender_market import Transient
+
+        waits = []
+        with patch.object(self.vast, "find", side_effect=[Transient(), None] + [None] * 5), \
+                patch.object(self.vast, "_delete") as delete:
+            self.vast.destroy("ours", "42", sleep=waits.append)
+        delete.assert_called_once()
+        self.assertEqual(waits, [20] + [10] * 5)
+
     def test_vast_pagination_and_duplicate_identity(self):
         row = {"label": "ours", "id": 9, "actual_status": "running", "dph_total": 0.42}
         pages = [
-            {"instances": [], "next_token": "page"},
-            {"instances": [row]},
-            {"instances": [row, row]},
+            vast_page([dict(id=1, label=None)], 2, "page"),
+            vast_page([row], 2),
+            vast_page([row, row]),
         ]
         with patch.object(self.vast, "_call", side_effect=pages):
             self.assertEqual(self.vast.find("ours"), ("9", True, 0.42))
@@ -727,7 +754,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.object(self.vast, "find", return_value=None), patch.object(self.vast, "_delete") as delete:
             self.vast.destroy("ours", "42", sleep=lambda _: None)
             delete.assert_called_once_with("ours", "42")
-        data = {"instances": [{"id": 42, "label": "renamed"}]}
+        data = vast_page([dict(id=42, label="renamed")])
         with patch.object(self.vast, "_call", return_value=data), self.assertRaises(CatalogError):
             self.vast.destroy("ours", "42", sleep=lambda _: None)
 

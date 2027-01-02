@@ -78,6 +78,18 @@ Require a single mono AAC track, start within 1 ms, duration within one frame an
 
 These are draft limits. They provide no spend or upload authority. Require a fresh price, approved payload, expiry, attempt count, maximum total and cleanup owner before dispatch. Preserve the existing supervised route and all historical holds.
 
+## V1 polling rehearsal
+
+Run this offline before changing the [supervised polling schedule](HANDOFF.md#supervised-vast-retry). The simulation uses a virtual clock and an in-memory journal. It cannot upload, rent or delete a real resource.
+
+```sh
+uv run --offline --frozen tools/gpu_canary.py --poll-drill
+```
+
+Look for `simulated=true`, `live_enabled=false` and `status=closed`. A simulated worker becomes ready at 82 seconds. Collection checks every two seconds while inventory reads wait 14 seconds between responses. Throttling at second 14 delays the next inventory read to second 34. Simulated results arrive at 118. Cleanup inherits the next read time of 132. A second throttle at 142 delays the next check to 162. Five empty observations and a final audit close the journal at 222 seconds.
+
+The monitor requires a running worker with the expected receipt and an acceptable price before reporting success. The caller must bound network calls, verify each result, check supervisor health and run cleanup even on failure. The simulation substitutes a timer for result validation. It cannot establish independent expiry, GPU performance, storage deletion or a final bill.
+
 ## V1 controller loss rehearsal
 
 See the [Cloudflare watchdog](../../../examples/vast-watchdog/README.md) for a separate synthetic scheduled cleanup drill. It cannot certify provider expiry or settle charges.
