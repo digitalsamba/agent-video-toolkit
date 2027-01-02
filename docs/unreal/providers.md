@@ -8,7 +8,7 @@
 |---|---|---|
 | RunPod Secure | Works. Stills, HD, 4K, restores and two sites at once. USD 0.89 per GPU hour in the quotes recorded from 15 to 19 December 2026, plus about USD 0.024 an hour for 160 GB of temporary disk | |
 | RunPod Community | Not tried. The catalogue returned [no site to pin](discoveries/rain-providers.md#runpod-community) | An eligible account and a confirmed site before the private volume is mounted |
-| Vast | [Public Vulkan probe](discoveries/vast-vulkan.md) passed on one host after an initial CPU fallback. The editor remains [blocked](discoveries/vast-cache.md) without a provider stop time. Filling an engine cache there would also cost about USD 0.8 to 1.0 in traffic at the 18 and 19 December rates | A stop time that holds if the laptop is lost, bounded storage and a repeat of the corrected Vulkan draw on another host |
+| Vast | [Public Vulkan probe](discoveries/vast-vulkan.md) passed on two hosts after an initial CPU fallback. The editor remains [blocked](discoveries/vast-cache.md) without a provider stop time. Filling an engine cache there would also cost about USD 0.8 to 1.0 in traffic at the 18 and 19 December rates | A stop time that holds if the laptop is lost, bounded storage and approved private editor placement |
 | SaladCloud | Failed. [Two images on three machines](discoveries/salad-vulkan.md) saw the 4090 and could not draw on it | An image with a real Vulkan device, then a repeat on a replacement machine |
 | Modal | Documentation read, nothing run | A graphics test and a cheaper case |
 | AWS, Google, Azure, AirGPU | Documentation read, nothing run. The Windows fallback | A plugin that needs Windows or DX12 |

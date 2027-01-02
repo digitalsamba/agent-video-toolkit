@@ -89,7 +89,7 @@ def _salad(session, key, org, project, *, details=False, cpu=2):
     )
 
 
-def _vast(session, key, *, details=False, drill=False):
+def _vast(session, key, *, details=False, drill=False, machine_id=None):
     filters = dict(
         verified={"eq": True},
         rentable={"eq": True},
@@ -105,6 +105,10 @@ def _vast(session, key, *, details=False, drill=False):
     if drill:
         filters.update(inet_down_cost={"lte": 0.0024}, inet_up_cost={"lte": 0.02},
                        disk_space={"gte": 30}, dph_total={"lte": 0.90})
+    if machine_id is not None:
+        if not drill or type(machine_id) is not int or machine_id <= 0:
+            raise ValueError("Expected a positive drill machine ID")
+        filters["machine_id"] = {"eq": machine_id}
     offers = _request(
         session,
         "Offer search",

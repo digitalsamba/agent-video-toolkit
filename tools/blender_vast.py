@@ -70,8 +70,9 @@ def sequence_plan(doc, seconds):
                 render_window_seconds=available)
 
 
-def quotes(api, now, placements=None):
-    rows = _vast(api.session, *api.args, details=True, drill=placements is not None)
+def quotes(api, now, placements=None, *, machine_id=None):
+    rows = _vast(api.session, *api.args, details=True, drill=placements is not None,
+                 machine_id=machine_id)
     # Verify both clocks and on-demand status on every refresh.
     filtered = [r for r in rows if r.get("rentable") is True and r.get("rented") is False
                 and r.get("is_bid") is False and type(r.get("end_date")) in (float, int)
@@ -145,7 +146,7 @@ class _Trial(Vast):
         if "placement" not in self.approved:
             return quotes(self, now)
         placements = {}
-        offers = quotes(self, now, placements)
+        offers = quotes(self, now, placements, machine_id=self.approved["placement"]["machine_id"])
         require(placements.get(self.approved["address"]) == self.approved["placement"],
                 "Machine or host changed before dispatch")
         return offers
@@ -259,7 +260,11 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
                 placements = {} if prior or cancel_after else None
-                candidates = quotes(api, now, placements)
+                machine_id = None
+                if saved and placements is not None:
+                    machine_id = saved.get("placement", {}).get("machine_id")
+                    require(type(machine_id) is int and machine_id > 0, "Missing approved machine")
+                candidates = quotes(api, now, placements, machine_id=machine_id)
                 if prior:
                     require(prior["account"] == owner and prior["endpoint"] == config["endpoint_url"]
                             and prior["bucket"] == config["bucket_name"], "Original account or staging changed")

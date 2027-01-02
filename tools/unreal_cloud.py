@@ -1339,10 +1339,11 @@ def main():
                                   for option in ("", " --any-24gb")
                               ],
                               editor_requirements="Provider shutdown in 900 to 3600 seconds, approved private hosting and verified engine cache",
-                              public_probe=dict(tested_hosts=2, verified_hosts=1, native_draws=2, editor_verified=False,
+                              public_probe=dict(tested_hosts=3, verified_hosts=2, native_draws=4, editor_verified=False,
                                                 initial_result="CPU fallback before libxext6 was added",
-                                                tested_utc="2027-01-02", driver="570.158.01"),
-                              reason="Vulkan passed on one host. Repeat on another host and verify private placement and lease limits",
+                                                tested_utc="2027-01-02", driver="595.99.02",
+                                                verified_drivers=["570.158.01", "595.99.02"]),
+                              reason="Vulkan passed on two hosts. Editor placement and provider shutdown remain unverified",
                               evidence="docs/unreal/discoveries/vast-vulkan.md"))
     if args.op in ("start", "quote"):
         check_flags(args, args.op == "start")

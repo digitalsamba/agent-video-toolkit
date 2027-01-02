@@ -99,7 +99,7 @@ one session. The one-rental films from 19 December posted between USD 0.38 and U
 |---|---|
 | RunPod Secure | Works. Use this |
 | RunPod Community | Not tried. It returned no site to pin |
-| Vast | [Public graphics](unreal/discoveries/vast-vulkan.md) passed on one RTX 4090 after a dependency fix. The editor remains untested and requires provider-enforced shutdown |
+| Vast | [Public graphics](unreal/discoveries/vast-vulkan.md) passed on two RTX 4090 hosts after a dependency fix. The editor remains untested and requires provider-enforced shutdown |
 | SaladCloud | Failed. The tested images could not reach the GPU through Vulkan |
 | Modal, AWS, Google, Azure | Read about only |
 

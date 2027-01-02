@@ -337,10 +337,15 @@ class Trial(unittest.TestCase):
     def test_pinned_drill_requires_new_machine_and_host(self):
         from uuid import uuid4
         placement = dict(machine_id=10, host_id=20)
+        searches = []
+        available = True
         def transport(method, url, **kw):
             response = self.transport(method, url, **kw)
             if url.endswith("/bundles/"):
+                searches.append(kw["json"].get("machine_id"))
                 response.json()["offers"][0].update(placement)
+                if not available:
+                    response.json()["offers"].clear()
             return response
 
         self.api.session.request.side_effect = transport
@@ -350,14 +355,20 @@ class Trial(unittest.TestCase):
                                clock=lambda: self.now, sleep=lambda _: None, **kw)
 
         token = call(cancel_after=4)["approval"]
+        self.assertEqual(searches, [None])
         with self.assertRaises(trial.Refused):
             call(token, cancel_after=5)
+        available = False
+        with self.assertRaisesRegex(trial.Refused, "No matching Vast listing"):
+            call(token, cancel_after=4)
+        available = True
         placement.update(machine_id=11)
         with self.assertRaises(trial.Refused):
             call(token, cancel_after=4)
         placement.update(machine_id=10)
         self.assertNotIn("PUT", self.calls)
         result = call(token, cancel_after=4)
+        self.assertEqual(searches[-2:], [{"eq": 10}, {"eq": 10}])
         self.assertEqual((result["state"], result["valid"], result["active_workers"]), ("CANCELLED", 4, 0))
         first = self.run
         self.run = self.case.root / "new"

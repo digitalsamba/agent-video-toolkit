@@ -2,7 +2,7 @@
 
 2 January 2027. The owner approved a supervised public diagnostic with a one-time exception to the provider shutdown rule. No editor, private scene, cache or inbound port was supplied. The independent shutdown rule remains in effect for Unreal. The [placement investigation](vast-cache.md) and [window measurements](provider-preview.md#public-probe-preparation) still apply.
 
-**One host passed.** The corrected public probe returned two native Vulkan draws on a different RTX 4090. See the [replacement result](#corrected-probe-on-a-different-host). This does not qualify an Unreal Editor rental.
+**Two hosts passed.** The corrected public probe returned four native Vulkan draws across two different RTX 4090 hosts. See the [repeat](#repeat-on-a-third-host). This does not qualify an Unreal Editor rental.
 
 ## First probe returned software pixels
 
@@ -28,7 +28,15 @@ At 05:48 UTC the second worker reported an RTX 4090 with driver 570.158.01 and 2
 
 ![Reference matched by both 128 by 128 Vast draws](../../../examples/unreal-studio/vulkan-4090.png)
 
-The machine, driver and package list all changed between the failed and passing probes. The successful result does not isolate a single cause. It covers the offscreen triangle only. Repeating the corrected configuration on another host, private placement, licence approval and provider shutdown remain open. No editor launch or change to automatic routing follows from this result.
+The machine, driver and package list all changed between the failed and passing probes. The successful result does not isolate a single cause. It covers the offscreen triangle only. Private placement, licence approval and provider shutdown remain open. No editor launch or change to automatic routing follows from this result.
+
+## Repeat on a third host
+
+At 06:23 UTC on 2 January 2027 the same corrected payload ran on a third verified machine and host, excluding both earlier Vulkan placements. The controller reserved USD 0.231037 against a USD 0.30 plan at USD 0.493889 per hour. The transcript arrived after 31 seconds. The worker closed after 82 seconds. Both inventory views were empty and the account history matched the creation tag and deletion.
+
+The RTX 4090 reported 24,564 MiB and driver 595.99.02. Xext, EGL and NVIDIA GLX loaded. Vulkan listed NVIDIA and llvmpipe without loader errors. The two native NVIDIA draws were byte-identical to the Secure reference with a maximum channel difference of zero. The CPU results were excluded. This establishes repeatability for this small offscreen test across two driver versions. No editor files went to Vast.
+
+Several listings disappeared from the broad catalogue between preview and dispatch. A query filtered by the saved machine found the exact listing again. The supervised Blender drill now uses this narrower query when rechecking a pinned machine. Keep the original filters and check the returned listing, host, price and machine against the approval. A changed offer still fails. Temporary inventory errors during the search occurred before submission. Only one rental was created.
 
 ## Recheck the evidence
 

@@ -13,7 +13,7 @@ Given a job, the toolkit shows which providers qualify, what each would cost thr
 | Private Blender scene | Local or approved RunPod Secure | Keep private assets off marketplace workers |
 | EEVEE | Local or RunPod | Test Vast hardware graphics and an actual EEVEE frame. The current Salad path falls back to CPU |
 | Repeated Blender edits | Local or RunPod session | Test a warm Vast session with a public scene, several edits and reconnect |
-| Unreal | Local or RunPod Secure | [One Vast hardware draw test passed](../../unreal/discoveries/vast-vulkan.md). Repeat on a second machine and check expiry, hosting rights and a private editor separately. Revisit Salad only with new graphics evidence |
+| Unreal | Local or RunPod Secure | [Two Vast hosts passed the public Vulkan test](../../unreal/discoveries/vast-vulkan.md). Check expiry, hosting rights and a private editor separately. Revisit Salad only with new graphics evidence |
 
 A Blender compute pass says nothing about Unreal graphics. A benchmark harness cannot qualify a different launch command. A supervised pass covers only the specific workload, provider class, image and command tested.
 

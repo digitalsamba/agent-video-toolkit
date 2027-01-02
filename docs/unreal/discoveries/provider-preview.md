@@ -28,7 +28,7 @@ The offline report also compares both matching draws with the [Secure reference]
 
 Replay of [archived Salad results](salad-vulkan.md) rejected one complete CPU transcript and nine Vulkan enumeration failures. Another CPU transcript lacked its boot record and could not qualify. The positive test uses the [Secure reference image](runpod-vulkan.md) with synthetic log metadata. No new graphics rental took place.
 
-The report checks consistency of self-reported data. It cannot authenticate a host, qualify a private editor or establish billing limits. Neither marketplace becomes eligible from this check. The [corrected Vast draw](vast-vulkan.md) passed on one machine. Repeat the same configuration on another before advancing. On Salad change the graphics configuration before spending on another probe.
+The report checks consistency of self-reported data. It cannot authenticate a host, qualify a private editor or establish billing limits. Neither marketplace becomes eligible from this check. The [corrected Vast draw](vast-vulkan.md) passed on two different machines with identical reference pixels. On Salad change the graphics configuration before spending on another probe.
 
 ## Datacenter window recheck
 

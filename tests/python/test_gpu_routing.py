@@ -95,7 +95,8 @@ class Routing(unittest.TestCase):
         api.assert_not_called()
         self.assertIn("graphics-report", result["graphics_check"]["offline"])
         probe = result["vast"]["public_probe"]
-        self.assertEqual((probe["tested_hosts"], probe["verified_hosts"], probe["native_draws"]), (2, 1, 2))
+        self.assertEqual((probe["tested_hosts"], probe["verified_hosts"], probe["native_draws"]), (3, 2, 4))
+        self.assertEqual(probe["verified_drivers"], ["570.158.01", "595.99.02"])
         self.assertFalse(probe["editor_verified"])
         checks = result["vast"]["editor_window_checks"]
         self.assertEqual(checks[0], "uv run examples/unreal-studio/vast_window.py --live-catalog")
