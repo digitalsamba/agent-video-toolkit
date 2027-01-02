@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import re
+import secrets
 import sqlite3
 import time
 
@@ -13,6 +14,9 @@ import requests
 
 from blender_market import Vast
 from blender_preflight import CatalogError, _credentials, _request
+
+
+_AGENT = re.compile(r"studio-v1/1 dispatch-[0-9a-f]{32}")
 
 
 def check(ok):
@@ -32,6 +36,7 @@ class Event:
     at: float
     contract: int
     created: bool
+    user_agent: str | None = None
 
 
 def identity(api):
@@ -76,7 +81,10 @@ def history(api, account):
             check(positive(contract) and positive(row.get("user_id")) and
                   (not created or positive(row.get("api_key_id"))) and
                   type(at) in (float, int) and math.isfinite(at) and at > 0)
-            events.append(Event(previous, row["user_id"], row.get("api_key_id"), at, contract, created))
+            agent = args.get("user_agent")
+            if not created or not isinstance(agent, str) or not _AGENT.fullmatch(agent):
+                agent = None
+            events.append(Event(previous, row["user_id"], row.get("api_key_id"), at, contract, created, agent))
         token = data["next_token"]
         if token is None:
             check(total == count)
@@ -95,6 +103,7 @@ class Intent:
     start: int
     end: int
     baseline: tuple
+    user_agent: str
 
 
 def before_dispatch(api, account, launch_key, label, start, end):
@@ -105,19 +114,24 @@ def before_dispatch(api, account, launch_key, label, start, end):
     events = history(api, account)
     check(all(e.account == account and e.at < start for e in events))
     check(api.audit_inventory() == [])
-    return Intent(account, launch_key, label, start, end, tuple(events))
+    # Correlation only. The caller must durably bind this value before one create.
+    agent = "studio-v1/1 dispatch-" + secrets.token_hex(16)
+    check(all(e.user_agent != agent for e in events))
+    return Intent(account, launch_key, label, start, end, tuple(events), agent)
 
 
 def candidate(api, intent, *, now=time.time):
     """Return a review candidate only. No state changes, including on an absent receipt."""
     # A quiet interval reduces races but cannot prove complete provider retention.
-    check(now() >= intent.end + 60)
+    check(isinstance(intent.user_agent, str) and _AGENT.fullmatch(intent.user_agent)
+          and now() >= intent.end + 60)
     events = history(api, intent.account)
     check(len(events) == len(intent.baseline) + 1 and tuple(events[1:]) == intent.baseline)
     event = events[0]
     check(event.created and event.account == intent.account and event.key == intent.launch_key
           and intent.start <= event.at < intent.end
-          and all(e.contract != event.contract for e in intent.baseline))
+          and event.user_agent == intent.user_agent
+          and all(e.contract != event.contract and e.user_agent != intent.user_agent for e in intent.baseline))
     expected = [{"id": str(event.contract), "name": intent.label}]
     check(api.audit_inventory() == expected and history(api, intent.account) == events and api.audit_inventory() == expected)
     return event
@@ -131,6 +145,7 @@ def summary(events, journal=None):
                and e.seq > created[str(e.contract)].seq and e.at >= created[str(e.contract)].at}
     orphans = sum(not e.created and str(e.contract) not in created for e in events)
     result = dict(orphan_delete_events=orphans, creations=len(created), later_delete_events=len(deleted), retention_proven=False,
+                  tagged_creations=sum(e.user_agent is not None for e in created.values()),
                   provisioning_enabled=False, automatic_adoption=False)
     if journal is not None:
         uri = Path(journal).resolve().as_uri() + "?mode=ro"

@@ -28,7 +28,8 @@ class Receipts(unittest.TestCase):
         self.label = "v1-" + "a" * 32
         self.intent = vr.before_dispatch(self.api, 1, 2, self.label, 100, 200)
         self.api.audit_inventory.return_value = [dict(id="41", name=self.label)]
-        self.api._call.return_value = page(entry())
+        self.tagged = entry(args=dict(contract_id=41, user_agent=self.intent.user_agent))
+        self.api._call.return_value = page(self.tagged)
 
     def recover(self):
         return vr.candidate(self.api, self.intent, now=lambda: 260)
@@ -43,11 +44,41 @@ class Receipts(unittest.TestCase):
             self.assertTrue(kwargs["listing"])
         self.api.destroy.assert_not_called()
 
+    def test_new_request_requires_its_exact_agent(self):
+        agent = self.intent.user_agent
+        self.assertRegex(agent, r"^studio-v1/1 dispatch-[0-9a-f]{32}$")
+        self.assertNotIn(agent, repr(self.intent))
+        for value in (None, agent[:-1], agent + " ", agent.upper(), "python-requests/1",
+                      "studio-v1/1 dispatch-" + "0" * 32, {"private": agent}):
+            self.api._call.return_value = page(entry(args=dict(contract_id=41, user_agent=value)))
+            with self.assertRaises(vr.CatalogError):
+                self.recover()
+        self.api._call.side_effect = [page(self.tagged), page(entry())]
+        with self.assertRaises(vr.CatalogError):
+            self.recover()
+        self.api.destroy.assert_not_called()
+
+    def test_old_tag_cannot_be_reused(self):
+        self.api.audit_inventory.return_value = []
+        with patch.object(vr.secrets, "token_hex", return_value=self.intent.user_agent[-32:]):
+            with self.assertRaises(vr.CatalogError):
+                vr.before_dispatch(self.api, 1, 2, self.label, 150, 200)
+
+    def test_history_keeps_only_recognised_dispatch_values(self):
+        self.api._call.return_value = page(entry(args=dict(contract_id=41, user_agent="private")))
+        events = vr.history(self.api, 1)
+        self.assertIsNone(events[0].user_agent)
+        self.assertEqual(vr.summary(events)["tagged_creations"], 0)
+        self.api._call.return_value = page(self.tagged)
+        self.assertEqual(vr.summary(vr.history(self.api, 1))["tagged_creations"], 1)
+
     def test_conflicts_and_missing_events(self):
-        for data in (page(), page(entry(), entry(9)), page(entry(user_id=2)), page(entry(api_key_id=3)),
-                     page(entry(created_at=99)), page(entry(created_at=200)), page(entry(args={})),
-                     page(entry(args={"contract_id": True})), page(entry(api_route="api.instance_POST")),
-                     page(entry(), total_logs=2), page(entry(), logs_found=True), page(entry(), success=False)):
+        for data in (page(), page(self.tagged, dict(self.tagged, id=9)), page(dict(self.tagged, user_id=2)),
+                     page(dict(self.tagged, api_key_id=3)), page(dict(self.tagged, created_at=99)),
+                     page(dict(self.tagged, created_at=200)), page(entry(args={})),
+                     page(entry(args=dict(contract_id=True, user_agent=self.intent.user_agent))),
+                     page(dict(self.tagged, api_route="api.instance_POST")), page(self.tagged, total_logs=2),
+                     page(self.tagged, logs_found=True), page(self.tagged, success=False)):
             self.api._call.return_value = data
             with self.assertRaises(vr.CatalogError):
                 self.recover()
@@ -60,10 +91,11 @@ class Receipts(unittest.TestCase):
             self.recover()
 
     def test_racing_snapshot_or_renamed_instance(self):
-        self.api._call.side_effect = [page(entry()), page(entry(11), entry())]
+        self.api._call.side_effect = [page(self.tagged), page(entry(11), self.tagged)]
         with self.assertRaises(vr.CatalogError):
             self.recover()
         self.api._call.side_effect = None
+        self.api._call.return_value = page(self.tagged)
         for rows in ([], [dict(id="42", name=self.label)], [dict(id="41", name="other")],
                      [dict(id="41", name=self.label)] * 2):
             self.api.audit_inventory.side_effect = [[dict(id="41", name=self.label)], rows]
@@ -84,7 +116,8 @@ class Receipts(unittest.TestCase):
             vr.before_dispatch(self.api, 1, 2, self.label, 150, 200)
         self.api.audit_inventory.return_value = []
         old = vr.before_dispatch(self.api, 1, 2, self.label, 150, 200)
-        self.api._call.return_value = page(entry(11, created_at=151), entry())
+        changed = entry(11, created_at=151, args=dict(contract_id=41, user_agent=old.user_agent))
+        self.api._call.return_value = page(changed, self.tagged)
         self.api.audit_inventory.return_value = [dict(id="41", name=self.label)]
         with self.assertRaises(vr.CatalogError):
             vr.candidate(self.api, old, now=lambda: 260)

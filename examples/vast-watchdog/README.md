@@ -7,7 +7,7 @@ Experimental supplement to [V1](../../docs/projects/gpu-providers/ROADMAP.md). T
 From the repository root with Node 24, use a scratch installation for the optional Cloudflare runtime checks.
 
 ```sh
-node --test examples/vast-watchdog/test.mjs
+node --test examples/vast-watchdog/test.mjs examples/vast-watchdog/receipt-test.mjs
 npm install --prefix scratch/vast-watch-tools wrangler@4.177.0 miniflare@5.20261217.1
 cp examples/vast-watchdog/runtime.mjs scratch/vast-watch-tools/
 cd examples/vast-watchdog
@@ -69,6 +69,22 @@ The Node tests kill a separate controller process before dispatch, mid-transacti
 
 This fixture has no Healthchecks binding. It tests neither notification delivery nor a real machine, disk, transfer charge or provider deadline.
 
+## Lost reply before receipt persistence
+
+The [independent dispatch exercise](receipt.mjs) moves the simulated request itself off the laptop. It uses two private D1 databases. The controller cannot commit a receipt in the same transaction as the synthetic provider. An operator writes only a new intent and exits. A scheduled invocation commits the one permitted attempt before contacting the simulated provider. The provider assigns its own random contract ID and timestamp. The controller discards the reply and cannot repeat the request, even if a crash happened before delivery.
+
+A separate audit event links the contract to a per-request tag. Two observations must agree on account, launch key, tag, event, contract, time and the sole visible instance with its exact label. The first observation starts at least 60 seconds after the 75-second dispatch window. The second requires a scheduled time at least a minute later and a gap of at least 45 seconds after the first observation. Only a fixture can attach a receipt this way. A conflict prevents attachment. Missing evidence leaves the attempt consumed. The original five-minute shutdown deadline never moves.
+
+### Repeat on Cloudflare
+
+1. Use a fresh Worker and two unused databases. Bind `DB` to the controller database and `PROVIDER` to the synthetic provider database. Install [schema.sql](schema.sql) then [receipt-schema.sql](receipt-schema.sql) and [receipt-evidence.sql](receipt-evidence.sql) on `DB`. Install only [receipt-provider.sql](receipt-provider.sql) on `PROVIDER`. Set `main = "receipt.mjs"`, fixture mode and the one-minute schedule. Leave public and preview URLs off. Supply no credentials or other bindings.
+2. Confirm two on-time pulses and an empty lease, request log, audit and inventory. Within 20 seconds of the latest pulse execute [receipt-intent.sql](receipt-intent.sql) once on `DB` and exit. Never retry an uncertain insertion. A reserved slot without a provider event needs review.
+3. Use only [the controller report](receipt-report.sql) on `DB` and [the provider report](receipt-provider-report.sql) on `PROVIDER` to observe progress. Require `controller_passed=1`, exactly one request, one creation and zero remaining fixtures. This includes a watching check before the deadline, a deletion attempt within 75 seconds of expiry and two empty readings at least 60 seconds apart. Remove the schedule after confirming closure. Verify both URL flags are disabled. Keep the records for review.
+
+Save both aggregate reports from the same run with `wrangler d1 execute --remote --json` in a private folder. Check the files together with `node receipt-verdict.mjs controller.json provider.json`. This offline command requires one successful result per report, a passing controller and provider counts of one request, one creation and zero remaining instances. It cannot authenticate files, check account identity or detect mixed runs. Keep the two bindings pinned to that run throughout the check.
+
+The provider model stores an audit event and an instance together. Test doubles also exercise delayed audit visibility and a lost response after commit. The two databases share a Cloudflare account and trust its administrators. This test cannot establish Vast audit delivery, protection against forged client headers, a provider deadline, residual storage costs or notification delivery.
+
 ## Before any real use
 
 * Require a separate reviewed trial, a provider deadline, disposable disk only, bounded storage and traffic, an independent receipt source, tested alert delivery and a recovery operator. Validate the [Vast API](https://docs.vast.ai/api-reference/instances/destroy-instance) schema and a dedicated least-privilege credential in observe mode first. No credentials in SQL, logs or source.
@@ -127,9 +143,15 @@ uv run tools/vast_exposure.py --live-catalog --loss-screen
 
 For a **future single public trial**, the tested Python helpers in [vast_receipts.py](../../tools/vast_receipts.py) define a stricter procedure. They are separate from the deployed Worker.
 
-1. Before dispatch use the recovery client to record an empty inventory and the account's rental event baseline. Pin the expected numeric account and launch key IDs independently, the fresh random V1 label and a dispatch window of at most 120 seconds. Reserve that key for the single attempt. Persist the intent independently of the laptop before attempting creation. The helper returns an in-memory object only.
-2. On loss of the reply never repeat the create. Once the dispatch window closes, allow at least 60 seconds for delayed records. This is a review delay with no provider latency guarantee. Use the recovery client to require exactly one new creation with matching account, launch key, time and previously unseen contract ID. Check both snapshots against an inventory containing only that ID and exact label.
+1. Before dispatch use the recovery client to record an empty inventory and the account's rental event baseline. Pin the expected numeric account and launch key IDs independently, the fresh random V1 label and a dispatch window of at most 120 seconds. Reserve that key for the single attempt. Persist the intent independently of the laptop before attempting creation. The helper returns an in-memory object only. It also generates a fresh 128-bit random value in `intent.user_agent`. Before any separately approved experiment, persist that exact value with the intent. The intended sender must use the value as the User-Agent of that single creation request only. No live sender is wired to this helper.
+2. On loss of the reply never repeat the create. Once the dispatch window closes, allow at least 60 seconds for delayed records. This is a review delay with no provider latency guarantee. Use the recovery client to require exactly one new creation with matching account, launch key, exact User-Agent, time and previously unseen contract ID. Check both snapshots against an inventory containing only that ID and exact label.
 3. Treat the result as a candidate for review. The creation audit lacked an immutable request label in the observed history. No candidate can write a receipt or initiate deletion. Keep missing, delayed, conflicting or overlapping records unresolved. Do not send the full account log or general API credentials to the Worker.
+
+### Observed request metadata
+
+On 2 January 2027 the two keys agreed on 14 historical creations. All 14 audit records carried the same default client User-Agent and none carried a unique dispatch value. The [create response](https://docs.vast.ai/api-reference/instances/create-instance) identifies the new contract on success. We found no documented create request field that guarantees replay of the original result. Never repeat a create to recover the ID.
+
+Treat a custom User-Agent as a correlation hint. Clients can supply or copy it. Custom values could be changed, omitted or truncated in the audit history. The [read-only checker](../../tools/vast_receipts.py) recognises only the exact expected format, omits other agent strings and rejects missing or changed tags during candidate lookup. The next separately authorised supervised test should keep the actual receipt, compare it with a blinded lookup using the independent key and verify the tag and original contract on both account views. Record any delay or mismatch without retrying creation. The synthetic Worker has no real provider client for dispatch.
 
 ## Provider limits to confirm
 

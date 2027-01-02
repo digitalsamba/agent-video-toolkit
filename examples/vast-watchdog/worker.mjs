@@ -81,7 +81,7 @@ export async function tick(env, now = Math.floor(Date.now()/1000), send = fetch)
   if (row.checked !== null && now <= row.checked) return
   // Give an in-flight request a full tick to persist its acknowledgement.
   if (row.state === 'deleting' && now - row.attempted < 90) return
-  const api = mode === 'fixture' ? fixture(db) : vast(env.VAST_API_KEY, send)
+  const api = mode === 'fixture' ? fixture(env.PROVIDER ?? db) : vast(env.VAST_API_KEY, send)
   let matches
   try {
     const rows = await api.inventory()

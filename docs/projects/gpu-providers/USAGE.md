@@ -94,7 +94,9 @@ The monitor requires a running worker with the expected receipt and an acceptabl
 
 Use the [Cloudflare handoff drill](../../../examples/vast-watchdog/README.md#controller-loss-after-a-committed-handoff) to test scheduled recovery after the controller exits. It uses a synthetic receipt committed independently of the watchdog. It cannot certify provider expiry, prove the identity of an unreceipted instance or settle charges.
 
-For local crash tests and the read-only failure cases run `node --test examples/vast-watchdog/test.mjs` with Node 24. The following Python exercise covers a different case. It models a provider that enforces an expiry even when the laptop never received a creation reply.
+To exercise a missing reply before a receipt is saved, use the [separate provider database](../../../examples/vast-watchdog/README.md#lost-reply-before-receipt-persistence). Only an empty intent originates on the laptop. Both aggregate reports must pass. The fixture has no Vast credentials and cannot qualify an actual rental.
+
+For local crash tests and the read-only failure cases run `node --test examples/vast-watchdog/test.mjs examples/vast-watchdog/receipt-test.mjs` with Node 24. The following Python exercise covers a different case. It models a provider that enforces an expiry even when the laptop never received a creation reply.
 
 ```sh
 uv run --offline --frozen tools/gpu_canary.py --loss-drill scratch/v1-loss.sqlite
