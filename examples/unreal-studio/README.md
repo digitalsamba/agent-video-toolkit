@@ -383,6 +383,16 @@ uv run examples/unreal-studio/check_beacon.py "$PROMPT_MOVIE" "$PAUSE_MOVIE"
 
 Check frames 0, 23, 47, 64, 84 and 149 against the source. Watch the arm silhouette and the direction of the turn. The [pixel checks](check_beacon.py) rely on this camera, subject, lighting and palette. A stable sole row measures vertical image drift only. Preserve the chosen journal, both movies and a written decision. For an approved private snapshot, publish the chosen journal as in the radio example before stopping. Keep the original FBX and editable Blender source separately. Always run stop, pods and reconcile. See [the performance trials](../../docs/unreal/discoveries/beacon.md).
 
+## Check a fresh blank editor
+
+For an approved Secure session use the [lease instructions](#operate-a-saved-take-from-the-laptop) with `--blank` in place of `--take "$TAKE"`. Once start returns ready, run the following from the toolkit root. The command applies the bundled primitive stage, checks its scene and owned actors, then downloads a draft PNG with a verified digest. It leaves the stage in the editor. It cannot start a worker.
+
+```sh
+uv run tools/unreal_cloud.py smoke-capture
+```
+
+Inspect the returned file. To take another still of this stage, use `capture`. A second `smoke-capture` refuses an occupied stage. For a disposable check, run `uv run tools/unreal_cloud.py stop` even on failure, confirm absence with `pods` and reconcile the charge. See the [editor deployment notes](../../docs/unreal/discoveries/secure-smoke.md).
+
 ## Operate a saved take from the laptop
 
 This experimental path runs a **disposable replay session**. It needs the toolkit and a configured RUNPOD_API_KEY on the laptop. It does not need a local Unreal install. Keep a separate backup. To author a fresh shot, use the [blank stage workflow](#direct-a-new-radio-shot). Manual edits on temporary disk disappear on deletion.

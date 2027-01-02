@@ -516,6 +516,22 @@ def apply_stage(entry, scene):
     return result
 
 
+def smoke_capture(entry):
+    """Exercise a fresh blank editor with the bundled primitive stage."""
+    if entry["take"] is not None or entry.get("reference"):
+        raise ValueError("Use a fresh blank lease for the smoke capture")
+    before = job_result(entry, ["inspect"])
+    if before["scene"] or any(a["label"].startswith("AVT_") for a in before["actors"]):
+        raise ValueError("Smoke capture requires an empty stage")
+    scene = validate(read(EXAMPLE / "stage.json"))
+    apply_stage(entry, scene)
+    state = job_result(entry, ["inspect"])
+    labels = sorted(a["label"] for a in state["actors"] if a["label"].startswith("AVT_"))
+    if state["scene"] != scene or labels != sorted("AVT_" + name for name in scene):
+        raise RuntimeError("Smoke stage or owned actors differ from the fixture")
+    return dict(actors=len(labels), **media(entry, None))
+
+
 def review(entry, scenes):
     folder = HOME / uuid.uuid4().hex
     folder.mkdir()
@@ -1320,7 +1336,7 @@ def main():
     release = sub.add_parser("resolve")
     release.add_argument("name")
     release.add_argument("--confirm-no-creation", action="store_true", required=True)
-    for op in ("status", "stop", "inspect", "capture", "reconcile", "pods"):
+    for op in ("status", "stop", "inspect", "capture", "smoke-capture", "reconcile", "pods"):
         sub.add_parser(op)
     args = parser.parse_args()
     if args.op == "providers":
@@ -1429,6 +1445,8 @@ def main():
         ):
             raise ValueError("Restore the selected snapshot first")
         pod_state = check(entry)
+        if args.op == "smoke-capture":
+            return smoke_capture(entry)
         if args.op == "status" and entry.get("reference"):
             # The initial editor exits before the two independent restores.
             return dict(status=pod_state, name=entry["name"], deadline=entry["deadline"],

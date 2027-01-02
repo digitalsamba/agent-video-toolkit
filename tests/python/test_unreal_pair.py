@@ -42,6 +42,7 @@ class Pair(unittest.TestCase):
                 )
 
             with (
+                patch("blender_session.ROOT", folder),
                 patch.object(p, "LEDGER", ledger),
                 patch.object(p.ref.shot_plan, "identity", return_value=identity),
                 patch.object(p.verify, "verify", return_value=dict(render_id=identity)),

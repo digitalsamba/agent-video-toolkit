@@ -287,6 +287,9 @@ class StudioTests(unittest.TestCase):
 
 class LeaseTests(unittest.TestCase):
     def setUp(self):
+        # Exercise the real allocation lock without competing with live studio leases.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(studio, "ROOT", root))
         self.args = argparse.Namespace(
             op="start",
             gpu="4090",
@@ -540,6 +543,7 @@ from unittest.mock import patch
 sys.path.insert(0, "tools")
 import blender_session as studio, blender_pod as pod
 folder, phase = Path(sys.argv[1]), sys.argv[2]
+studio.ROOT = folder.parent
 def fake(method, path, body=None):
     if method == 'POST':
         fake.timer = body['stopAt']

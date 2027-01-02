@@ -331,3 +331,9 @@ The final audit matched five distinct creation receipts with deletion records. B
 The three Blender attempts showed USD 0.034, 0.010 and 0.026. The successful Vulkan rental showed USD 0.014. The first Vulkan charge was still missing. The USD 0.084 posted subtotal excludes that missing charge and is provisional. Neither reservation amount is a settled bill.
 
 Opus reviewed the drill, return transport, graphics checks and limits of the findings. The regression suite ran 540 tests with 539 passes and one skip for a live disposable editor. The focused routing and graphics checks passed after the host counts were added. The live catalogue command kept both marketplaces ineligible for editor starts.
+
+## Graphics repeat and editor deployment
+
+2 January 2027 at 06:34 UTC. A third Vast rental returned two more matching native draws on a different RTX 4090. See the [repeat measurement](../../unreal/discoveries/vast-vulkan.md#repeat-on-a-third-host). Across the six supervised Blender and Vulkan rentals the audit confirmed six deletions, 28 cleared temporary slots and empty inventories. Only the two public scene inputs remained. The latest rental initially showed USD 0.005 and later USD 0.038. The six-run subtotal was USD 0.122 with the first Vulkan charge still missing.
+
+Use a separate Secure placement for the [blank editor check](../../unreal/discoveries/secure-smoke.md). The first deployment restored the editor and applied all ten actors. A local label comparison stopped the client before capture. The new smoke command validates scene keys and prefixed actor labels independently.
