@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from captions import MIN_MATCH_RATIO, align, script_tokens  # noqa: E402
+from captions import MIN_MATCH_RATIO, align, align_script, script_tokens, to_remotion  # noqa: E402
 
 SCRIPT = "規格書到手，3D 配置提案還要等建模師排期？CAD 學習曲線陡，客戶等不起。"
 HEARD = ["規", "格", "書", "到", "手", "3D", "配", "置", "提", "案", "還", "要", "等",
@@ -26,7 +26,16 @@ class CjkScriptTokensTest(unittest.TestCase):
         )
 
     def test_latin_glued_to_cjk_stays_one_token_for_the_latin_part(self):
-        self.assertEqual(script_tokens("排期？CAD 學習")[-3:], ["？CAD", "學", "習"])
+        self.assertEqual(script_tokens("排期？CAD 學習")[-4:], ["期？", "CAD", "學", "習"])
+
+    def test_grouped_words_keep_spacing_punctuation_and_timing(self):
+        text = "「東京。」模型，3D 配置！"
+        words, ratio = align_script(text, heard(["東京", "模型", "3D", "配置"]))
+        self.assertEqual(ratio, 1)
+        self.assertEqual(words[1]["s"], 0.2)
+        self.assertEqual("".join(w["text"] for w in to_remotion(words)), text)
+        self.assertEqual(script_tokens("(規格)的"), ["(規", "格)", "的"])
+        self.assertEqual(script_tokens("R & D"), ["R", "&", "D"])
 
     def test_tokens_are_never_empty(self):
         self.assertEqual(script_tokens("   \n\t "), [])

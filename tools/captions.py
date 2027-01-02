@@ -115,29 +115,51 @@ def transcribe_whisper(model, audio: Path, language: str | None) -> list[dict]:
 CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 
+def word_parts(word: str) -> list[str]:
+    """Keep punctuation with its neighbour, so page breaks survive alignment."""
+    if not CJK_CHAR.search(word):
+        return [word]
+    parts = []
+    prefix = ""
+    for run in re.split(f"({CJK_CHAR.pattern})", word):
+        if not run:
+            continue
+        if not CJK_CHAR.fullmatch(run):
+            while run and parts and run[0] in "。，、！？；：…,.!?;:)]」』】）》”’":
+                parts[-1] += run[0]
+                run = run[1:]
+        if not norm(run):
+            prefix += run
+            continue
+        parts.append(prefix + run)
+        prefix = ""
+    if prefix:
+        if not parts:
+            return [word]
+        parts[-1] += prefix
+    return parts
+
+
 def script_tokens(text: str) -> list[str]:
-    """The spoken script as tokens align() can match: whitespace words, with CJK characters one per token."""
-    tokens: list[str] = []
-    for word in spoken_text(text).split():
-        for run, is_cjk in _cjk_runs(word):
-            if is_cjk:
-                tokens.extend(run)
-            elif run:
-                tokens.append(run)
-    # A punctuation-only token matches nothing and only drags the match ratio down.
-    return [t for t in tokens if norm(t)]
+    return [part for word in spoken_text(text).split() for part in word_parts(word)]
 
 
-def _cjk_runs(word: str) -> list[tuple[str, bool]]:
-    """Split a whitespace word into (run, is_cjk) runs of CJK and non-CJK characters."""
-    runs: list[tuple[str, bool]] = []
-    for ch in word:
-        cjk = bool(CJK_CHAR.match(ch))
-        if runs and runs[-1][1] == cjk:
-            runs[-1] = (runs[-1][0] + ch, cjk)
-        else:
-            runs.append((ch, cjk))
-    return runs
+def align_script(text: str, heard: list[dict]) -> tuple[list[dict], float]:
+    """Split grouped transcript words evenly within their recorded time span."""
+    groups = [word_parts(word) for word in spoken_text(text).split()]
+    tokens = [part for group in groups for part in group]
+    if not CJK_CHAR.search(text):
+        return align(tokens, heard)
+    expanded = []
+    for item in heard:
+        parts = word_parts(item["w"])
+        step = (item["e"] - item["s"]) / len(parts)
+        for i, part in enumerate(parts):
+            expanded.append({"w": part, "s": item["s"] + i * step, "e": item["s"] + (i + 1) * step})
+    words, ratio = align(tokens, expanded)
+    for entry, index in zip(words, (i for group in groups for i in range(len(group)))):
+        entry["joined"] = index > 0
+    return words, ratio
 
 
 def align(script_words: list[str], heard: list[dict]) -> tuple[list[dict], float]:
@@ -179,7 +201,7 @@ def align(script_words: list[str], heard: list[dict]) -> tuple[list[dict], float
 
 
 def to_remotion(words: list[dict], *, offset_ms: Fraction | int = 0, clip_end_ms: int | None = None) -> list[dict]:
-    """@remotion/captions Caption[]: one token per word, leading space after the first."""
+    """@remotion/captions Caption[]: preserve spacing within scripted words."""
     out = []
     for k, w in enumerate(words):
         start = round(w["s"] * 1000 + offset_ms)
@@ -190,7 +212,7 @@ def to_remotion(words: list[dict], *, offset_ms: Fraction | int = 0, clip_end_ms
         if clip_end_ms is not None:
             end = min(end, clip_end_ms)
         out.append({
-            "text": w["w"] if k == 0 else f" {w['w']}",
+            "text": w["w"] if k == 0 or w.get("joined") else f" {w['w']}",
             "startMs": start,
             "endMs": end,
             "timestampMs": (start + end) // 2,
@@ -236,7 +258,7 @@ def join_captions(clips: list[tuple[list[dict], Fraction]], gap_ms: int) -> list
 
 # ─── Subtitle export ────────────────────────────────────────
 
-SENTENCE_END = re.compile(r'[.?!。！？]["\'”’\)\]]*$')
+SENTENCE_END = re.compile(r'[.?!。！？]["\'”’」』】）》\)\]]*$')
 CUE_PAUSE_MS = 600   # silence that ends a cue in either style
 CUE_GAP_MS = 40      # left free before the next cue when one is stretched toward it
 
@@ -610,7 +632,8 @@ def main(argv=None) -> None:
             script_path = Path(args.script) if args.script else audio.with_suffix(".txt")
             if not script_path.is_file():
                 script_path = None
-        if script_path and not script_tokens(script_path.read_text(encoding="utf-8-sig")):
+        script = script_path.read_text(encoding="utf-8-sig") if script_path else ""
+        if script_path and not script_tokens(script):
             # a wordless phrase (music, a sound): its script says there is nothing to caption, and a
             # transcriber would only hear words in the noise
             try:
@@ -647,9 +670,7 @@ def main(argv=None) -> None:
         words = heard
         try:
             if script_path:
-                script_words = script_tokens(script_path.read_text(encoding="utf-8-sig"))
-                if script_words:
-                    words, match_ratio = align(script_words, heard)
+                words, match_ratio = align_script(script, heard)
             if args.joined:
                 clips.append((words, durations[index]))
                 paths = {}
