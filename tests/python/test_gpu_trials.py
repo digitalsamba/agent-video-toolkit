@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 import tempfile
@@ -7,10 +8,12 @@ import sys
 
 import numpy as np
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import gpu_s1 as s1
 import gpu_canary as trial
+import blender_film_check as film_check
 
 
 class Film(unittest.TestCase):
@@ -18,8 +21,10 @@ class Film(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.frames = self.root / "frames"
         self.frames.mkdir()
+        metadata = PngInfo()
+        metadata.add(b"sRGB", bytes([0]))
         for i in range(1, 7):
-            Image.new("RGB", (16, 16), (i * 32, 0, 0)).save(self.frames / f"{i:06}.png")
+            Image.new("RGB", (16, 16), (i * 32, 0, 0)).save(self.frames / f"{i:06}.png", dpi=(72, 72), pnginfo=metadata)
 
     def test_interruption_does_not_change_originals(self):
         before = s1.freeze(self.frames, 6)
@@ -39,6 +44,26 @@ class Film(unittest.TestCase):
         for bad in (np.zeros_like(signal), np.roll(signal, 333), -signal):
             with self.assertRaises(ValueError):
                 s1.correlation(signal, bad)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_silent_film_against_frozen_reference(self):
+        from cloud_render import film
+        reference = self.root / "control"
+        shutil.copytree(self.frames, reference)
+        digest = s1.freeze(reference, 6)
+        movie = self.root / "test.mp4"
+        film(self.frames, dict(first=1, last=6, fps=30), movie)
+
+        def verify():
+            return film_check.check(reference, digest, self.frames, movie, count=6, size=[16, 16], fps=30)
+
+        self.assertEqual(verify()["png_worst_mae"], 0)
+        shutil.copyfile(self.frames / "000001.png", self.frames / "000002.png")
+        with self.assertRaisesRegex(ValueError, "Frame 2"):
+            verify()
+        shutil.copyfile(self.frames / "000001.png", reference / "000002.png")
+        with self.assertRaisesRegex(ValueError, "Reference changed"):
+            verify()
 
 
 class Deadline(unittest.TestCase):
@@ -82,7 +107,7 @@ class Regressions(unittest.TestCase):
     def test_partial_damage_and_level(self):
         image = Image.new("RGB", (1920, 1080))
         damaged = image.copy()
-        damaged.paste("white", (0, 0, 80, 80))
+        damaged.paste("white", (0, 0, 16, 16))
         with self.assertRaises(ValueError):
             s1.compare(image, damaged, 1)
         signal = np.random.default_rng(42).normal(size=80000)

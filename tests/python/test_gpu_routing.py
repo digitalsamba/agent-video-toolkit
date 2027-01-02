@@ -61,6 +61,9 @@ class Routing(unittest.TestCase):
     def test_public_and_private(self):
         doc = self.preview(info=dict(size=[1920,1080],last=540))
         self.assertEqual(doc["recommendation"]["provider"], "salad")
+        self.assertIn("time out", doc["salad"]["allocation_warning"])
+        page, anchor = doc["salad"]["allocation_evidence"].split("#")
+        self.assertIn("## " + anchor.replace("-", " "), (Path(__file__).resolve().parents[2] / page).read_text().lower())
         self.assertIn("high", doc["recommendation"]["replace_provider_options"])
         self.assertEqual(doc["recommendation"]["replace_provider_options"][-2:], ["--salad-max-hourly-usd", "0.44"])
         self.assertFalse(doc["vast"]["eligible"])

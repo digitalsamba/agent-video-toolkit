@@ -30,6 +30,30 @@ uv run tools/unreal_cloud.py providers
 
 The comparison grants no spending permission. For a live start use the explicitly approved provider and original scope. Automatic rental still requires a reviewed saved plan and digest.
 
+## Wait for Salad stock
+
+An availability check can pass and the next one return zero. The [phone orbit](../../../examples/blender-product-shot/README.md#public-cycles-phone-orbit) reproduced this before any upload. Stock is a snapshot. A submitted group can still spend minutes allocating.
+
+For an explicitly approved wait, add `--salad-wait-seconds 600` to the direct Salad film command. Choose 1 to 600 seconds. The default is zero. Keep the public and independent flags, priority, explicit machine count and per-worker price ceiling from the comparison. A preview checks once. With rental approval the initial and final stock checks share one deadline. Waiting begins before staging, does not extend the rental and does not retry creation. A higher price, network error or expired wait stops the command. Do not retry a failed submission without checking receipts and approval scope.
+
+## Check a silent film
+
+For a full opaque film with integer fps, freeze an independent local render of the same scene, engine, samples and resolution before renting. Use one RGB PNG per frame named from `000001.png`. Keep local controls outside the film cache so the controller cannot reuse them as remote output.
+
+```sh
+uv run tools/blender_film_check.py "$REFERENCE" --count 72 > "$PROJECT/reference.sha"
+```
+
+After rendering, set `FRAMES` to the six-digit PNG directory printed by the film command. Use the actual frame count, dimensions and frame rate. This example checks the three-second phone clip.
+
+```sh
+uv run tools/blender_film_check.py "$REFERENCE" --count 72 \
+  --expected "$(cat "$PROJECT/reference.sha")" --frames "$FRAMES" \
+  --movie "$MOVIE" --size 1280 720 --fps 24
+```
+
+The check requires every numbered frame, the frozen reference digest, RGB PNGs, square pixels, H.264, display metadata and every presentation timestamp. It compares all PNGs with local controls (maximum channel mean 1, rounded 16 by 16 tile mean 24) and every decoded frame with its PNG (5 and 60). Check the composition and motion separately. Use the [Disk Panic check](#s1-rehearsal-for-disk-panic) for that film with audio. These checks do not prove which provider drew a frame.
+
 ## Supervised Vast Cycles trial
 
 The [first live command run](HANDOFF.md#live-supervised-cycles-command) returned all three example frames and agreed with Salad. Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. For EEVEE use the [graphics checks](#supervised-vast-eevee). Keep Unreal, full films and unattended work outside this trial.

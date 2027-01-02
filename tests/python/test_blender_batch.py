@@ -41,6 +41,28 @@ def tiny_spec():
 
 @unittest.skipUnless(blender_render.installed_blender(), "Blender required")
 class LocalReferenceTests(unittest.TestCase):
+    def test_studio_screen_survives_relocation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source = base / "screen.png"
+            Image.new("RGB", (160, 90), "green").save(source)
+            spec = base / "spec.json"
+            spec.write_text(json.dumps(dict(
+                fps=24, resolution="160x90", look={"view": "Standard", "exposure": -0.9},
+                set=dict(kind="studio", props=[dict(id="ui", kind="card", width=0.5,
+                                                     screen=dict(image=source.name))]),
+                shots=[dict(id="card", dur=1, type="product", subject="ui")],
+            )))
+            root = base / "job"
+            job = prepare(spec, root, dict(config(), frames=[1]), engine="cycles")
+            self.assertEqual(list(job.to_dict()["inputs"]["files"]), ["scene.blend"])
+            source.unlink()
+            with worker_session(job, root, root, Local(), time.monotonic() + 120, reference=True) as worker:
+                data = worker.render(request(job, 1, local_reference=True))
+                with Image.open(data["path"]) as img:
+                    red, green, blue = img.getpixel((80, 45))[:3]
+                    self.assertGreater(green, max(red, blue) + 30)
+
     def test_prepare_and_replay(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "spec.json"

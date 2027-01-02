@@ -444,3 +444,15 @@ Starting from `03c4ba0b`, the [normal Blender session command](USAGE.md#interact
 Opus reviewed the controller and public patch. Local tests cover cancellation before reservation and during rendering, interrupted shutdown, invalid PNGs and one-time reply collection. A cancelled draw ends the rental. No retry or automatic routing is enabled. Keep the controller online and verify receipts after each session.
 
 After expiry both account views were empty. The dispatch tag and deletion matched the receipt. All 11 temporary upload slots were verified absent. Only the two public input blends remained cached. Vast showed USD 0.010 provisional with no disk or transfer charges posted. The regression suite ran 754 tests with two skips.
+
+## Product film on 2 January 2027
+
+Starting from `fc71e16a`, [the public phone orbit](../../blender/discoveries/marketplace-qualification.md#public-product-shot) tested prepared studio stills, a three-frame Vast sample and the recommended single-worker Salad route. Keep the local control frames outside the provider cache. [Check both PNGs and silent delivery](USAGE.md#check-a-silent-film).
+
+The combined plan allowed USD 0.30 for Vast and USD 0.12 for Salad. The Vast rate was USD 0.498889 per hour with USD 0.227404 held. The first Salad command stopped on a pre-upload stock change. The separately approved submission kept the original USD 0.44 hourly ceiling and 981 second limit. No second group was authorised.
+
+Opus identified a short polling interval that could expire without another check. Tests now cover recovery inside the interval, expiry, repricing, no submission on failure and a price drop without a longer rental. Local tests also check removal of the original texture, small tile corruption, an altered reference and real silent encoding. Opus found no remaining blocker on review. The suite ran 759 tests with two skips.
+
+The Vast deletion matched the dispatch receipt, both inventories were empty and all six temporary slots were verified absent after expiry. Only the public input blend remained cached. The Salad allocation timed out with no status or frames. Its group was deleted and the project inventory and film prefix were empty. The local MP4 passed the silent film checks. Do not retry under this approval. Reconcile posted charges separately. The follow-up timeout regression checks that absent timing never implies a zero charge.
+
+After Salad link expiry the group inventory and staging prefix were still empty. Both Vast account views were empty. Vast still reported USD 0.00 provisional. The full journal interval at the quoted rate would be about USD 0.015 for compute. Salad charges remain unknown. The final regression run passed 758 tests with two skips. In a separate no-tools exercise, Opus read the public agent guidance and chose local delivery for the short clip, preserved the Salad quote, separated the Vast sample and stopped on timeout.

@@ -198,6 +198,51 @@ class Limits(unittest.TestCase):
                 self.assertNotIn("To start", text)
                 many.assert_not_called()
 
+    def test_stock_wait_preserves_scope_and_only_waits_with_rent(self):
+        opts = dict(provider="salad", budget=.12, public=True, independent=True, priority="high",
+                    machines=1, salad_max_hourly_usd=.44, salad_wait_seconds=600)
+        with (mock.patch("blender_market.connect"), mock.patch.object(cr, "salad_rate") as quote,
+              mock.patch.object(cr.time, "sleep") as pause):
+            quote.side_effect = [("g", .44, 0), ("g", .44, 0), ("g", .42, 1)]
+            result, _, _, many = self.draw(**opts)
+            self.assertIn("available after quota 0", result)
+            many.assert_not_called()
+            pause.assert_not_called()
+            _, _, _, many = self.draw(**opts, rent=True)
+            pause.assert_called_once_with(20)
+            many.assert_called_once()
+            self.assertEqual(many.call_args.args[5:8], (981, 1, "high"))
+            self.assertEqual(many.call_args.kwargs["quoted_rate"], .42)
+            self.assertIsNotNone(many.call_args.kwargs["stock_until"])
+        for change in (dict(machines=None), dict(public=False), dict(independent=False),
+                       dict(salad_wait_seconds=601), dict(provider="auto"), dict(salad_max_hourly_usd=None)):
+            with self.assertRaises(cr.Stop):
+                cr.draw(None, None, **(opts | change))
+
+    def test_short_wait_rechecks_with_time_left(self):
+        with (mock.patch.object(cr, "salad_rate", side_effect=[("g", .44, 0), ("g", .44, 1)]),
+              mock.patch.object(cr.time, "monotonic", side_effect=[0, 1, 5, 6]),
+              mock.patch.object(cr.time, "sleep") as pause):
+            self.assertEqual(cr.salad_stock(None, "high", 1, .44, 9), ("g", .44, 1))
+            pause.assert_called_once_with(4)
+
+    def test_stock_wait_aborts_before_upload_on_timeout_or_reprice(self):
+        for rate in (.44, .45):
+            with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+                  mock.patch("file_transfer.get_r2_client") as storage,
+                  mock.patch.object(cr, "salad_rate", return_value=("gpu", rate, 0)),
+                  mock.patch.object(cr.time, "monotonic", side_effect=[10, 10, 11]),
+                  mock.patch.object(cr.time, "sleep") as pause):
+                client = mock.Mock()
+                storage.return_value = client, dict(bucket_name="test")
+                with self.assertRaisesRegex(cr.Stop, "expired" if rate == .44 else "price increased"):
+                    cr.salad(INFO, Path(tmp), Path(tmp), [1], .12, 981, 1, "high",
+                             quoted_rate=.44, stock_until=11)
+                self.assertEqual(pause.call_count, int(rate == .44))
+                client.put_object.assert_not_called()
+                client.upload_file.assert_not_called()
+                connect.return_value.__enter__.return_value._call.assert_not_called()
+
     def test_salad_rechecks_price_and_stock_before_upload(self):
         for rate, stock in ((0.4, 1), (0.5, 2)):
             with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
@@ -527,6 +572,18 @@ class Salad(unittest.TestCase):
         self.assertEqual((api.there, store.files), ({}, {}))
         self.assertIn("confirmed by Salad", text)
         self.assertEqual(len(api.bodies), 2)
+
+    def test_allocation_timeout_without_status_has_unknown_cost(self):
+        api = FakeSalad()
+        now = [1000]
+        def advance(store, data):
+            now[0] += 600
+        with mock.patch.object(cr.time, "time", side_effect=lambda: now[0]):
+            result, text, store = self.go(api, act=advance)
+        self.assertIn("No worker status", result)
+        self.assertIn("timing is incomplete", text)
+        self.assertNotIn("$0.000", text)
+        self.assertEqual((api.there, store.files, self.pending), ({}, {}, []))
 
     def test_frames_that_could_not_be_downloaded_stay_and_are_fetched_next_time(self):
         def act(store, data):

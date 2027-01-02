@@ -40,6 +40,8 @@ SILENCE = 180  # seconds without a word from the other end before giving up
 PER_FRAME = {"eevee": (0.4, 3.0), "cycles": (1.3, 9.0)}  # seconds at 1080p on an RTX 4090, from docs/cloud-render.md
 START = {"runpod": (45, 300), "salad": (120, 600)}       # seconds before the first frame
 SALAD_CPU, SALAD_MEMORY = 4, 16384
+SALAD_ALLOCATION = ("Stock does not reserve a GPU. Allocation can exceed the startup estimate or time out. "
+                    "Compare a timed local frame before renting for a short clip.")
 BOOT = """import certifi,hashlib,io,os,ssl,sys,urllib.request,zipfile
 c=ssl.create_default_context(cafile=certifi.where())
 d=urllib.request.urlopen(os.environ['CR_CODE'],context=c,timeout=60).read()
@@ -163,6 +165,8 @@ def gpu_workflows():
             comparison="For open choices replace USD with the agreed budget. Preserve render settings and preview again with recommendation.replace_provider_options.",
             salad=dict(workload="Public Cycles films with independent frames",
                        flags=["--public", "--independent", "--priority", "high"],
+                       stock_wait="Optional --salad-wait-seconds 600 for direct starts with explicit approval. Never retries creation.",
+                       film_check=guide + "#check-a-silent-film",
                        requires="Confirm every packed file may be shared before adding these flags to the film preview. Keep the quoted worker count and rate ceiling. Requires R2."),
             vast=dict(workload="Supervised public independent Cycles and EEVEE trials",
                       samples="1 to 3 frames", sequence="4 to 48 consecutive frames with measured timing",
@@ -325,7 +329,8 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
         return row
 
     salad = check("salad", live=True, cpu=SALAD_CPU)
-    result["salad"] = dict(catalogue=salad)
+    result["salad"] = dict(catalogue=salad, allocation_warning=SALAD_ALLOCATION,
+                           allocation_evidence="docs/blender/discoveries/marketplace-qualification.md#public-product-shot")
     if info["engine"] != "cycles":
         result["salad"]["reason"] = "EEVEE needs graphics. Salad failed the hardware check"
     elif not public or not independent:
@@ -402,6 +407,8 @@ def summary(info, todo, provider, rate, machines, budget, limit, folder):
         say(f"Finished  {total - len(todo)} frames from before, {len(todo)} to go")
     say(f"Machine   {machines} x RTX 4090 at ${rate:.3f} an hour. {where}")
     say(f"Guess     {minutes[0]:.0f} to {minutes[1]:.0f} minutes, ${cost[0]:.2f} to ${cost[1]:.2f}, until real frames are timed")
+    if provider == "salad":
+        say("NOTE     ", SALAD_ALLOCATION)
     say(f"Limit     ${budget:.2f}: {'each' if machines > 1 else 'the'} machine is told to stop after {limit / 60:.0f} "
         "minutes, by the provider, even if this computer is off")
     say(f"Frames    {folder}")
@@ -611,6 +618,30 @@ def salad_rate(api, priority):
     return gpu, tiers[priority]["usd_h"], min(free, tiers[priority]["available"])
 
 
+def salad_stock(api, priority, machines, ceiling, until):
+    """Poll only catalogue reads. The same deadline applies to both checks before staging."""
+    final_poll = False
+    while True:
+        if until is not None and time.monotonic() >= until:
+            raise Stop("Salad stock wait expired before upload. Preview again")
+        gpu, rate, stock = salad_rate(api, priority)
+        if until is None:
+            return gpu, rate, stock
+        remaining = until - time.monotonic()
+        if remaining <= 0:
+            raise Stop("Salad stock wait expired before upload. Preview again")
+        if rate > ceiling:
+            raise Stop("Salad price increased during the stock check. Preview again")
+        if stock >= machines:
+            return gpu, rate, stock
+        if final_poll:
+            raise Stop("Insufficient Salad stock before upload. Preview again")
+        say(f"Salad has {stock} of {machines} workers available. Waiting before upload")
+        # Leave time for the last catalogue read rather than sleeping through the deadline.
+        final_poll = remaining <= 40
+        time.sleep(remaining / 2 if final_poll else 20)
+
+
 def _remove_group(api, name, handle, deleting, save):
     """Return true only for absence. A name can be reused after a deletion."""
     current = api.find(name)
@@ -772,7 +803,7 @@ def leftovers(work: Path, folder: Path, info: dict):
         record.unlink()
 
 
-def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority, *, review=None, quoted_rate=None):
+def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority, *, review=None, quoted_rate=None, stock_until=None):
     import blender_channel
     from blender_market import CreateRejected, connect
     from blender_pod import defer_shutdown
@@ -806,7 +837,7 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
     receipts, nonces = {}, {}
     names, states, times, record = {}, {}, {}, work / f"{run}.json"
     with connect("salad") as api:
-        gpu, rate, stock = salad_rate(api, priority)
+        gpu, rate, stock = salad_stock(api, priority, machines, quoted_rate, stock_until)
         if stock < machines or (quoted_rate is not None and rate > quoted_rate):
             raise Stop("Salad capacity fell below the request or the price increased. Preview again before uploading.")
         if review:
@@ -931,7 +962,9 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                 if len(closing) == machines and len(stored := arrived()) < len(todo):
                     raise Stop(f"Every machine stopped. {len(stored)} new frames kept: run it again to finish")
                 if time.time() > end - 20:
-                    raise Stop(f"Time is up. {len(stored)} new frames kept: run it again to finish")
+                    detail = " No worker status received." if not begun else ""
+                    raise Stop(f"Salad time limit reached. {len(stored)} new frames observed.{detail} "
+                               "Verify cleanup and costs before considering another rental.")
                 time.sleep(2)
         finally:
             with defer_shutdown():  # a second Ctrl-C waits until the machines are gone and this has said so
@@ -944,8 +977,12 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                         + f". Salad was told to stop them at {datetime.fromtimestamp(end):%H:%M}. Look at the Salad portal")
                 else:
                     record.unlink(missing_ok=True)
-                    say(f"All machines deleted, confirmed by Salad. They ran {ran:.0f} s in all, about ${ran * rate / 3600:.3f}. "
-                        "The bill can take a day")
+                    if not begun or len(begun) < len(receipts):
+                        say("All machines deleted, confirmed by Salad. Worker timing is incomplete. "
+                            "Check billing before estimating cost.")
+                    else:
+                        say(f"All machines deleted, confirmed by Salad. They ran {ran:.0f} s in all, about ${ran * rate / 3600:.3f}. "
+                            "The bill can take a day")
             if left:
                 # Preserve both records and any original error for explicit recovery.
                 pool.shutdown(wait=True)
@@ -992,8 +1029,13 @@ def wait_for_card(attempt, minutes: float, *, sleep=time.sleep, clock=time.monot
 
 def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False, machines=None, public=False, size=None,
          samples=None, frames=None, priority=None, key=None, wait=15, gpu_plan=None, approve_plan=None, independent=False,
-         salad_max_hourly_usd=None):
+         salad_max_hourly_usd=None, salad_wait_seconds=0):
     """Frames on this computer, or None when it was only asked what it would do."""
+    if type(salad_wait_seconds) is not int or not 0 <= salad_wait_seconds <= 600:
+        raise Stop("Use 0 to 600 seconds for --salad-wait-seconds")
+    if salad_wait_seconds and (provider != "salad" or gpu_plan or not public or not independent
+                               or not machines or salad_max_hourly_usd is None):
+        raise Stop("Stock waiting needs direct Salad, --machines, --public, --independent and --salad-max-hourly-usd")
     if priority is None:
         priority = "high" if provider == "auto" and not gpu_plan else "medium"
     if salad_max_hourly_usd is not None and (
@@ -1019,7 +1061,7 @@ def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False,
     try:
         with lock(work / "in-use.lock"):
             return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
-                         gpu_plan, approve_plan, independent, salad_max_hourly_usd)
+                         gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds)
     except RuntimeError as error:
         if str(error).startswith("Already busy: ") and str(work) in str(error):
             raise Stop("This film is already being drawn from another window") from None
@@ -1027,7 +1069,7 @@ def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False,
 
 
 def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
-          gpu_plan, approve_plan, independent, salad_max_hourly_usd):
+          gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds):
     from blender_session import digest, write
     review = None
     prepared = work / "gpu-preview.json"
@@ -1096,14 +1138,19 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
         if not independent and not review:
             say("NOTE      Salad requires independent frames. Bake simulations before distributing the render.")
         from blender_market import connect
+        if salad_wait_seconds and machines > len(todo):
+            raise Stop("More workers requested than remaining frames")
+        stock_until = time.monotonic() + salad_wait_seconds if rent and salad_wait_seconds else None
         with connect("salad") as api:
-            _, rate, stock = salad_rate(api, priority)
+            _, rate, stock = salad_stock(api, priority, machines, salad_max_hourly_usd, stock_until)
         if salad_max_hourly_usd is not None and rate > salad_max_hourly_usd:
             raise Stop(f"Salad now costs USD {rate} per worker hour, above the quoted USD {salad_max_hourly_usd}. "
                        "Review a fresh quote before starting.")
         machines = machines or max(1, min(10, len(todo) // 30, stock))
         free = stock >= machines
-    limit = int(min(LONGEST, budget / machines / rate * 3600))
+    # A lower price during a wait must not extend the approved rental.
+    limit_rate = salad_max_hourly_usd if salad_wait_seconds else rate
+    limit = int(min(LONGEST, budget / machines / limit_rate * 3600))
     if review:
         review.live(rate, int(free) if provider == "runpod" else stock)
         limit = review.result["job"]["max_seconds"]
@@ -1131,7 +1178,8 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
     if provider == "runpod":
         times = wait_for_card(lambda: runpod(info, work, folder, todo, budget, limit, quote["gpu_usd_h"], review=review), wait)
     else:
-        times = salad(info, work, folder, todo, budget, limit, machines, priority, review=review, quoted_rate=rate)
+        times = salad(info, work, folder, todo, budget, limit, machines, priority, review=review,
+                      quoted_rate=rate, stock_until=stock_until)
     if times:
         say(f"{len(todo)} frames in {(time.monotonic() - start) / 60:.1f} minutes, "
             f"{sorted(times.values())[len(times) // 2]:.2f} s each on a machine")
@@ -1179,6 +1227,8 @@ def add_options(parser):
     parser.add_argument("--rent", action="store_true", help="really rent. Without it, only say what it would do")
     parser.add_argument("--wait", type=float, default=15, help="with runpod: minutes to wait for a free card (default 15)")
     parser.add_argument("--machines", type=int, help="with salad: how many at once (default: by length, up to 10)")
+    parser.add_argument("--salad-wait-seconds", type=int, default=0,
+                        help="wait up to 600 seconds for Salad stock before upload with --rent (default 0)")
     parser.add_argument("--salad-max-hourly-usd", type=float, help="maximum quoted hourly rate per worker for direct Salad")
     parser.add_argument("--independent", action="store_true", help="confirm frames can render in any order for marketplace previews")
     parser.add_argument("--public", action="store_true", help="with salad: anybody may see this scene")
@@ -1238,7 +1288,7 @@ def main() -> int:
         found = draw(scene, scene.parent / f"{scene.stem}-cloud", provider=a.provider, budget=a.budget_usd, rent=a.rent,
                      machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait,
                      gpu_plan=a.gpu_plan, approve_plan=a.approve_plan, independent=a.independent,
-                     salad_max_hourly_usd=a.salad_max_hourly_usd)
+                     salad_max_hourly_usd=a.salad_max_hourly_usd, salad_wait_seconds=a.salad_wait_seconds)
         if found:
             info, folder = found
             film(folder, info, out, Path(a.audio).resolve() if a.audio else None)

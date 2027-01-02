@@ -11,7 +11,7 @@ decides *where things go*: cameras are placed by shot type round their subject a
 the way) before they are kept; acting is verbs (`expression`, `pose`, `shake_head`) rather than keyframes; every
 moment worth a sound is exported with its time, so the sound is on the motion by construction.
 
-For a cloud request before a scene exists, run `uv run tools/cloud_render.py --providers`. Use the [film comparison](../../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) once a scene exists. Keep all recommended Salad flags, including high priority, worker count and the quoted hourly ceiling. Vast has a separate supervised public trial. Preserve named providers.
+For a cloud request before a scene exists, run `uv run tools/cloud_render.py --providers`. Use the [film comparison](../../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) once a scene exists. Keep all recommended Salad flags, including high priority, worker count and the quoted hourly ceiling. With explicit approval, [wait for Salad stock](../../../docs/projects/gpu-providers/USAGE.md#wait-for-salad-stock) before upload. Vast has a separate supervised public trial. Preserve named providers. For a silent product film, [check the delivered frames and MP4](../../../docs/projects/gpu-providers/USAGE.md#check-a-silent-film).
 
 Four worked examples:
 

@@ -41,3 +41,18 @@ step or bring the prop closer with `fill`.
 
 Method and format: `.claude/skills/blender/SKILL.md`. Setup and timings: `docs/blender.md`. A character film:
 `examples/blender-disk-panic`. Blender clips in a Remotion video: `examples/blender-in-remotion`.
+
+## Public Cycles phone orbit
+
+For a small production exercise copy the spec and its assets into a fresh private working directory. Keep only the `P2_phone` shot, retaining all three stage props. Set `fps` to 24 and `resolution` to `1280x720`. The three-second clip has 72 independent frames. Confirm every asset can be shared, including props outside the camera view.
+
+For a supervised Vast sample copy [the configuration](../gpu-planning/vast-trial.json), set a fresh project name, the current toolkit revision and frames `[1, 36, 72]`. Follow the [trial procedure](../../docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial) with the copied spec. Batch preparation embeds studio screen stills under the spec directory. A screen outside that directory must be copied into the project first. This does not pack movies. Inspect the resulting job manifest before any upload.
+
+Use the same prepared scene for the [film comparison](../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues). The job limits apply to the sample. The blend retains its entire timeline. The film preview should report 72 frames, Cycles, 64 samples and 24 fps.
+
+```sh
+uv run tools/cloud_render.py "$JOB_DIR/scene.blend" --provider auto \
+  --public --independent --machines 1 --budget-usd 0.12
+```
+
+This previews without renting. Review the current offer and preview again with all recommended provider options. Freeze controls and [check the silent film](../../docs/projects/gpu-providers/USAGE.md#check-a-silent-film). Compare the sample using [the separate frame check](../../tools/blender_frame_check.py) and its closed journal. The three sample frames alone cannot establish that the full clip passed.

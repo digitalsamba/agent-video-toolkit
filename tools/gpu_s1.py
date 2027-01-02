@@ -54,14 +54,18 @@ def replay(folder, count, size, workers):
         return todo
 
 
-def compare(reference, candidate, limit):
+def compare_errors(reference, candidate, limit):
     require(reference.mode == candidate.mode == "RGB" and candidate.size == reference.size, "Wrong image format")
     delta = ImageChops.difference(reference, candidate)
     error = max(ImageStat.Stat(delta).mean)
     tile = max(high for low, high in delta.reduce(16).getextrema())
     require(tile <= (24 if limit == 1 else 60), f"Damaged 16 pixel tile ({tile})")
     require(error <= limit, f"Channel mean absolute error {error:.4f} exceeds {limit}")
-    return error
+    return error, tile
+
+
+def compare(reference, candidate, limit):
+    return compare_errors(reference, candidate, limit)[0]
 
 
 def correlation(a, b, rate=8000):
@@ -86,41 +90,43 @@ def audio(path):
     return np.frombuffer(raw, "<f4").astype(float)
 
 
-def check_movie(movie, sound, frames):
+def check_movie(movie, sound, frames, *, count=COUNT, size=SIZE, fps=FPS):
     streams = json.loads(subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_streams", "-of", "json", movie]))["streams"]
-    require(sorted(s["codec_type"] for s in streams) == ["audio", "video"], "Expected audio and video")
+    require(sorted(s["codec_type"] for s in streams) == (["audio", "video"] if sound else ["video"]),
+            "Unexpected film streams")
     video = next(s for s in streams if s["codec_type"] == "video")
-    require([video["width"], video["height"]] == SIZE and video["avg_frame_rate"] == "24/1"
+    require([video["width"], video["height"]] == list(size) and video["avg_frame_rate"] == f"{fps}/1"
             and video["codec_name"] == "h264" and video["pix_fmt"] == "yuv420p", "Wrong film format")
-    require(video["sample_aspect_ratio"] == "1:1" and video["color_range"] == "tv"
-            and video["color_primaries"] == video["color_space"] == "bt709"
-            and video["color_transfer"] in ("bt709", "iec61966-2-1"), "Wrong display metadata")
-    sound_stream = next(s for s in streams if s["codec_type"] == "audio")
-    require(sound_stream["channels"] == 1 and sound_stream["codec_name"] == "aac", "Expected mono AAC")
+    require(video.get("sample_aspect_ratio") == "1:1" and video.get("color_range") == "tv"
+            and video.get("color_primaries") == video.get("color_space") == "bt709"
+            and video.get("color_transfer") in ("bt709", "iec61966-2-1"), "Wrong display metadata")
+    if sound:
+        sound_stream = next(s for s in streams if s["codec_type"] == "audio")
+        require(sound_stream["channels"] == 1 and sound_stream["codec_name"] == "aac", "Expected mono AAC")
     pts = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_frames",
                                    "-show_entries", "frame=pts_time", "-of", "json", movie])
     stamps = json.loads(pts)["frames"]
-    require(len(stamps) == COUNT and all(abs(float(f["pts_time"]) - i / FPS) < .001
+    require(len(stamps) == count and all(abs(float(f["pts_time"]) - i / fps) < .001
                                         for i, f in enumerate(stamps)), "Wrong movie cadence")
     for s in streams:
-        require(abs(float(s["start_time"])) < .001 and abs(float(s["duration"]) - COUNT / FPS) <= 1 / FPS,
+        require(abs(float(s["start_time"])) < .001 and abs(float(s["duration"]) - count / fps) <= 1 / fps,
                 "Unexpected stream timing")
-    coeff = correlation(audio(sound), audio(movie), 44100)
+    coeff = correlation(audio(sound), audio(movie), 44100) if sound else None
     command = ["ffmpeg", "-v", "error", "-xerror", "-i", movie, "-map", "0:v:0", "-fps_mode", "passthrough",
                "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
     worst = 0
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         try:
-            for i in range(1, COUNT + 1):
-                raw = process.stdout.read(3 * SIZE[0] * SIZE[1])
+            for i in range(1, count + 1):
+                raw = process.stdout.read(3 * size[0] * size[1])
                 with Image.open(frames / f"{i:06}.png") as frame:
-                    worst = max(worst, compare(frame, Image.frombytes("RGB", tuple(SIZE), raw), 5))
+                    worst = max(worst, compare(frame, Image.frombytes("RGB", tuple(size), raw), 5))
             require(not process.stdout.read(1) and process.wait() == 0, "Extra frames or decode failure")
         finally:
             if process.poll() is None:
                 process.kill()
-    return dict(audio_correlation=coeff, movie_worst_mae=worst, transfer=video["color_transfer"])
+    return dict(audio_correlation=coeff, movie_worst_mae=worst, transfer=video.get("color_transfer"))
 
 
 def check_sequence(reference, job_path, journal, repeat=None):
