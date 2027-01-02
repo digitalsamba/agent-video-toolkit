@@ -4,7 +4,7 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 ## Next session
 
-S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. No further rentals are approved. For V1, see the [two-key comparison](#two-key-comparison-on-2-january-2027). Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
+S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast retry](#supervised-vast-retry) returned three checked frames. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
 
 | State | Work | Evidence |
 |---|---|---|
@@ -16,7 +16,8 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
 | Warm and email drills passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage and provider expiry remain open |
-| Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
+| Supervised benchmark passed | V1 | Standard launches remain blocked pending independent expiry and storage evidence |
+| Preparation only | V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
 ## Repeat after each change
@@ -140,3 +141,25 @@ The [independent contract lookup](../../../examples/vast-watchdog/README.md#inde
 Synthetic tests cover a lost response, later changes, identity conflicts, renamed resources, duplicate pages and overlapping journal windows. This work corroborates historical ownership and produces a review candidate only. No off-laptop audit credential, automatic adoption or live V1 start was enabled.
 
 The [wider search](../../unreal/discoveries/vast-cache.md#contract-lookup-and-residual-costs-on-2-january-2027) did not establish any all-inclusive maximum. The [provider question](../../../examples/vast-watchdog/README.md#draft-question-for-provider-support) is an unsent draft. Do not resend earlier enquiries. Opus reviewed the code and suggested the independent account check, exclusion of known receipts from unresolved windows, separate handling of other launch keys and stricter market filters.
+
+### Supervised public Vast trial on 2 January 2027
+
+A separately approved supervised experiment allowed one RTX 4090, a 15-minute target and USD 0.50 planned spend with residual risk accepted. The standard Vast launch hold remained in place. The private one-shot benchmark used the public Fireside scene, pinned Blender 5.3 image and frames 49, 181 and 334. The local watchdog shared the laptop's network. Neither Cloudflare nor Healthchecks was armed for this trial.
+
+At 01:14 UTC the refreshed quote was USD 0.408333 per hour with 30 GB disk. The 15-minute scenario with transfer and staging allowances was USD 0.184813. The independent recovery key matched the returned receipt to the creation audit entry and exact inventory label about 1.1 seconds after dispatch. The primary reply was available. This did not test a lost receipt.
+
+No running state or frame was observed. The controller polled inventory every two seconds plus transfer time. Cleanup began during startup and the cleanup exception masked the original trigger. Vast acknowledged deletion about 57 seconds after dispatch. Rate limiting was confirmed during cleanup by HTTP 429 and an exhausted allowance. The controller and local guard competed for reads. After pausing the redundant poller, six inventory reads ten seconds apart alternating keys were empty. Both keys confirmed a single create and delete event for the contract. The initial storage sweep and the sweep after upload-link expiry were empty. At 01:21 the charge entry matched the ID and label and showed zero across compute, disk and transfer. Keep the reservation pending settlement.
+
+For another approved trial use one inventory reader at a time, separate frame polling from status polling, allow time for rate-limit recovery, preserve the original error and never resubmit a create. The toolkit now classifies transient listing failures before rejecting incomplete inventory. A failed read cannot establish absence. Recheck partial, unauthorized and rate-limited responses in the marketplace tests.
+
+### Supervised Vast retry
+
+At 01:23 UTC on 2 January the approved retry used one RTX 4090 at USD 0.381667 per hour. The 15-minute scenario with transfer and staging allowances was USD 0.179448. Both scenarios together came to USD 0.36426 against the USD 0.50 plan. These estimates do not guarantee a billing limit.
+
+The trial controller waited at least 14 seconds between status polls and backed off for 20 seconds on transient errors. It checked object storage separately about every two seconds and allowed only one cleanup process at a time. These timings worked for this run. The shared marketplace code now recognises throttled inventory reads as transient. It still rejects partial results and never repeats a create on HTTP 429.
+
+The second key confirmed the receipt about one second after dispatch. From controller start, the worker was running by 82 seconds, all files arrived by 118 seconds and Vast acknowledged deletion by 129 seconds. Blender 5.3.0 Cycles used OptiX at 1920 × 1080 with 64 samples. Frames 49, 181 and 334 took 8.206, 6.367 and 6.389 seconds respectively. All three passed the CPU comparison with SSIM of 0.999982, 0.999954 and 0.999938 against a minimum of 0.999. The worker reported 34.87 seconds elapsed.
+
+Six inventory checks ten seconds apart alternated between the two keys and found no instances. The standard launch hold remains in place. This run exercised neither lost-receipt recovery nor off-laptop shutdown.
+
+At 01:29 UTC the post-expiry staging sweep was clean. Both keys showed empty inventories and one creation and deletion per contract. The first charge still showed zero. The retry rose from USD 0.008 to USD 0.029 (GPU 0.028, disk 0.001, transfer zero). The quote prorated through deletion acknowledgement was only USD 0.01367. The charge rows gave day boundaries for both timestamps, so the difference remains unexplained. Keep both reservations pending settlement.

@@ -63,6 +63,8 @@ class Marketplace:
                 timeout=(4, 30 if method in ("PUT", "POST") else 10),
                 allow_redirects=False,
             )
+            if response.status_code in (408, 429) or response.status_code >= 500:
+                raise Transient("Marketplace temporarily unavailable")
             if listing and (response.status_code != 200 or response.links.get("next")):
                 raise CatalogError("Incomplete inventory response")
             if missing and response.status_code == 404:
@@ -70,8 +72,6 @@ class Marketplace:
             if (self.provider == "salad" and method == "POST" and path == ""
                     and response.status_code in (400, 401, 403, 404, 422)):
                 raise CreateRejected(f"Salad rejected group creation with HTTP {response.status_code}")
-            if response.status_code in (408, 429) or response.status_code >= 500:
-                raise Transient("Marketplace temporarily unavailable")
             if response.status_code not in (200, 201, 202, 204):
                 raise CatalogError(f"Marketplace {method} returned HTTP {response.status_code}")
             # Salad accepts stop asynchronously. The caller must still check the group.

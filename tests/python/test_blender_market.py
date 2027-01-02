@@ -429,6 +429,42 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual((row["state"], row["handle"]), ("CLOSED", "receipt"))
         self.assertGreater(row["reserved"], 0)
 
+    def test_throttled_create_is_not_resubmitted(self):
+        calls = []
+
+        def limited(method, url, **kwargs):
+            if "/asks/" in url:
+                calls.append(method)
+                return Mock(status_code=429)
+            return self.api(method, url, **kwargs)
+
+        with patch.object(self.vast.session, "request", side_effect=limited), self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        self.assertEqual(calls, ["PUT"])
+
+    def test_rate_limited_inventory_is_transient_not_empty(self):
+        from blender_market import Transient
+
+        for status in (408, 429, 503):
+            with self.subTest(status=status), patch.object(
+                self.session, "request", return_value=Mock(status_code=status)
+            ) as request:
+                with self.assertRaises(Transient):
+                    self.vast.audit_inventory()
+                request.assert_called_once()
+                self.assertEqual(request.call_args.args[0], "GET")
+
+    def test_inventory_still_rejects_partial_or_unauthorized_results(self):
+        from blender_market import Transient
+
+        for status, links in ((206, {}), (403, {}), (200, {"next": "more"})):
+            with self.subTest(status=status), patch.object(
+                self.session, "request", return_value=Mock(status_code=status, links=links)
+            ):
+                with self.assertRaises(CatalogError) as raised:
+                    self.vast.audit_inventory()
+                self.assertNotIsInstance(raised.exception, Transient)
+
     def test_retry_inventory(self):
         from blender_market import Transient
 
