@@ -499,7 +499,7 @@
     },
     "cutdown": {
       "path": "tools/cutdown.py",
-      "description": "Social cut-downs to 9:16 / 1:1 / 4:5, optional highlight segments, subject tracking, a corner logo and burned-in subtitles; FFmpeg for all modes, optional vision extra for --mode track",
+      "description": "Social cut-downs to 16:9 / 9:16 / 1:1 / 4:5, optional highlight segments, subject tracking, a corner logo and burned-in subtitles; FFmpeg for all modes, optional vision extra for --mode track",
       "usage": "uv run tools/cutdown.py --input input.mp4 --platform shorts [--mode blur|crop|pad|track] [--segment START-END[@FOCUS[,FOCUS...]] ...]",
       "status": "beta",
       "category": "utility",
@@ -508,7 +508,8 @@
         "format": [
           "9:16",
           "1:1",
-          "4:5"
+          "4:5",
+          "16:9"
         ],
         "platform": "shorts, reels (9:16, 3 min), tiktok (9:16, 10 min), square (1:1), feed (4:5) - sets the default format and warns past the short-form limit",
         "mode": "blur (fit over a blurred copy, default), crop (fill, cut the sides; --focus 0-1), pad (fit over --pad-color or --brand bgDark); track follows a single face or --box subject, holding position on loss (uv sync --extra vision)",
