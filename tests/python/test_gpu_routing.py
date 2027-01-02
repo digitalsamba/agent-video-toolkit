@@ -100,6 +100,14 @@ class Routing(unittest.TestCase):
         self.assertEqual([doc["frames"] for doc in examples], [list(range(49, 61)), list(range(63, 83))])
         workflow = film.gpu_workflows()["blender"]["vast"]
         self.assertEqual(sequence["repeat_guide"], workflow["repeat_guide"])
+        self.assertEqual(sequence["paired_test"], workflow["paired_test"])
+        self.assertEqual(sequence["repeat_config"], workflow["repeat_config"])
+        self.assertEqual(sequence["paired_test"]["distinct_hosts"], 2)
+        for length in (24, 25, 48):
+            plan = preview(frames=length)
+            self.assertEqual(plan["vast"]["sequence"]["exceeds_tested_length"], length > 24)
+            self.assertFalse(plan["vast"]["eligible"])
+            self.assertIsNone(plan["recommendation"])
         repeat = json.loads((root / workflow["repeat_config"]).read_text())
         self.assertEqual(repeat["frames"], list(range(61, 85)))
         for doc in [*examples, repeat]:

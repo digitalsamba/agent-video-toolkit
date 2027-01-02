@@ -9,7 +9,7 @@ Given a job, the toolkit shows which providers qualify, what each would cost thr
 | Workload | First route to evaluate | Evidence still needed |
 |---|---|---|
 | Finished public Cycles film with independent frames | Compare Salad with local and RunPod. Prefer Salad when it meets the deadline and wins on expected total cost | [Five workers completed 540 frames twice](../../cloud-render.md). Verify recovery under the current command |
-| Short public Cycles range | [Supervised Vast sequence](USAGE.md#short-vast-sequences) after timing an equivalent sample | [One host passed 12 frames and another passed 20](HANDOFF.md#live-repeat-and-shot-change). [Cancellation and replacement passed](HANDOFF.md#live-cancellation-and-distinct-replacement). Before promotion, verify the same full range on two recorded distinct hosts and test longer material |
+| Short public Cycles range | [Supervised Vast sequence](USAGE.md#short-vast-sequences) after timing an equivalent sample | [Two distinct hosts passed the same 24 frames](HANDOFF.md#paired-vast-runs). [Cancellation and replacement passed](HANDOFF.md#live-cancellation-and-distinct-replacement). Keep Vast supervised and outside automatic selection. Test a different scene and longer material before extending coverage |
 | Private Blender scene | Local or approved RunPod Secure | Keep private assets off marketplace workers |
 | EEVEE | Local or RunPod | Test Vast hardware graphics and an actual EEVEE frame. The current Salad path falls back to CPU |
 | Repeated Blender edits | Local or RunPod session | Test a warm Vast session with a public scene, several edits and reconnect |

@@ -364,3 +364,18 @@ At 07:48 UTC the expiry sweeps had verified 24 and 40 temporary slots absent wit
 ## Salad allocation timeout
 
 2 January 2027. The [revised headless Vulkan probe](../../unreal/discoveries/salad-vulkan.md#live-allocation-timeout) used the third and last approved attempt. There were no probe records. The project was empty after deletion. Earlier hardware failures still rule out an Unreal recommendation. The two Vast holds plus the USD 0.20 Salad allowance totalled USD 0.699704 within the USD 0.80 plan. Provisional Vast charges plus a full elapsed-time estimate for Salad were about USD 0.177. Final billing may differ.
+
+## Paired Vast runs
+
+2 January 2027, controller revision `3ff63b24`. The two [supervised public Disk Panic trials](../../blender/discoveries/marketplace-qualification.md#live-paired-sequence) passed all 24 frames each. Each allowed 180 seconds for provisioning, 360 for rendering and 60 for closure. Both completed without retries within the 600 second worker limit.
+
+| Run | Driver | USD per hour | USD held | Before first lease | Sequence with transfers | Mean per frame | Slowest lease | After last frame | Controller total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 580.196.07 | 0.475000 | 0.235073 | 44.143 s | 234.960 s | 9.790 s | 10.626 s | 51.795 s | 331.9 s |
+| Second | 620.73.04 | 0.446667 | 0.268667 | 58.668 s | 274.080 s | 11.420 s | 12.787 s | 51.832 s | 385.6 s |
+
+The cheaper hourly offer took about 54 seconds longer through closure. Do not rank hosts by hourly price alone. These two observations cannot isolate a driver effect. The combined hold was USD 0.503740 within the USD 0.60 plan. Both inventory views were empty after each closure. The independent audit matched both dispatch tags and deletions.
+
+At 12:47 UTC the expiry sweeps confirmed all 96 temporary slots absent with zero pending. Only the two public input cache entries remained. Both account views were still empty. Provisional charges increased from USD 0.041 and USD 0.040 at closure to USD 0.068 and USD 0.056, including USD 0.001 disk each and zero posted transfer. The combined USD 0.124 is a provider snapshot. It differs from multiplying quoted hourly prices by controller wall time. Check the settled statement before using these figures for cost comparisons.
+
+The regression suite ran 626 tests with two skips. The offline agent catalogue includes the measured sequence times. The film preview flags requests over 24 frames while keeping Vast outside automatic selection.

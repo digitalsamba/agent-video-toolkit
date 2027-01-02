@@ -61,7 +61,7 @@ uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
 
 ## Short Vast sequences
 
-The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. The [live repeat and shot change](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) passed for 12 and 20 frames. Ranges of 21 through 48 frames remain untested. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
+The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. The [live repeat and shot change](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) passed for 12 and 20 frames. The [24-frame range](../../blender/discoveries/marketplace-qualification.md#live-paired-sequence) passed on two distinct hosts. Ranges of 25 through 48 frames remain untested. The film preview flags longer ranges with `exceeds_tested_length`. A false value only compares lengths. It cannot establish that the scene, hardware or timing matches. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
 
 ```sh
 uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
@@ -101,7 +101,7 @@ uv run tools/blender_render.py batch assemble scratch/seq-job/job.json \
 
 ## Compare two complete Vast runs
 
-Use the [24-frame Disk Panic configuration](../../../examples/gpu-planning/vast-repeat.json) for frames 61 through 84. This is one second at 24 fps with the shot change at 73. The plan allows 180 seconds for startup, 360 for rendering at 15 seconds per frame and 60 for closure. A slow startup can consume the attempt. Each worker has a USD 0.30 allowance within a USD 0.60 plan. Holds cannot cap a bill. Check [the qualification record](../../blender/discoveries/marketplace-qualification.md#paired-sequence-checks) before quoting.
+Use the [24-frame Disk Panic configuration](../../../examples/gpu-planning/vast-repeat.json) for frames 61 through 84. This is one second at 24 fps with the shot change at 73. The plan allows 180 seconds for startup, 360 for rendering at 15 seconds per frame and 60 for closure. A slow startup can consume the attempt. Each worker has a USD 0.30 allowance within a USD 0.60 plan. Holds cannot cap a bill. Check [the qualification record](../../blender/discoveries/marketplace-qualification.md#live-paired-sequence) before quoting.
 
 For the first preview use `--pin-host` to require a known listing, machine and host even without a previous placement. Check `host_pinned`. The start rechecks the saved placement. A pinned offer does not prove which hardware the provider assigned. During each supervised run verify the live instance and its placement independently.
 
