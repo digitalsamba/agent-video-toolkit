@@ -636,7 +636,7 @@ def _check_reservation(db, row, handle=None):
 @contextmanager
 def allocation(
     api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
-    alternates=(), wave=None, require_work=False, checkpoint=None,
+    alternates=(), wave=None, require_work=False, checkpoint=None, cancel_check=None,
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
@@ -657,6 +657,8 @@ def allocation(
     ):
         raise ValueError("Unapproved marketplace job")
     def check_peer():
+        if cancel_check is not None:
+            cancel_check()
         if stop is not None and stop.is_set():
             raise InterruptedError("Paired startup stopped")
 

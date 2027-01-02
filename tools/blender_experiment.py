@@ -108,7 +108,9 @@ def experiment(folder, config, mode, repeats, *, review=None, change=None):
                 row.update(result["images"][0])
                 row["request_s"] = time.monotonic() - t
                 times.append(row["request_s"])
-                if state["cloud"] != "local" and not row["gpu_contexts"]:
+                if state["cloud"] == "vast" and not row.get("peak_sm"):
+                    report["warnings"].append("No positive GPU activity sampled for this Blender process")
+                elif state["cloud"] != "local" and not row["gpu_contexts"]:
                     report["warnings"].append("No Blender GPU context observed. Acceleration unverified")
                 if row["retries"] or row["pid"] != report["session"]["worker"]["pid"]:
                     report["warnings"].append("Worker changed. Repeat before comparing warm times")

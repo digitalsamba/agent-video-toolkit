@@ -3,7 +3,7 @@
 **To draw a finished film on a rented card, use [one command](cloud-render.md).** This page is about the live session: one
 scene held open, here or on a rented machine, while you try poses, lenses and light. It also describes the older batch system.
 
-Experimental. A cloud account is optional. Paid commands include `blender_session.py start --cloud runpod`
+Experimental. A cloud account is optional. [Vast sessions](projects/gpu-providers/USAGE.md#interactive-vast-cycles) show a quote without renting and require explicit spend approval, supervision and a matching digest to rent. Paid commands include `blender_session.py start --cloud runpod`
 with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-start` and the digest of a preview you approved.
 
 ## Which path for a slow render
@@ -15,15 +15,16 @@ with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-s
 | Cycles frames that must resume after a stop | [Local batch](projects/cloud-rendering/QUICKSTART.md), `blender_render.py batch`. Cycles on four CPU threads, so it is slow | Checked frames, then a film with sound |
 | Private, and too slow here | [One RunPod Secure Pod over SSH](#runpod-rehearsal-and-limits), `blender_session.py start --cloud runpod` | PNG files copied back. You join them and add the sound |
 | Finished public Cycles film with independent frames | [Film command](cloud-render.md), `render --cloud salad --public`, up to ten machines | Checked movie |
+| Supervised public Cycles edits | [Interactive Vast preview](projects/gpu-providers/USAGE.md#interactive-vast-cycles), `blender_session.py start --cloud vast` with a prepared job | A pinned RTX 4090 session for approved frames, with client reconnect and checkpoints |
 | Supervised Vast qualification | [Trial command](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial), `batch vast`. Only a separately approved supervised start can spend money | One to three public Cycles or [EEVEE](projects/gpu-providers/USAGE.md#supervised-vast-eevee) samples or a [short sequence](projects/gpu-providers/USAGE.md#short-vast-sequences) |
 | Older supervised batch, public Cycles with independent frames | [One supervised marketplace worker](projects/cloud-rendering/OPERATIONS.md#submit-one-supervised-public-worker), `batch submit`, on SaladCloud. Someone stays with it to the end. Vast previews remain available. The [separate Vast command](projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command) returned three checked frames. Ordinary `batch submit` still blocks Vast starts. Unattended use is deferred | Checked frames, then a film |
 
 [SaladCloud for Blender renders](salad.md) has the price, the setup and what it cannot do. Marketplace hosts can read your files, so send no private scene there. For a few frames a rented GPU often loses to
 your own machine once startup is counted. Compare [whole sessions](blender/benchmarks/workloads.md) first.
 
-**Sessions and batches render Cycles only.** A spec defaults to EEVEE, so its colours, glow and shadows will differ. EEVEE does run on a
+**Interactive sessions use Cycles.** Supervised public Vast batches also accept EEVEE. A spec defaults to EEVEE, so its colours, glow and shadows will differ. EEVEE does run on a
 RunPod card, and [the one command](cloud-render.md) uses it.
-A session switches the scene to Cycles without asking. Batch refuses a scene that is not set to Cycles.
+Local and RunPod sessions switch the scene to Cycles. Vast sessions require a prepared Cycles job.
 Compile for Cycles and look at the stills before you pay:
 
 ```bash
@@ -31,7 +32,7 @@ uv run tools/blender_render.py check path/to/spec.json --engine cycles
 ```
 
 **`check` never saves the scene at delivery size.** It scales the long side to 960 pixels, even with `--res`, so a 1080p film
-is saved as 960x540. The `production` mode of a session renders the size in the file, so it would return 960x540 frames and
+is saved as 960x540. The `production` mode of a local or RunPod session renders the size in the file, so it would return 960x540 frames and
 charge you for them. Set the size in a copy first, in the spec's own shape (`1080, 1920` for a vertical film), and start the session from it:
 
 ```bash
@@ -149,7 +150,7 @@ uv run tools/blender_session.py stop
 ```
 
 * Both tools use JSON. Set `--session NAME` before the subcommand for independent runs. Keep the controller in the foreground. Local transport uses a private directory, advisory locks, atomic rename and a single writer. No listening port. Requires Python 3.10+ and local Blender even for remote preflight. Use a local filesystem. On Windows, use a private checkout with access limited to your account. The controller uses byte locks there and reports peak memory as unavailable. Windows execution still needs verification. The shell examples use Bash.
-* Status shows the current frame during work, worker PID, startup, peak RSS, controls, revision and accepted edits. A dead worker restarts, checking the manifest first. Automatic recovery and explicit restart both end the session if the Blender version, build or configured device changes. A broken pipe gets one render retry. A dead controller leaves an orphaned status. Restart and restore a named version. With a live controller, `restore NAME --restart` verifies the checkpoint, restarts Blender on the same host and loads the edits. A startup failure ends the session. Ordinary restore leaves the process warm. Keep source and dependency files unchanged. Results and logs are under scratch/blender-sessions/NAME. Copy selected work to the private project before clearing scratch.
+* Status shows the current frame during work, worker PID, startup, peak RSS, controls, revision and accepted edits. Vast sessions have no automatic retry or restart. The following restart rules apply to local and RunPod sessions. A dead worker restarts, checking the manifest first. Automatic recovery and explicit restart both end the session if the Blender version, build or configured device changes. A broken pipe gets one render retry. A dead controller leaves an orphaned status. Restart and restore a named version. With a live controller, `restore NAME --restart` verifies the checkpoint, restarts Blender on the same host and loads the edits. A startup failure ends the session. Ordinary restore leaves the process warm. Keep source and dependency files unchanged. Results and logs are under scratch/blender-sessions/NAME. Copy selected work to the private project before clearing scratch.
 * A successful render keeps the merged edit map. `--base` starts from empty. Each frame evaluates animation and applies that map temporarily. A range is inclusive, at most 1000 frames. Request fewer frames to subsample. A failure keeps earlier accepted edits. Stop when ready. Use `cancel` during work to end the whole session, checking between provisioning calls or while waiting for Blender. A blocked call can delay cleanup. Wait for closed and check receipts.
 * Keys are Blender object names followed by a dot and a field. Euler turn, pitch and roll offset local Z, X and Y in degrees. x, y and z offset translation in scene units. lens is absolute mm, energy is a light's native value, roughness targets the first Principled node of the active material and shape:Smile targets an existing shape key. Shared data users also change. Drivers, constraints, linked sockets and keyframes can mask changes. Use trusted scenes and verify visually.
 * The four diagnostic widths preserve aspect ratio and use 2, 4, 12 and 32 Cycles samples with denoising, adaptive sampling and motion blur off. For a matched denoising comparison, `review-raw` keeps the review settings and disables Cycles denoising. Production keeps the file's dimensions, percentage and Cycles quality settings. A check usually saved a reduced scene, so prepare a full size source for 1080p or 4K. All profiles use Cycles, PNG and persistent data. They leave texture, subdivision and simulation settings alone to preserve silhouettes and contact. EEVEE remains available through the existing renderer. Workbench and headless EEVEE need separate device tests.

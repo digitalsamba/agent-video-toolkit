@@ -106,6 +106,16 @@ class Routing(unittest.TestCase):
         self.assertEqual(workflow["kitchen_test"]["outcome"], "sample_passed")
         self.assertEqual(workflow["kitchen_test"]["slowest_lease_rounded_up_s"], 14)
         self.assertEqual(workflow["kitchen_test"]["range_preview_s_per_frame"], 15)
+        interactive = workflow["interactive"]
+        self.assertIn("--cloud vast --public --vast-job", interactive["preview"])
+        self.assertNotIn("--authorize-spend", interactive["preview"])
+        page, anchor = interactive["guide"].split("#")
+        self.assertIn("## " + anchor.replace("-", " "), (root / page).read_text().lower())
+        self.assertEqual(interactive["verified_draws"], 5)
+        self.assertTrue(interactive["gpu_activity_observed"] and interactive["client_reconnected"])
+        self.assertFalse(interactive["production_verified"])
+        page, anchor = interactive["evidence"].split("#")
+        self.assertIn("## " + anchor.replace("-", " "), (root / page).read_text().lower())
         warm = workflow["warm_test"]
         self.assertTrue(warm["client_reconnected"] and warm["baseline_restored"])
         self.assertFalse(warm["acceleration_verified"] or warm["production_verified"])

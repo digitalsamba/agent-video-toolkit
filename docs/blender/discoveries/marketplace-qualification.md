@@ -141,4 +141,22 @@ The local editing client exited after dispatching the middle edit. A new process
 
 All five images matched the local CPU controls within tolerance. The worst channel mean error was 0.005232 or less and the worst rounded tile error was 1. Each edit changed the view. Decoded pixels after restoration matched the original exactly.
 
-**Acceleration remains unverified.** Independent placement and the Blender startup check confirmed the RTX 4090 and CUDA configuration. None of the five post-render checks returned a Blender compute context. The original check returned the same empty result for a missing tool, a failed query or no visible Blender row. It cannot distinguish these causes or establish CPU fallback. A subsequent change samples process activity during the request and separates missing observations from zero percent activity. Only offline tests cover that change. Keep local or RunPod sessions for ordinary edits.
+**Acceleration remains unverified.** Independent placement and the Blender startup check confirmed the RTX 4090 and CUDA configuration. None of the five post-render checks returned a Blender compute context. The original check returned the same empty result for a missing tool, a failed query or no visible Blender row. It cannot distinguish these causes or establish CPU fallback. A subsequent change samples process activity during the request and separates missing observations from zero percent activity. The [integrated session](#interactive-vast-session) subsequently tested that monitor live.
+
+## Interactive Vast session
+
+On 2 January 2027 the normal [session command](../../projects/gpu-providers/USAGE.md#interactive-vast-cycles) kept one Blender 5.3.0 process open on one verified Vast RTX 4090. A separate inventory read matched the selected machine and host. The controller became ready in 22.25 seconds. We used the public kitchen scene, Cycles frame 443, 1280 × 720, 12 samples and seed 0.
+
+| Lens | Render seconds | Request seconds | Peak Blender SM | Peak card SM |
+| --- | ---: | ---: | ---: | ---: |
+| 50 mm baseline | 3.825 | 7.359 | 15% | 19% |
+| 35 mm | 3.749 | 7.714 | 15% | 0% |
+| 43 mm with reconnect | 3.740 | 7.294 | 22% | 27% |
+| 65 mm | 3.737 | 7.303 | 26% | 0% |
+| 50 mm restored | 3.725 | 7.258 | 15% | 3% |
+
+Request times include polling, transfers and PNG checks. The client exited after submitting the 43 mm edit. A second client fetched its reply once. The five ordinals were consecutive. The controller and worker stayed online throughout.
+
+All five requests reported a Blender compute context and positive streaming multiprocessor activity from the matching process ID and name in NVIDIA pmon. Whole-card dmon uses different sampling windows and recorded zero twice. These are worker reports during requests. They establish observed GPU activity for this test without measuring CPU speedup or individual kernels.
+
+The local session reproduced the frozen references exactly. Across the five remote images the largest channel mean error was 0.008655 or less and the worst rounded tile error was 1, within limits of 1 and 24. After checkpoint restoration 55 of 921,600 pixels differed from the remote baseline by at most one channel level. This qualifies supervised public previews on the tested path. Private jobs, unattended sessions and recovery after controller loss remain outside scope.

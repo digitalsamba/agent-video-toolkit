@@ -219,7 +219,7 @@ def _prior_run(path, job):
 
 
 def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None,
-          replace_run=None, avoid_run=None, pin_host=False, clock=time.time, sleep=time.sleep):
+          replace_run=None, avoid_run=None, pin_host=False, clock=time.time, sleep=time.sleep, session=None):
     from file_transfer import get_r2_client
     consumed = False
     closed_failure = False
@@ -228,7 +228,11 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
         job = RenderJob(job_path.read_text())
         opts = validate(job)
         doc = job.to_dict()
-        sequence = sequence_plan(doc, frame_seconds)
+        if session is not None:
+            require(not (frame_seconds or cancel_after or replace_run or avoid_run), "Unexpected session options")
+            session_scope = session.scope(job, job_path, folder=Path(run).resolve())
+            pin_host = True
+        sequence = None if session is not None else sequence_plan(doc, frame_seconds)
         if cancel_after is not None:
             require(type(cancel_after) is int and sequence and 0 < cancel_after < len(doc["frames"])
                     and replace_run is None, "Cancel within a new sequence before its last frame")
@@ -298,6 +302,8 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 record = proof(job, folder, config, owner, chosen, hold,
                                saved["tag"] if saved else secrets.token_hex(16),
                                saved["expires"] if saved else int(clock()) + 600)
+                if session is not None:
+                    record.update(version="vast-interactive-1", session=session_scope)
                 if sequence:
                     record.update(version="vast-sequence-1", sequence=sequence)
                 if placements is not None:
@@ -313,7 +319,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                     _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
                                                               bucket_name=config["bucket_name"]))
                     # Informational only. The approval already binds the job and sequence timing.
-                    timing = {}
+                    timing = {} if session is None else dict(session=session_scope)
                     if sequence:
                         remaining = opts["max_seconds"] - opts["provision_seconds"] - sequence["projected_render_seconds"]
                         timing = dict(planned_closure_seconds=remaining,
@@ -346,14 +352,35 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                     consent = Approval(key, job.picture_hash, "vast", "ANY", opts["budget_usd"],
                                        end.strftime("%Y-%m-%dT%H:%M:%SZ"))
                     try:
-                        _run_one(_Trial(api, record, clock), _TrialBudget(db), consent, job,
-                                 chosen, limits, channel, sleep, None)
-                    except (Exception, KeyboardInterrupt):
-                        closed_failure = db.fail_closed_trial(key)
+                        client_api = _Trial(api, record, clock)
+                        budget = _TrialBudget(db)
+                        if session is None:
+                            _run_one(client_api, budget, consent, job, chosen, limits, channel, sleep, None)
+                        else:
+                            from blender_market import allocation
+
+                            channel.recover(dispatch=True)
+                            with allocation(client_api, budget, consent, job, chosen, limits, channel,
+                                            sleep=sleep, cancel_check=session.check_cancel) as live:
+                                session.interact(live, record["hourly"])
+                            require(db.db.execute("SELECT state FROM workers").fetchone()[0] == "CLOSED",
+                                    "Session closure unconfirmed")
+                            db.cancel(key)  # Reservation only. Interactive previews never finish batch frames.
+                    except BaseException:
+                        if session is None:
+                            closed_failure = db.fail_closed_trial(key)
+                        else:
+                            db.cancel(key)
+                            closed_failure = db.db.execute(
+                                "SELECT count(*) FROM workers WHERE state='CLOSED' AND handle IS NOT NULL"
+                            ).fetchone()[0] == 1
                         raise
                     if db.row(key)["state"] == "COMPLETED":
                         channel.queue.outputs.sequence(db, folder / "frames")
                     result = report(db, key)
+                    if session is not None:
+                        result.update(session_closed=True, session_images=session.count,
+                                      reservation_state=result["state"], state="CLOSED")
                     result.update(preview=False, pending_storage_buckets=len(db.outstanding_buckets(key)))
                     return result
     except (Exception, KeyboardInterrupt) as error:

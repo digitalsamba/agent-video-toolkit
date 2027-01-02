@@ -125,6 +125,8 @@ For Blender cloud planning before a scene exists, run `uv run tools/cloud_render
 
 For a run of pose, camera or light alternatives read [Blender studio](docs/blender-cloud-studio.md) first.
 Use a checked blend locally unless the director explicitly approves a quoted cloud budget and asset upload.
+For supervised public Cycles edits, [preview a Vast session](docs/projects/gpu-providers/USAGE.md#interactive-vast-cycles)
+with `blender_session.py start --cloud vast --public --vast-job JOB`. Check Blender process activity and confirm deletion.
 For delegated refinement agree on a visible goal and limits, reserve each take, inspect it and record a decision
 using the [review loop](docs/blender/performance-review.md). Stop at the first limit or acceptance.
 Finish by recording evidence and failed attempts on the relevant Blender page or in docs/blender/discoveries/.

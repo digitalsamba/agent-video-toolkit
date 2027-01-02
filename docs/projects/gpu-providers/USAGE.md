@@ -322,4 +322,34 @@ The [first integrated run](../../blender/discoveries/marketplace-qualification.m
 
 Use the [cancellation procedure](#supervised-cancellation-drill) on a fresh public EEVEE job. The kitchen drill uses 430 through 455 and `--frame-seconds 12 --cancel-after 13`. Check for 13 valid frames through 442, no open workers and 13 reported graphics backends. Verify the first placement and deletion. Check the partial export against the frozen images before continuing. Only the close-up frames 443 through 455 belong in the new job. Use `--frame-seconds 12 --replace-run FIRST_RUN` for the separate preview. Confirm a different host and machine. Check the two closed journals together and require 26 unique matching frames.
 
-For a separate [warm Cycles rehearsal](../../../examples/blender-studio/README.md#rehearse-a-warm-kitchen-session), keep preview edits out of finished frame collections. Time a first draw, three distinct edits and restoration on one process. The [live warm drill](../../blender/discoveries/marketplace-qualification.md#live-warm-cycles) recovered a client request. Acceleration remains unverified. Keep ordinary iterative sessions on local Blender or RunPod.
+For a separate [warm Cycles rehearsal](../../../examples/blender-studio/README.md#rehearse-a-warm-kitchen-session), keep preview edits out of finished frame collections. Time a first draw, three distinct edits and restoration on one process. The [live warm drill](../../blender/discoveries/marketplace-qualification.md#live-warm-cycles) recovered a client request. That rehearsal did not establish GPU activity. The [integrated session](../../blender/discoveries/marketplace-qualification.md#interactive-vast-session) later recorded positive Blender GPU activity on five draws.
+
+## Interactive Vast Cycles
+
+Use `tools/blender_session.py` for explicitly requested, supervised public Cycles edits. Local and RunPod remain the ordinary session routes. The separate [Vast account, approval and cleanup rules](#supervised-vast-cycles-trial) apply. The session uses the approved job for input identity, camera mapping, allowed frame numbers, GPU, price ceiling, duration and budget. Its previews never complete batch frames.
+
+Prepare a fresh opaque 8-bit Cycles job at full scale, with a public Vast configuration and a verified RTX 4090. For the kitchen example use the [three-frame sample](../../../examples/blender-studio/README.md#measure-a-harder-cycles-sequence). Set `JOB` to the prepared sample JSON and `SCENE` to its exact blend. Review the manifest and confirm that all assets, object names and edits may be shared. Use a fresh session name per rental. This example assumes a 600 second job.
+
+```sh
+uv run tools/blender_session.py --session kitchen-edit start "$SCENE" \
+  --cloud vast --public --vast-job "$JOB" --max-seconds 600 --idle-timeout 90
+```
+
+This command previews without uploading or renting. Inspect the quote, approved frames and limits. Only after explicit approval repeat the identical command with `--authorize-spend --supervised --approve-start DIGEST`. Session and batch digests are distinct. A submitted job is single use. Keep the controller running in the foreground. In another terminal wait for `ready`, then send edits.
+
+```sh
+uv run tools/blender_session.py --session kitchen-edit status
+uv run tools/blender_session.py --session kitchen-edit checkpoint original
+uv run tools/blender_session.py --session kitchen-edit render --frame 443 --mode preview \
+  --seed 0 --edits '{"T6_sip.lens":43}' --detach
+uv run tools/blender_session.py --session kitchen-edit result "$RUN" "$REQUEST_ID"
+uv run tools/blender_session.py --session kitchen-edit restore original
+uv run tools/blender_session.py --session kitchen-edit render --frame 443 --mode preview --seed 0
+uv run tools/blender_session.py --session kitchen-edit stop
+```
+
+Use the `run` and `request_id` returned by `--detach`. A new local client can collect that reply once without resubmitting. This requires the original controller during rendering. Checkpoints store edits for the same scene revision. Restore without `--restart`. Use `stop` when ready. `cancel` interrupts active work and ends the entire session. Both request rental deletion. Continuing requires a fresh job and approval. The session supports inspect, draft, preview, review and review-raw, up to 48 draws and 16 MiB per PNG. Production output stays on the batch route.
+
+Review `peak_sm` for activity attributed to the matching Blender process and `card_sm` for whole-card activity. A missing value means no usable reading. Zero means no activity observed in the sampled window. A busy card alone cannot attribute the work to Blender. These are worker reports. Check the actual placement separately.
+
+After stop or interruption verify the exact instance deletion and inventory. Use the job ID and the [transfer cleanup procedure](#supervised-vast-cycles-trial) with `state.sqlite` and `scope.json` under `scratch/blender-sessions/kitchen-edit/vast/`. A closed local server alone cannot confirm deletion. A successful summary reports `state=CLOSED` and the number of previews in `session_images`. The same summary reports `reservation_state=CANCELLED` because preview images stay outside the batch. Check the session summary and verified PNGs separately.

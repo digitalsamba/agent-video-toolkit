@@ -44,36 +44,56 @@ def compute_sample(output, pid):
     return ("pid_mismatch" if blender else "no_blender"), None
 
 
+def card_peak(output):
+    """dmon -s u columns start with GPU index, SM percentage, memory percentage."""
+    values = []
+    for line in output.splitlines():
+        fields = line.split()
+        if (len(fields) >= 3 and fields[0] == "0" and fields[1].isascii() and fields[1].isdigit()
+                and len(fields[1]) <= 3 and int(fields[1]) <= 100):
+            values.append(int(fields[1]))
+    return max(values, default=None)
+
+
 @contextmanager
-def warm_monitor(pid, env):
-    """Sample at the start of a warm request. A probe failure must not discard the draw."""
-    evidence = dict(monitor="unavailable", observation="unavailable", peak_sm=None)
+def _monitor(command, env):
+    sample = {}
     try:
         monitor = subprocess.Popen(
-            ["nvidia-smi", "pmon", "-s", "u", "-c", "3"], env=env,
+            ["nvidia-smi", command, "-s", "u", "-c", "3"], env=env,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, errors="replace",
         )
     except OSError:
-        yield evidence
+        yield sample
         return
     try:
-        yield evidence
+        yield sample
     finally:
         try:
             try:
                 output, _ = monitor.communicate(timeout=0.25)
-                status = "complete" if monitor.returncode == 0 else "unavailable"
+                if monitor.returncode == 0:
+                    sample.update(status="complete", output=output)
             except subprocess.TimeoutExpired:
                 monitor.kill()
                 output, _ = monitor.communicate(timeout=2)
-                status = "partial"
-            if status != "unavailable":
-                reason, peak = compute_sample(output, pid)
-                evidence.update(monitor=status, observation=reason, peak_sm=peak)
+                sample.update(status="partial", output=output)
         except (OSError, subprocess.TimeoutExpired):
-            # Leave any still-exiting child to the subprocess reaper.
             pass
+
+
+@contextmanager
+def warm_monitor(pid, env, *, card=False):
+    """Only store a percentage for Blender with matching PID. Card activity is separate."""
+    evidence = dict(monitor="unavailable", observation="unavailable", peak_sm=None)
+    with _monitor("pmon", env) as process, (_monitor("dmon", env) if card else nullcontext()) as device:
+        yield evidence
+    if process:
+        reason, peak = compute_sample(process["output"], pid)
+        evidence.update(monitor=process["status"], observation=reason, peak_sm=peak)
+    if card:
+        evidence["card_sm"] = card_peak(device["output"]) if device else None
 
 
 def warm_evidence(info, result, session, ordinal):
@@ -227,8 +247,16 @@ def run(*, single_deadline=None):
                     task = wait_for(lambda m, sent=previous: m.get("request") and m["token"] != sent)
                     previous = task["token"]
                     stage = "render"
+                    studio = task.get("studio")
+                    if studio == "hello":
+                        hello = dict(token=previous, session=session, pid=info["pid"], device=info["device"],
+                                     build=info["build"], blender=info["blender"])
+                        upload(task["reply"], json.dumps(hello).encode().ljust(512), deadline, connect=connect)
+                        continue
                     probe = task.get("warm_probe")
-                    with warm_monitor(info["pid"], env) if probe else nullcontext() as activity:
+                    monitor = warm_monitor(info["pid"], env, card=True) if studio else (
+                        warm_monitor(info["pid"], env) if probe else nullcontext())
+                    with monitor as activity:
                         process.stdin.write(json.dumps(task["request"]).encode() + b"\n")
                         process.stdin.flush()
                         result = receive()
@@ -239,6 +267,15 @@ def run(*, single_deadline=None):
                         "sha": hashlib.sha256(data).hexdigest(),
                         "size": len(data),
                     }
+                    if studio:
+                        stage = "device"
+                        if (result["pid"] != info["pid"] or result["engine"] != "CYCLES"
+                                or result["camera"] != task["camera"]):
+                            raise ValueError("Unexpected session output")
+                        meta.update(session=session, ordinal=ordinal, pid=result["pid"],
+                                    render_s=round(result["render_s"], 4), peak_mib=result["peak_mib"],
+                                    samples=result["samples"], resolution=result["resolution"],
+                                    context=bool(result.get("gpu_contexts")), **activity)
                     if probe:
                         stage = "device"
                         meta["warm"] = {**warm_evidence(info, result, session, ordinal), **activity}

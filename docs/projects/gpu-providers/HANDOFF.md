@@ -4,6 +4,8 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 ## Next session
 
+For supervised public Cycles previews use the [interactive session guide](USAGE.md#interactive-vast-cycles) and check [the live result](#interactive-vast-cycles-on-2-january-2027).
+
 Start with [the live comparison](USAGE.md#compare-live-catalogues). For public independent Cycles frames check high priority Salad stock and the Vast trial screen. Use [the latest routing checks](#agent-routing-and-frame-recovery) before assuming a provider can accept work.
 
 S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast sequence](#live-short-sequence) and [live replacement drill](#live-cancellation-and-distinct-replacement) delivered twelve checked frames each. Keep using the separate supervised command. The first [public Vulkan probe](../../unreal/discoveries/vast-vulkan.md) fell back to CPU. The corrected probe passed on two different hosts. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before enabling general launches. Keep ordinary Vast starts disabled. The separate [supervised Cycles trial](USAGE.md#supervised-vast-cycles-trial) needs its own approval.
@@ -21,7 +23,8 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Supervised benchmark passed | V1 | Standard launches remain blocked pending independent expiry and storage evidence |
 | Supervised handoff passed | V2 | [Four frames before cancellation and eight on a replacement host](#live-cancellation-and-distinct-replacement). No general film promotion |
 | One hardware pass | U1 | [Vast returned two matching native draws](../../unreal/discoveries/vast-vulkan.md). Repeat the corrected configuration on a different host. Keep both marketplaces out of editor selection |
-| Preparation only | V3, U2 | Historical holds remain in place |
+| Supervised previews passed | V3 | [EEVEE frame replacement](#eevee-replacement-and-warm-cycles-session) and [interactive Cycles](#interactive-vast-cycles-on-2-january-2027) on public inputs |
+| Preparation only | U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
 ## Repeat after each change
@@ -43,7 +46,7 @@ PYTHONPATH=tests/python uv run --offline --frozen python -m unittest \
   test_unreal test_unreal_cloud test_unreal_salad test_unreal_graphics test_unreal_recovery \
   test_blender_budget test_blender_audit test_blender_durable_recovery test_blender_recovery_host \
   test_gpu_plan test_gpu_routing test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
-  test_blender_release test_blender_session test_unreal_dialogue_cloud test_unreal_pair \
+  test_blender_release test_blender_session test_blender_vast_session test_unreal_dialogue_cloud test_unreal_pair \
   test_unreal_reference test_unreal_warm
 uv run --offline --frozen tools/copy_lint.py docs/projects/gpu-providers/*.md
 ```
@@ -430,6 +433,14 @@ After expiry both inventory views remained empty. The dispatch and deletion reco
 | EEVEE replacement | 0.475000 | 0.235073 | 123.017 | Frames 443 to 455 on Vulkan on a distinct host |
 | [Warm Cycles](../../blender/discoveries/marketplace-qualification.md#live-warm-cycles) | 0.570000 | 0.251219 | 124.711 | Five checked views, three edits, client reconnect and exact restoration. GPU activity unverified |
 
-The combined planned hold was USD 0.713696. The EEVEE procedure requires an explicit replacement decision and a new preview. The warm diagnostic used a separate controller harness and a fixed set of public requests. It does not enable general Vast sessions. No additional rental tested the new process activity monitor.
+The combined planned hold was USD 0.713696. The EEVEE procedure requires an explicit replacement decision and a new preview. The warm diagnostic used a separate controller harness and a fixed set of public requests. It does not enable general Vast sessions. The process activity monitor remained untested on a rental at that point.
 
 Both account views were empty after each rental and again after expiry. Each dispatch tag and deletion matched the receipt. All 62 temporary upload slots were verified absent. Only the two public input blends remained cached in the project prefix. Provisional charges in trial order were USD 0.022, 0.042 and 0.018, totalling USD 0.082. Settlement may change these amounts. The final regression suite ran 743 tests with two skips.
+
+## Interactive Vast Cycles on 2 January 2027
+
+Starting from `03c4ba0b`, the [normal Blender session command](USAGE.md#interactive-vast-cycles) passed one approved public kitchen test. The RTX 4090 cost USD 0.498889 per hour with a planned hold of USD 0.227404 under a USD 0.30 plan. The worker journal recorded 107.639 seconds. [All five images](../../blender/discoveries/marketplace-qualification.md#interactive-vast-session) passed the frozen reference limits and reported positive GPU activity for the same Blender process. A second client collected the middle lens edit once. The restored baseline differed slightly within tolerance.
+
+Opus reviewed the controller and public patch. Local tests cover cancellation before reservation and during rendering, interrupted shutdown, invalid PNGs and one-time reply collection. A cancelled draw ends the rental. No retry or automatic routing is enabled. Keep the controller online and verify receipts after each session.
+
+After expiry both account views were empty. The dispatch tag and deletion matched the receipt. All 11 temporary upload slots were verified absent. Only the two public input blends remained cached. Vast showed USD 0.010 provisional with no disk or transfer charges posted. The regression suite ran 754 tests with two skips.
