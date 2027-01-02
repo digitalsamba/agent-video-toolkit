@@ -1,0 +1,62 @@
+{
+  "project": "public-kitchen-trial",
+  "toolkit_revision": "7b9176d4",
+  "independence": "independent",
+  "image_sha256": "b55cc003d53008e908a9cf23fe279c8fc24c357b56e599e2b627f23a4082e1d2",
+  "frames": [
+    430,
+    431,
+    432,
+    433,
+    434,
+    435,
+    436,
+    437,
+    438,
+    439,
+    440,
+    441,
+    442,
+    443,
+    444,
+    445,
+    446,
+    447,
+    448,
+    449,
+    450,
+    451,
+    452,
+    453,
+    454,
+    455
+  ],
+  "execution": {
+    "backends": [
+      "CUDA"
+    ],
+    "batch_size": 1,
+    "budget_usd": 0.3,
+    "cpu_cores": 2,
+    "destination": "frames",
+    "gpu": "4090",
+    "idle_seconds": 60,
+    "lease_seconds": 180,
+    "max_hourly_usd": 0.9,
+    "max_retries": 0,
+    "max_seconds": 600,
+    "max_workers": 1,
+    "project_budget_usd": 0.6,
+    "providers": [
+      "vast"
+    ],
+    "provision_seconds": 150,
+    "ram_gib": 16,
+    "regions": [
+      "ANY"
+    ],
+    "sensitivity": "public",
+    "strategy": "manual",
+    "vram_gib": 16
+  }
+}

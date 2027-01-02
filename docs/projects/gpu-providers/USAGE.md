@@ -278,3 +278,18 @@ uv run --offline --frozen tools/gpu_canary.py --loss-drill scratch/v1-loss.sqlit
 ```
 
 Always choose a new journal. A simulated provider records a contract and loses the reply before boot. A separate connection uses the simulated receipt to clean up. The exercise requires compute stopped by 900 seconds, compute and disk deleted by 960 seconds and a final charge at most USD 0.10. These are hypothetical provider guarantees. The local 120 second dispatch expiry does not end a rental. A slot protects one journal only. No live adapter exists. A live implementation would need independent contract enforcement, an external durable receipt and shared attempt limits across controllers. See the [Vast evidence](../../unreal/discoveries/vast-cache.md).
+
+## Diagnose a failed Vast frame
+
+After [supervised cleanup](#supervised-vast-cycles-trial), inspect `last_frame_failure` in the batch report if present. It describes the latest recorded frame diagnostic. Older jobs can lack this field. Do not infer the cause of the [kitchen timeout](../../blender/discoveries/marketplace-qualification.md#kitchen-timeout) from a generic transfer outcome.
+
+| Code | What to check |
+| --- | --- |
+| `WORKER_INPUTS` | Input manifest, asset transfer and digest |
+| `WORKER_STARTUP` | Blender process startup and first response |
+| `WORKER_DEVICE` | Expected CUDA device, Blender version and build |
+| `WORKER_RENDER` | Frame request, rendering and image encoding |
+| `DECLARATION_TIMEOUT` | No valid image declaration arrived before the controller deadline |
+| `OUTPUT_TIMEOUT` | The controller issued a PNG grant but did not complete collection in time |
+
+Worker reports are untrusted hints. They reuse the one-use metadata slot and contain only the frame number and a fixed stage. They cannot request a PNG upload or approve another start. Errors before the worker can reach the task, a missing reply grant or a stalled process can still give no stage. Verify deletion and charges separately. Never retry under a consumed approval.

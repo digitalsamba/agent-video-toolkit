@@ -171,6 +171,10 @@ def gpu_workflows():
                       sequence_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR --frame-seconds SECONDS",
                       repeat_guide=guide + "#compare-two-complete-vast-runs",
                       repeat_config="examples/gpu-planning/vast-repeat.json",
+                      kitchen_test=dict(outcome="sample_timeout", range_attempted=False,
+                                        evidence="docs/blender/discoveries/marketplace-qualification.md#kitchen-timeout"),
+                      eevee_test=dict(hosts=1, verified_draws=2, backend="VULKAN", production_verified=False,
+                                      evidence="docs/blender/discoveries/marketplace-qualification.md#live-eevee-diagnostic"),
                       sequence_evidence="docs/blender/discoveries/marketplace-qualification.md#live-paired-sequence",
                       paired_test=dict(scene="Disk Panic", frames=24, distinct_hosts=2, gpu="RTX 4090",
                                        samples=64, resolution=[1920, 1080], measured_utc="2027-01-02",
@@ -225,7 +229,8 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
                           reason="Vast supports a separate supervised trial for public Cycles samples and short sequences",
                           evidence="docs/projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command")
     if info["engine"] != "cycles":
-        blocked = "The Vast trial requires Cycles. EEVEE is unverified."
+        blocked = "The Vast trial requires Cycles. EEVEE passed a two-draw hardware test only."
+        result["vast"]["evidence"] = gpu_workflows()["blender"]["vast"]["eevee_test"]["evidence"]
     elif not public or not independent:
         blocked = "Vast requires public sharing permission for all assets and independent frames."
     elif machines not in (None, 1):

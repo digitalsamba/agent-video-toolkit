@@ -379,3 +379,16 @@ The cheaper hourly offer took about 54 seconds longer through closure. Do not ra
 At 12:47 UTC the expiry sweeps confirmed all 96 temporary slots absent with zero pending. Only the two public input cache entries remained. Both account views were still empty. Provisional charges increased from USD 0.041 and USD 0.040 at closure to USD 0.068 and USD 0.056, including USD 0.001 disk each and zero posted transfer. The combined USD 0.124 is a provider snapshot. It differs from multiplying quoted hourly prices by controller wall time. Check the settled statement before using these figures for cost comparisons.
 
 The regression suite ran 626 tests with two skips. The offline agent catalogue includes the measured sequence times. The film preview flags requests over 24 frames while keeping Vast outside automatic selection.
+
+## Kitchen sample and EEVEE hardware
+
+2 January 2027. The plan allowed three sequential supervised public RTX 4090 rentals at USD 0.30 each. Two ran, each on a distinct verified host. The conditional 26-frame rental did not run. The controller used revision `7b9176d4` before the new failure diagnostics. The EEVEE trial used a separate supervised diagnostic transport with the pinned worker image and a generated two-frame scene.
+
+| Attempt | USD per hour | USD held | Seconds to closure | Result |
+| --- | ---: | ---: | ---: | --- |
+| [Kitchen sample](../../blender/discoveries/marketplace-qualification.md#kitchen-timeout) | 0.570000 | 0.251219 | 306.55 | No frames. First lease timed out. No retry |
+| [EEVEE](../../blender/discoveries/marketplace-qualification.md#live-eevee-diagnostic) | 0.432222 | 0.267365 | 124.63 | Two correct Vulkan draws. Both matched Metal exactly |
+
+The total hold was USD 0.518584. At 13:45 UTC the provider showed provisional charges of USD 0.046 for the sample including USD 0.001 disk and USD 0.000 for the EEVEE diagnostic. The zero entry does not establish a free rental. Check settlement before cost comparisons. Both inventory views were empty. Audit tags and deletions matched both receipts. Both expired reply slots were verified absent. The public kitchen input remains cached. Neither project retained other objects.
+
+After the timeout, simulated tests exercised all four worker failure stages, unknown declarations, missing replies and missing PNGs. The expanded suite also exposed a missing Salad queue provider identifier. With that corrected the suite ran 656 tests with two skips. The new [failure events](USAGE.md#diagnose-a-failed-vast-frame) have no paid validation yet. Keep the existing route choices. Before extending the sequence, repeat the three samples under fresh authority on a different placement. Before EEVEE production, exercise the actual scene transfer and a textured animation on another host.

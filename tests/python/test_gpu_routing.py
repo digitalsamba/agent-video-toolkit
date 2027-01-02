@@ -101,6 +101,12 @@ class Routing(unittest.TestCase):
         workflow = film.gpu_workflows()["blender"]["vast"]
         self.assertEqual(sequence["repeat_guide"], workflow["repeat_guide"])
         self.assertEqual(sequence["paired_test"], workflow["paired_test"])
+        self.assertFalse(workflow["kitchen_test"]["range_attempted"])
+        self.assertFalse(workflow["eevee_test"]["production_verified"])
+        eevee = preview(frames=26, engine="eevee")["vast"]
+        self.assertFalse(eevee["eligible"])
+        self.assertNotIn("sequence", eevee)
+        self.assertEqual(eevee["evidence"], workflow["eevee_test"]["evidence"])
         self.assertEqual(sequence["repeat_config"], workflow["repeat_config"])
         self.assertEqual(sequence["paired_test"]["distinct_hosts"], 2)
         for length in (24, 25, 48):

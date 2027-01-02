@@ -201,3 +201,60 @@ uv run examples/blender-studio/replay.py kitchen scratch/kitchen-replay
 Open `live.json` and `rebuilt.json` side by side. The live render adds a five degree chin lift at three frames. The rebuilt spec puts the new pitch and the return into two look beats. Its render uses an empty edit map. Both builds start with the same scene inputs. The kitchen specs share the fitted file and the character JSON beside them. Keep those files with the spec.
 
 Inspect the numbered PNGs under `live/` and `rebuilt/`, and read `comparison.json`. Both subdirectories include their own scene, events, compiler checks and sampled transforms. The script stops on a failed check. The [replay notes](../../docs/blender/performance-review.md#check-a-second-scene-with-a-held-prop) explain the thresholds and why a small change in pose can affect individual pixels.
+
+## Measure a harder Cycles sequence
+
+Use only the [public Mara fixture](../../tests/fixtures/blender-fitted/README.md). Work in a fresh directory. The fitted kitchen character, moving hands and cut give the GPU a different workload from Disk Panic. Prepare the [26-frame range](../gpu-planning/vast-kitchen-range.json) once. Derive the [three samples](../gpu-planning/vast-kitchen-sample.json) from that saved blend so both attempts use identical inputs.
+
+```bash
+k=scratch/kitchen-qualification
+mkdir -p "$k/source/out"
+cp examples/blender-kitchen/{spec,mara,grips}.json "$k/source/"
+uv run tools/blender_render.py fit --model tests/fixtures/blender-fitted/mara.glb \
+  --fit tests/fixtures/blender-fitted/fit.json --out "$k/source/out/mara-fitted.blend"
+uv run tools/blender_render.py batch prepare "$k/source/spec.json" --engine cycles \
+  --config examples/gpu-planning/vast-kitchen-range.json --out "$k/job"
+uv run examples/blender-studio/kitchen_jobs.py "$k/job/job.json"
+blender -b --factory-startup --disable-autoexec "$k/job/scene.blend" --python-exit-code 1 \
+  -P lib/blender/cloud_frames.py -- draw "$k/job/local.json" "$k/reference"
+uv run tools/blender_frame_check.py "$k/job/sample.json" "$k/reference"
+uv run tools/blender_frame_check.py "$k/job/job.json" "$k/reference"
+```
+
+The example reference command uses Metal. Check the returned device, view the stills and retain each fingerprint before any rental. The checker binds the picture settings, scene digest, frame numbers and PNGs. It cannot establish where an image came from. A new compilation may produce a different blend digest.
+
+Preview the sample first. Use the [supervised start and cleanup procedure](../../docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial) only with approval. After closure use the sample fingerprint, job and journal together.
+
+```bash
+uv run tools/blender_render.py batch vast "$k/job/sample.json" --run "$k/sample" --pin-host
+# After the separately approved trial and cleanup
+uv run tools/blender_frame_check.py "$k/job/sample.json" "$k/reference" \
+  --journal "$k/sample/state.sqlite" --expected "$SAMPLE_FINGERPRINT"
+```
+
+Require all three frames within a worst channel mean absolute error of 1 and a maximum reduced 16 pixel tile error of 24. Check `serial_timing` from [batch report](../../docs/projects/gpu-providers/USAGE.md#short-vast-sequences). For this plan require less than 150 seconds to the first lease and at most 15 seconds for both the mean frame and the slowest lease. Allow 390 seconds for 26 frames and 60 for closure. A different host can be slower. Stop on failure.
+
+```bash
+uv run tools/blender_render.py batch vast "$k/job/job.json" --run "$k/range" \
+  --avoid-run "$k/sample" --frame-seconds 15
+# After the separately approved trial and cleanup
+uv run tools/blender_frame_check.py "$k/job/job.json" "$k/reference" \
+  --journal "$k/range/state.sqlite" --expected "$RANGE_FINGERPRINT"
+uv run tools/blender_render.py batch assemble "$k/job/job.json" \
+  --journal "$k/range/state.sqlite" --preview-mp4
+```
+
+## Check EEVEE hardware
+
+[The public EEVEE diagnostic](eevee_probe.py) prints a JSON argument array. It has no provider client. Use a fresh challenge for each run. Run the array directly in the pinned Blender worker with NVIDIA graphics capabilities. Capture standard output to a small local file. On a local machine with Blender on PATH the following check needs no cloud credentials.
+
+```bash
+k=$(mktemp -d)
+challenge=$(uv run python -c 'import secrets; print(secrets.token_hex(16))')
+uv run examples/blender-studio/eevee_probe.py --challenge "$challenge" > "$k/command.json"
+uv run python -c 'import json,subprocess,sys; subprocess.run(json.load(open(sys.argv[1])),check=True)' \
+  "$k/command.json" > "$k/eevee.log"
+uv run examples/blender-studio/eevee_probe.py --verify "$k/eevee.log" --challenge "$challenge"
+```
+
+Only the expected RTX 4090 renderer, NVIDIA vendor and OpenGL or Vulkan backend can pass. A Metal control can return two correct draws and still exit 2 at verification. Software rendering should stop at the first device check. Verify the actual host, placement and deletion separately. This diagnostic tests simple emissive geometry. It provides no production evidence for textured scenes, lighting or animation throughput.
