@@ -16,10 +16,64 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import certifi
 from frame_upload import upload
+
+
+def compute_sample(output, pid):
+    """Summarise the matching process without retaining other process details."""
+    values = []
+    blender = matched = False
+    for line in output.splitlines():
+        fields = line.split()
+        if (len(fields) < 5 or not fields[0].isdigit() or fields[2] not in ("C", "C+G")
+                or fields[-1].lower() != "blender"):
+            continue
+        blender = True
+        if fields[1] != str(pid):
+            continue
+        matched = True
+        if fields[3].isascii() and fields[3].isdigit() and len(fields[3]) <= 3 and int(fields[3]) <= 100:
+            values.append(int(fields[3]))
+    if values:
+        return "sampled", max(values)
+    if matched:
+        return "no_percentage", None
+    return ("pid_mismatch" if blender else "no_blender"), None
+
+
+@contextmanager
+def warm_monitor(pid, env):
+    """Sample at the start of a warm request. A probe failure must not discard the draw."""
+    evidence = dict(monitor="unavailable", observation="unavailable", peak_sm=None)
+    try:
+        monitor = subprocess.Popen(
+            ["nvidia-smi", "pmon", "-s", "u", "-c", "3"], env=env,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, errors="replace",
+        )
+    except OSError:
+        yield evidence
+        return
+    try:
+        yield evidence
+    finally:
+        try:
+            try:
+                output, _ = monitor.communicate(timeout=0.25)
+                status = "complete" if monitor.returncode == 0 else "unavailable"
+            except subprocess.TimeoutExpired:
+                monitor.kill()
+                output, _ = monitor.communicate(timeout=2)
+                status = "partial"
+            if status != "unavailable":
+                reason, peak = compute_sample(output, pid)
+                evidence.update(monitor=status, observation=reason, peak_sm=peak)
+        except (OSError, subprocess.TimeoutExpired):
+            # Leave any still-exiting child to the subprocess reaper.
+            pass
 
 
 def warm_evidence(info, result, session, ordinal):
@@ -173,9 +227,11 @@ def run(*, single_deadline=None):
                     task = wait_for(lambda m, sent=previous: m.get("request") and m["token"] != sent)
                     previous = task["token"]
                     stage = "render"
-                    process.stdin.write(json.dumps(task["request"]).encode() + b"\n")
-                    process.stdin.flush()
-                    result = receive()
+                    probe = task.get("warm_probe")
+                    with warm_monitor(info["pid"], env) if probe else nullcontext() as activity:
+                        process.stdin.write(json.dumps(task["request"]).encode() + b"\n")
+                        process.stdin.flush()
+                        result = receive()
                     ordinal += 1
                     data = base64.b64decode(result["image"], validate=True)
                     meta = {
@@ -183,9 +239,9 @@ def run(*, single_deadline=None):
                         "sha": hashlib.sha256(data).hexdigest(),
                         "size": len(data),
                     }
-                    if task.get("warm_probe"):
+                    if probe:
                         stage = "device"
-                        meta["warm"] = warm_evidence(info, result, session, ordinal)
+                        meta["warm"] = {**warm_evidence(info, result, session, ordinal), **activity}
                     if task["request"].get("settings", {}).get("engine") == "BLENDER_EEVEE":
                         stage = "device"
                         if result.get("engine") != "BLENDER_EEVEE" or not isinstance(result.get("graphics"), dict):

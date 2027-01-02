@@ -89,6 +89,15 @@ def validate(meta, index, session):
             or not math.isfinite(report["render_s"]) or not 0 < report["render_s"] <= 600
             or type(report.get("context")) is not bool):
         raise ValueError("Missing or out-of-order warm evidence")
+    peak = report.get("peak_sm")
+    observation = report.get("observation")
+    if (observation not in ("sampled", "no_percentage", "no_blender", "pid_mismatch", "unavailable")
+            or (observation == "sampled") != (peak is not None)
+            or (observation == "unavailable") != (report.get("monitor") == "unavailable")
+            or report.get("monitor") not in ("complete", "partial", "unavailable")
+            or "peak_sm" not in report
+            or (peak is not None and (type(peak) is not int or not 0 <= peak <= 100))):
+        raise ValueError("Invalid compute sample")
     identity = report["session"], report["pid"]
     if session is not None and session != identity:
         raise ValueError("Worker restarted during edits")
@@ -189,7 +198,9 @@ def exchange(channel, index, session, output, *, sleep=time.sleep):
         check()
         return identity, dict(seconds=round(channel.db.clock() - start, 3),
                               render_s=round(meta["warm"]["render_s"], 3),
-                              context=meta["warm"]["context"], reconnected=index == 2)
+                              context=meta["warm"]["context"], reconnected=index == 2,
+                              monitor=meta["warm"]["monitor"], peak_sm=meta["warm"]["peak_sm"],
+                              observation=meta["warm"]["observation"])
     finally:
         with ExitStack() as cleanup:
             for lease in (reply, image):

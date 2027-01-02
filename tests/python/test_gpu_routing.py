@@ -106,6 +106,9 @@ class Routing(unittest.TestCase):
         self.assertEqual(workflow["kitchen_test"]["outcome"], "sample_passed")
         self.assertEqual(workflow["kitchen_test"]["slowest_lease_rounded_up_s"], 14)
         self.assertEqual(workflow["kitchen_test"]["range_preview_s_per_frame"], 15)
+        warm = workflow["warm_test"]
+        self.assertTrue(warm["client_reconnected"] and warm["baseline_restored"])
+        self.assertFalse(warm["acceleration_verified"] or warm["production_verified"])
         self.assertFalse(workflow["eevee_test"]["production_verified"])
         eevee = preview(frames=26, engine="eevee")["vast"]
         self.assertFalse(eevee["eligible"])
@@ -122,7 +125,15 @@ class Routing(unittest.TestCase):
         self.assertEqual(eevee["sequence"]["supervised_batch"]["hosts"], 1)
         self.assertFalse(eevee["sequence"]["exceeds_tested_length"])
         self.assertTrue(preview(engine="eevee", frames=27)["vast"]["sequence"]["exceeds_tested_length"])
-        self.assertFalse(evidence["supervised_batch"]["live_resume_verified"])
+        batch = evidence["supervised_batch"]
+        self.assertTrue(batch["live_resume_verified"] and batch["planned_cancel_only"])
+        self.assertFalse(batch["unexpected_failure_verified"])
+        drill = batch["replacement"]
+        self.assertEqual(drill["distinct_hosts"], 2)
+        self.assertEqual(drill["cancel_after"] + drill["missing_frames"], batch["frames"])
+        for field in ("guide", "evidence"):
+            page, anchor = drill[field].split("#")
+            self.assertIn("## " + anchor.replace("-", " "), (root / page).read_text().lower())
         self.assertEqual(eevee["sequence"]["guide"], workflow["eevee_guide"])
         self.assertEqual(sequence["repeat_config"], workflow["repeat_config"])
         self.assertEqual(sequence["paired_test"]["distinct_hosts"], 2)

@@ -116,3 +116,29 @@ This qualifies one supervised public batch on this scene. The device report come
 The [warm control](../../../examples/blender-studio/README.md#rehearse-a-warm-kitchen-session) uses frame 443 from the public Cycles scene. The initial 50 mm choice reproduced the original camera exactly. Changing the middle edit to 43 mm made all three edits distinct. Two local Blender 5.3.0 runs at 1280 by 720 with 12 samples gave identical decoded pixels for the five corresponding views. The final restored view matched the original. The first reconnect simulation launched a second client after receiving the PNG. The revised client reads the saved request token before the upload grant. Tests exercise a missing client response, guard exit, changed process, expired deadline, damaged transfer and cleanup errors.
 
 The offline results use simulated provider responses. The controller stays online during the client disconnect. Neither a real worker replacement nor a warm marketplace session follows from these controls alone.
+
+## Live EEVEE replacement
+
+2 January 2027, revision `bb29537b`. The [planned cancellation](../../projects/gpu-providers/USAGE.md#rehearse-eevee-replacement) used the same saved kitchen EEVEE blend as the [single worker run](#integrated-eevee-batch). The controller accepted frames 430 to 442 and cancelled before requesting 443. Exit code 2 accompanied a cancelled journal with 13 valid frames and no open workers. The partial export matched both the local Metal controls and the previous single worker output.
+
+After verified deletion, collection produced a new job for 443 to 455. An independent inventory view matched both live placements to their offers. Listing, host and machine all differed. The replacement delivered the first missing frame 60.87 seconds after the original worker closed and the last after 108.16 seconds. Each journal recorded 13 attempts and 13 Vulkan declarations. The merged export had 26 distinct frames in order, including the cut to the close-up on 443. All neighbouring pose checks passed. The worst channel mean error across both comparisons was 0.031090 and the worst rounded tile error was 1. The silent H.264 preview contained 26 frames at 960 by 540 and 24 fps.
+
+This covers a deliberate stop and a separately approved replacement with a working controller. It provides no evidence of automatic failover during a lost machine or a controller outage.
+
+## Live warm Cycles
+
+2 January 2027, revision `bb29537b`. A separate supervised RTX 4090 rental ran the [fixed edit diagnostic](../../../examples/blender-studio/README.md#rehearse-a-warm-kitchen-session) on the public kitchen scene. It reused the marketplace channel and watchdog. The job journal reserved the worker. The five previews were stored separately from batch frames. Each request used frame 443, 1280 by 720 pixels and 12 samples. The worker reported one session token, a stable Blender process ID and consecutive draw numbers 1 through 5.
+
+| View | Request seconds | Worker render seconds |
+| --- | ---: | ---: |
+| Original | 9.381 | 3.119 |
+| 35 mm | 6.174 | 3.058 |
+| 43 mm with reconnect | 8.270 | 3.059 |
+| 65 mm | 9.206 | 3.063 |
+| Restored | 8.119 | 3.060 |
+
+The local editing client exited after dispatching the middle edit. A new process read the saved token before the controller granted the PNG upload. It collected the pending result without resubmitting. The controller, watchdog and worker stayed online. Timings cover dispatch through client acknowledgement, excluding rental startup, post-response cleanup and image comparison.
+
+All five images matched the local CPU controls within tolerance. The worst channel mean error was 0.005232 or less and the worst rounded tile error was 1. Each edit changed the view. Decoded pixels after restoration matched the original exactly.
+
+**Acceleration remains unverified.** Independent placement and the Blender startup check confirmed the RTX 4090 and CUDA configuration. None of the five post-render checks returned a Blender compute context. The original check returned the same empty result for a missing tool, a failed query or no visible Blender row. It cannot distinguish these causes or establish CPU fallback. A subsequent change samples process activity during the request and separates missing observations from zero percent activity. Only offline tests cover that change. Keep local or RunPod sessions for ordinary edits.

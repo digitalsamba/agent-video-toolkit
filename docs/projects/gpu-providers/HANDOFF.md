@@ -419,3 +419,17 @@ After all eight upload slots expired, the sweep verified six Cycles slots and on
 The combined planning hold was USD 0.470146. The two jobs used different resolutions, sample counts and delivery sizes. These figures cannot isolate the effect of the engine.
 
 After expiry both inventory views remained empty. The dispatch and deletion records matched both receipts. All 104 temporary slots were verified absent, with only the two public input blends cached in project storage. The provisional charges were USD 0.050 for Cycles and USD 0.044 for EEVEE, totalling USD 0.094. Settlement can change these amounts. The expanded regression suite ran 733 tests with two skips.
+
+## EEVEE replacement and warm Cycles session
+
+2 January 2027, revision `bb29537b`. One USD 0.90 plan covered three supervised public RTX 4090 rentals, sequentially, with no retries. The live inventory matched the approved machine and host for each worker. The first job reported cancellation after 89.46 seconds. The worker time below includes teardown.
+
+| Trial | Rate USD per hour | Planned hold USD | Worker seconds | Result |
+| --- | ---: | ---: | ---: | --- |
+| [EEVEE cancellation](../../blender/discoveries/marketplace-qualification.md#live-eevee-replacement) | 0.498889 | 0.227404 | 140.696 | Frames 430 to 442 on Vulkan |
+| EEVEE replacement | 0.475000 | 0.235073 | 123.017 | Frames 443 to 455 on Vulkan on a distinct host |
+| [Warm Cycles](../../blender/discoveries/marketplace-qualification.md#live-warm-cycles) | 0.570000 | 0.251219 | 124.711 | Five checked views, three edits, client reconnect and exact restoration. GPU activity unverified |
+
+The combined planned hold was USD 0.713696. The EEVEE procedure requires an explicit replacement decision and a new preview. The warm diagnostic used a separate controller harness and a fixed set of public requests. It does not enable general Vast sessions. No additional rental tested the new process activity monitor.
+
+Both account views were empty after each rental and again after expiry. Each dispatch tag and deletion matched the receipt. All 62 temporary upload slots were verified absent. Only the two public input blends remained cached in the project prefix. Provisional charges in trial order were USD 0.022, 0.042 and 0.018, totalling USD 0.082. Settlement may change these amounts. The final regression suite ran 743 tests with two skips.
