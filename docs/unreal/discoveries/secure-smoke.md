@@ -13,3 +13,9 @@ The [smoke command](../../../examples/unreal-studio/README.md#check-a-fresh-blan
 ## Running tests during startup
 
 The live allocation lock exposed a collision in simulated Blender leases and the Unreal pair test. Give each test its own temporary checkout root for the lock, including the hangup subprocess. The tests still acquire a real lock. The 541-test suite then completed while the live worker was restoring, with one skip.
+
+## Corrected capture
+
+At 06:35 UTC a separately approved second Secure lease in EU-RO-1 used the same worker ZIP and blank stage. The Linux engine restore took 568.10 seconds and the editor launched in 40.96 seconds. Total time to ready was 632.70 seconds. The controller verified build 61469031, the scene and all ten managed labels. The editor reported 1.42 seconds for capture. The downloaded 960 by 540 PNG matched the remote digest and showed the expected cylinder, cap, dial and plinth under warm and cool lights. This verifies a draft still on Secure. No HD movie, saved take or Vast editor was tested.
+
+The controller terminated the second lease after 659.89 seconds with an estimated USD 0.168 including temporary disk. At 06:46 UTC the Pod list was empty and the existing global volume remained available. The two editor leases together were estimated at USD 0.275 before separate storage and request charges. Neither bill had posted. The combined planning allowance was USD 0.75. The final regression run passed 544 tests with one skip.
