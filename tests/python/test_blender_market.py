@@ -836,7 +836,15 @@ class MarketplaceTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 self._exercise_bootstrap(single=False, failure=stage)
 
-    def _exercise_bootstrap(self, single, failure=None):
+    def test_eevee_bootstrap(self):
+        self._exercise_bootstrap(single=False, eevee=True)
+
+    def test_eevee_bad_graphics_returns_only_failure_stage(self):
+        for graphics in ("missing", "oversized"):
+            with self.subTest(graphics=graphics):
+                self._exercise_bootstrap(single=False, eevee=graphics, failure="device")
+
+    def _exercise_bootstrap(self, single, failure=None, eevee=False):
         import time
         import base64
         import os
@@ -873,6 +881,8 @@ class MarketplaceTests(unittest.TestCase):
             "VAST_API_KEY": "private-key",
         }
         task = {"request": {"frame": 1}, "reply": "https://example.org/metadata", "token": "one"}
+        if eevee:
+            task["request"]["settings"] = dict(engine="BLENDER_EEVEE")
         reads = [
             io.BytesIO(json.dumps(spec).encode()),
             io.BytesIO(source),
@@ -885,6 +895,9 @@ class MarketplaceTests(unittest.TestCase):
         ]
         proc = Mock()
         result = {"image": base64.b64encode(self.storage.png).decode()}
+        if eevee:
+            result.update(engine="BLENDER_EEVEE", graphics=dict(
+                vendor="NVIDIA", renderer="NVIDIA GeForce RTX 4090", backend="VULKAN"))
         if failure:
             env["CR_REPORT_STAGE"] = "1"
             if failure == "inputs":
@@ -892,6 +905,10 @@ class MarketplaceTests(unittest.TestCase):
                 reads[0] = io.BytesIO(json.dumps(spec).encode())
             elif failure == "startup":
                 info = {"error": "private-key"}
+            elif eevee == "missing":
+                del result["graphics"]
+            elif eevee == "oversized":
+                result["graphics"]["renderer"] = "x" * 512
             elif failure == "device":
                 info["device"] = "CPU"
             else:
@@ -920,6 +937,10 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(put.call_args.args, ("PUT", "/put"))
         self.assertEqual(put.call_args.kwargs["body"], self.storage.png)
         self.assertEqual(json.loads(put.call_args_list[0].kwargs["body"])["frame"], 1)
+        if eevee:
+            declaration = json.loads(put.call_args_list[0].kwargs["body"])
+            self.assertEqual(declaration["graphics"], result["graphics"])
+            self.assertEqual(declaration["engine"], "BLENDER_EEVEE")
         proc.kill.assert_called_once()
 
     def test_watchdog_waits_for_owner_and_recovers_after_crash(self):

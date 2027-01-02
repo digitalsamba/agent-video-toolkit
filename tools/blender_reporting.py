@@ -165,6 +165,15 @@ def enrich(db, key, status, rows):
         settled_usd=actual,
         settled_per_frame_usd=actual / status["valid"] if actual is not None and status["valid"] else None,
     )
+    graphics = db.db.execute(
+        """SELECT e.kind, count(DISTINCT e.number) FROM events e
+           JOIN frames f ON f.job=e.job AND f.number=e.number
+           WHERE e.job=? AND e.kind IN ('EEVEE_VULKAN','EEVEE_OPENGL') AND f.state='COMPLETED'
+           GROUP BY e.kind ORDER BY e.kind""", (key,)
+    )
+    counts = {kind.removeprefix("EEVEE_"): count for kind, count in graphics}
+    if counts:
+        status["eevee_reported_backends"] = counts
     failure = db.db.execute(
         "SELECT kind,number FROM events WHERE job=? AND kind IN "
         "('WORKER_INPUTS','WORKER_STARTUP','WORKER_DEVICE','WORKER_RENDER','DECLARATION_TIMEOUT','OUTPUT_TIMEOUT') "
@@ -198,6 +207,8 @@ def display(data):
         f"USD compute per frame {number('estimated_compute_per_frame_usd')}  projected compute {number('projected_compute_usd')}",
         f"USD posted {number('posted_usd')}  settled {number('settled_usd')}  per frame {number('settled_per_frame_usd')}",
     ]
+    if backends := data.get("eevee_reported_backends"):
+        lines.append("EEVEE reported for completed frames " + ", ".join(f"{k} {v}" for k, v in backends.items()))
     if failure := data.get("last_frame_failure"):
         lines.append(f"Last frame failure {failure['frame']}  {failure['kind']}")
     if timing := data.get("serial_timing"):

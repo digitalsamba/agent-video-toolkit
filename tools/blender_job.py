@@ -84,7 +84,10 @@ def _inputs(inputs):
 def _picture(picture):
     _fields(picture, "picture", "engine fps resolution scale samples adaptive threshold seed animated_seed "
             "denoiser view look exposure gamma alpha motion_blur format depth shots", "exposure_by_frame")
-    _require(picture["engine"] == "CYCLES" and picture["format"] == "PNG", "Cycles PNG settings")
+    _require(picture["engine"] in ("CYCLES", "BLENDER_EEVEE") and picture["format"] == "PNG", "Batch PNG settings")
+    if picture["engine"] == "BLENDER_EEVEE":
+        _require(picture["denoiser"] == "NONE" and not picture["adaptive"] and not picture["animated_seed"]
+                 and picture["threshold"] == picture["seed"] == 0, "EEVEE settings")
     _require(picture["depth"] in (8, 16) and type(picture["depth"]) is int, "depth")
     # Blender 5.3 RNA hard limits. Refuse values Blender would silently clamp.
     _integer(picture["fps"], "fps", maximum=32767)
@@ -185,6 +188,11 @@ class RenderJob:
         _inputs(doc["inputs"])
         _picture(doc["picture"])
         _execution(doc["execution"], _utc(doc["created"]))
+        if doc["picture"]["engine"] == "BLENDER_EEVEE":
+            opts = doc["execution"]
+            _require(opts["providers"] == ["vast"] and opts["sensitivity"] == "public"
+                     and opts["backends"] == ["CUDA"] and opts.get("gpu") == "4090",
+                     "EEVEE requires the supervised public Vast configuration")
         frames = doc["frames"]
         _require(isinstance(frames, list) and frames, "requested frames")
         shots = iter(doc["picture"]["shots"])

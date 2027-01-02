@@ -164,21 +164,27 @@ def gpu_workflows():
             salad=dict(workload="Public Cycles films with independent frames",
                        flags=["--public", "--independent", "--priority", "high"],
                        requires="Confirm every packed file may be shared before adding these flags to the film preview. Keep the quoted worker count and rate ceiling. Requires R2."),
-            vast=dict(workload="Supervised public independent Cycles trials only",
+            vast=dict(workload="Supervised public independent Cycles and EEVEE trials",
                       samples="1 to 3 frames", sequence="4 to 48 consecutive frames with measured timing",
                       prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine cycles --config CONFIG.json --out JOB_DIR",
+                      eevee_prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine eevee --config CONFIG.json --out JOB_DIR",
+                      eevee_guide=guide + "#supervised-vast-eevee",
                       sample_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR",
                       sequence_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR --frame-seconds SECONDS",
                       repeat_guide=guide + "#compare-two-complete-vast-runs",
                       repeat_config="examples/gpu-planning/vast-repeat.json",
-                      kitchen_test=dict(outcome="sample_passed", previous_outcome="sample_timeout", range_attempted=False,
+                      kitchen_test=dict(outcome="sample_passed", previous_outcome="sample_timeout", range_attempted=True,
                                         frames=[430, 443, 455], slowest_lease_rounded_up_s=14,
-                                        range_preview_s_per_frame=15,
-                                        evidence="docs/blender/discoveries/marketplace-qualification.md#kitchen-sample-repeat"),
+                                        range_preview_s_per_frame=15, range_outcome="passed", range_frames=26,
+                                        range_hosts=1, range_mean_lease_s=10.285, range_slowest_lease_s=10.878,
+                                        evidence="docs/blender/discoveries/marketplace-qualification.md#kitchen-cycles-range"),
                       eevee_test=dict(hosts=2, verified_draws=52, backend="VULKAN", production_verified=False,
                                       frames_per_host=26, resolution=[960, 540], samples=16,
-                                      scene="Kitchen", cross_host_verified=True,
-                                      evidence="docs/blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast"),
+                                      scene="Kitchen", cross_host_verified=True, transport="diagnostic",
+                                      supervised_batch=dict(hosts=1, frames=26, backend="VULKAN",
+                                                            mean_lease_s=4.159, slowest_lease_s=9.413,
+                                                            live_resume_verified=False),
+                                      evidence="docs/blender/discoveries/marketplace-qualification.md#integrated-eevee-batch"),
                       sequence_evidence="docs/blender/discoveries/marketplace-qualification.md#live-paired-sequence",
                       paired_test=dict(scene="Disk Panic", frames=24, distinct_hosts=2, gpu="RTX 4090",
                                        samples=64, resolution=[1920, 1080], measured_utc="2027-01-02",
@@ -230,11 +236,13 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
                   recommendation=None, estimates="GPU time including startup. Transfer and retries are extra")
     vast = check("vast", live=True)
     result["vast"] = dict(catalogue=vast, eligible=False,
-                          reason="Vast supports a separate supervised trial for public Cycles samples and short sequences",
+                          reason="Vast supports separate supervised public samples and short sequences",
                           evidence="docs/projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command")
-    if info["engine"] != "cycles":
-        blocked = "The Vast trial requires Cycles. Two hosts passed a separate textured EEVEE diagnostic. Use local or RunPod for EEVEE films."
+    eevee = info["engine"] == "eevee"
+    if eevee:
         result["vast"]["evidence"] = gpu_workflows()["blender"]["vast"]["eevee_test"]["evidence"]
+    if info["engine"] not in ("cycles", "eevee"):
+        blocked = "Use Cycles or EEVEE for a supervised trial."
     elif not public or not independent:
         blocked = "Vast requires public sharing permission for all assets and independent frames."
     elif machines not in (None, 1):
@@ -250,6 +258,16 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
     if blocked:
         result["vast"]["reason"] = blocked
         result["next_step"] = blocked
+    elif eevee:
+        workflow = gpu_workflows()["blender"]["vast"]
+        result["vast"]["trial" if frames <= 3 else "sequence"] = dict(
+            guide=workflow["eevee_guide"], prepare=workflow["eevee_prepare"],
+            supervised_batch=workflow["eevee_test"]["supervised_batch"],
+            preview=workflow["sample_preview" if frames <= 3 else "sequence_preview"],
+            requires="Check NVIDIA graphics on each frame. Time EEVEE transfers separately before a sequence.",
+        )
+        if frames > 3:
+            result["vast"]["sequence"]["exceeds_tested_length"] = frames > workflow["eevee_test"]["supervised_batch"]["frames"]
     elif frames <= 3:
         result["vast"]["trial"] = dict(
             guide="docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial",
@@ -265,7 +283,9 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             repeat_guide=workflow["repeat_guide"],
             repeat_config=workflow["repeat_config"],
             paired_test=workflow["paired_test"],
-            exceeds_tested_length=frames > workflow["paired_test"]["frames"],
+            kitchen_test=workflow["kitchen_test"],
+            exceeds_paired_length=frames > workflow["paired_test"]["frames"],
+            exceeds_tested_length=frames > workflow["kitchen_test"]["range_frames"],
             preview=workflow["sequence_preview"],
             requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )

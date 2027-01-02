@@ -1,4 +1,4 @@
-"""One supervised public Cycles trial. Live preview is read-only at both providers."""
+"""One supervised public Blender trial. Live preview is read-only at both providers."""
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -50,7 +50,7 @@ def validate(job):
             and opts["max_retries"] == 0 and 1 <= len(doc["frames"]) <= MAX_SEQUENCE
             and 120 <= opts["provision_seconds"] < opts["max_seconds"] <= 600
             and IMAGE.endswith("@sha256:" + doc["inputs"]["image_sha256"]),
-            "Use the supervised Vast configuration for public Cycles frames")
+            "Use the supervised Vast configuration for public Cycles or EEVEE frames")
     return opts
 
 
@@ -268,7 +268,9 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
                 drill = bool(prior or cancel_after)
-                placements = {} if pin_host or drill or avoid or (saved and "placement" in saved) else None
+                pinned = (doc["picture"]["engine"] == "BLENDER_EEVEE" or pin_host or drill
+                          or avoid or (saved and "placement" in saved))
+                placements = {} if pinned else None
                 machine_id = None
                 if saved and placements is not None:
                     machine_id = saved.get("placement", {}).get("machine_id")
@@ -320,7 +322,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                                                        if remaining < 60 else None))
                     return dict(preview=True, host_pinned=placements is not None, sequence=sequence, cancel_after=cancel_after, **timing,
                                 distinct_replacement=bool(prior), excluded_prior_host=bool(avoid),
-                                provider="vast", job=doc["id"], frames=doc["frames"],
+                                provider="vast", job=doc["id"], frames=doc["frames"], engine=doc["picture"]["engine"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],
                                 hourly_usd=record["hourly"], hold_usd=hold/1e6, budget_usd=opts["budget_usd"],
                                 max_seconds=opts["max_seconds"], maximum_liability_usd=None,

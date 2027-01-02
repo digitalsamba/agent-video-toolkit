@@ -1362,8 +1362,8 @@ def main():
         (out / "contacts.json").write_text(json.dumps(getattr(kit, "contact_trace", [])))
     if args.mode == "prepare":
         from session_worker import final_settings
-        if sc.render.engine != "CYCLES":
-            raise ValueError("Batch preparation requires explicit Cycles settings")
+        if sc.render.engine != "CYCLES" and args.engine != "eevee":
+            raise ValueError("Select EEVEE explicitly for a public Vast batch")
         kit.set_output(out / "frame.png", video=False, alpha=alpha)
         for report, (_, _, camera) in zip(reports, cams, strict=True):
             report["camera"] = camera.name

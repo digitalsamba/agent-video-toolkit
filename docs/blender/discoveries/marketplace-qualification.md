@@ -58,7 +58,7 @@ The first local control returned grey background pixels at 13 instead of black. 
 
 On Vast the two 128 by 128 draws took 4.025 and 0.042 seconds inside the worker. A red emissive cube moved from left to right. The checker required two frame events in order, the run challenge, PNG digests, expected hardware strings and expected pixels within one code value outside a two-pixel antialiasing margin. An additional comparison against local Metal found zero differing RGB pixels across both complete images, including the edges. The reservation journal held the watchdog and cost records only. The two images came from the diagnostic transcript.
 
-This passes a basic headless EEVEE draw on one host. The scene uses flat emission. The [textured trials](#textured-eevee-on-vast) extended coverage to lighting, materials, shadows and motion. The supervised Cycles command still rejects EEVEE jobs.
+This passes a basic headless EEVEE draw on one host. The scene uses flat emission. The [textured trials](#textured-eevee-on-vast) extended coverage to lighting, materials, shadows and motion. At this stage the supervised command accepted Cycles only.
 
 ## Textured EEVEE controls
 
@@ -72,7 +72,7 @@ The pinned Linux image running offline on the laptop reported llvmpipe and the f
 
 2 January 2027, revision `810eff7f`. A fresh supervised sample on a different verified Vast RTX 4090 matched its live machine and host receipt. It reported 24,564 MB and driver 580.178.04. The first lease started after 58.86 seconds. Frames 430, 443 and 455 took 39.99 seconds together, with a slowest lease of 13.52 seconds. Closure took another 51.85 seconds. All three PNGs matched the frozen Metal references within tolerance. The worst channel mean error was 0.0121 and the largest tile error was 22 against limits of 1 and 24.
 
-The new worker completed normally. The failure messages remain tested by simulation only. This run cannot explain the earlier timeout or attribute the difference to a driver. Use 14 seconds per frame for a new preview of this exact scene. The full Cycles range still needs its own live test.
+The new worker completed normally. The failure messages remain tested by simulation only. This run cannot explain the earlier timeout or attribute the difference to a driver. Use 14 seconds per frame for a new preview of this exact scene. The [subsequent range](#kitchen-cycles-range) used a fresh approval.
 
 ## Textured EEVEE on Vast
 
@@ -90,3 +90,21 @@ Each host delivered 26 distinct 960 by 540 PNGs at 16 samples. All frame numbers
 An independent array comparison of the decoded RGB pixels also checked adjacent poses. The largest unrounded tile differences were 0.6640625 against Metal and 0.015625 between hosts. In all three comparisons, every corresponding frame differed by at least one pixel.
 
 This qualifies the supervised public diagnostic for this shot. It used the film worker draw function and a separate transfer wrapper with one bounded reply for the whole animation. The test did not exercise per-frame delivery, cancellation or resume for EEVEE. Keep film routing on local or RunPod until the production path can verify those behaviours.
+
+## Kitchen Cycles range
+
+2 January 2027. One verified Vast RTX 4090 on a different host from the successful sample returned all 26 public frames from 430 through 455. The first saved job still selected an older interval. The local fingerprint check caught the missing references before any rental. The corrected range reused the sample blend and picture settings. It passed an offline replay before live dispatch.
+
+At 1920 by 1080 with 64 samples, the first lease began after 15.98 seconds. The sequence took 267.422 seconds including delivery, followed by 51.829 seconds to closure. Mean and slowest lease times were 10.285 and 10.878 seconds. The largest channel mean error against the frozen Metal frames was 0.012494 and the largest rounded tile error was 22. The three overlapping frames also matched the earlier Vast sample with channel mean error below 0.00004. The silent H.264 preview contained 26 frames at 24 fps. The change to the close-up occurred at 443.
+
+The longest single supervised Cycles range is now 26 frames. The longest repeated range on distinct hosts remains 24. Neither result explains the original timeout or predicts throughput on a different host.
+
+## Integrated EEVEE batch
+
+2 January 2027. The [supervised command](../../projects/gpu-providers/USAGE.md#supervised-vast-eevee) now accepts explicitly prepared EEVEE specs and packaged EEVEE blends. The kitchen spec compiled successfully at 960 by 540 with its default 32 samples. For comparison with the earlier diagnostics, the live job instead used a saved EEVEE copy of the public kitchen scene at 16 samples. The controller packaged that copy with the original shot metadata. Its local Metal draws matched all 26 frozen reference frames exactly. Real Blender preflight rejected both directions of engine mismatch.
+
+On a third RTX 4090 placement distinct from both diagnostic hosts, Blender 5.3.0 reported Vulkan after each draw. The controller checked graphics metadata before issuing each PNG grant. The 26 image declarations and 26 PNGs completed through the normal batch channel. Each frame from 430 to 455 matched the local control and both [earlier diagnostic sequences](#textured-eevee-on-vast), including all neighbouring pose checks. Against Metal the maximum channel mean error was 0.031090 and the maximum rounded tile error was 1. The H.264 preview contained 26 frames at 24 fps.
+
+The first lease started after 16.662 seconds. The sequence took 108.133 seconds, with a mean lease of 4.159 and a maximum of 9.413 seconds including transfers. Closure took another 51.789 seconds. These timings include individual frame delivery. The earlier diagnostics uploaded all frames together. Keep the 540p EEVEE results separate from the 1080p Cycles measurements.
+
+This qualifies one supervised public batch on this scene. The device report comes from the worker. It cannot authenticate a host. Missing graphics evidence on frame two stopped a simulated job after the first valid frame. A separate simulation cancelled after three frames and delivered only the missing fourth frame on another placement. Live EEVEE replacement, extended sequences and private or unattended use remain outside this result.

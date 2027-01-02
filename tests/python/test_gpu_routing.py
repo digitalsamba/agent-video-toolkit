@@ -88,7 +88,7 @@ class Routing(unittest.TestCase):
         self.assertFalse(doc["vast"]["eligible"])
         self.assertIn("batch vast", doc["vast"]["trial"]["preview"])
         self.assertNotIn("--approve-start", doc["vast"]["trial"]["preview"])
-        for args in (dict(public=False), dict(independent=False), dict(engine="eevee"),
+        for args in (dict(public=False), dict(independent=False), dict(engine="eevee", independent=False),
                      dict(frames=4), dict(machines=2)):
             self.assertNotIn("trial", preview(**args)["vast"])
         sequence = preview(frames=12)["vast"]["sequence"]
@@ -101,25 +101,35 @@ class Routing(unittest.TestCase):
         workflow = film.gpu_workflows()["blender"]["vast"]
         self.assertEqual(sequence["repeat_guide"], workflow["repeat_guide"])
         self.assertEqual(sequence["paired_test"], workflow["paired_test"])
-        self.assertFalse(workflow["kitchen_test"]["range_attempted"])
+        self.assertTrue(workflow["kitchen_test"]["range_attempted"])
+        self.assertEqual(sequence["kitchen_test"]["range_outcome"], "passed")
         self.assertEqual(workflow["kitchen_test"]["outcome"], "sample_passed")
         self.assertEqual(workflow["kitchen_test"]["slowest_lease_rounded_up_s"], 14)
         self.assertEqual(workflow["kitchen_test"]["range_preview_s_per_frame"], 15)
         self.assertFalse(workflow["eevee_test"]["production_verified"])
         eevee = preview(frames=26, engine="eevee")["vast"]
         self.assertFalse(eevee["eligible"])
-        self.assertNotIn("sequence", eevee)
+        self.assertIn("--engine eevee", eevee["sequence"]["prepare"])
+        self.assertIn("--frame-seconds", eevee["sequence"]["preview"])
+        self.assertNotIn("paired_test", eevee["sequence"])
+        self.assertNotIn("trial", preview(engine="eevee", public=False)["vast"])
+        self.assertIn("trial", preview(engine="eevee")["vast"])
         evidence = workflow["eevee_test"]
         self.assertEqual(eevee["evidence"], evidence["evidence"])
         self.assertTrue(evidence["cross_host_verified"])
         self.assertEqual((evidence["hosts"], evidence["frames_per_host"]), (2, 26))
         self.assertEqual(evidence["verified_draws"], 52)
-        self.assertIn("separate textured EEVEE diagnostic", eevee["reason"])
+        self.assertEqual(eevee["sequence"]["supervised_batch"]["hosts"], 1)
+        self.assertFalse(eevee["sequence"]["exceeds_tested_length"])
+        self.assertTrue(preview(engine="eevee", frames=27)["vast"]["sequence"]["exceeds_tested_length"])
+        self.assertFalse(evidence["supervised_batch"]["live_resume_verified"])
+        self.assertEqual(eevee["sequence"]["guide"], workflow["eevee_guide"])
         self.assertEqual(sequence["repeat_config"], workflow["repeat_config"])
         self.assertEqual(sequence["paired_test"]["distinct_hosts"], 2)
-        for length in (24, 25, 48):
+        for length in (24, 25, 26, 27, 48):
             plan = preview(frames=length)
-            self.assertEqual(plan["vast"]["sequence"]["exceeds_tested_length"], length > 24)
+            self.assertEqual(plan["vast"]["sequence"]["exceeds_tested_length"], length > 26)
+            self.assertEqual(plan["vast"]["sequence"]["exceeds_paired_length"], length > 24)
             self.assertFalse(plan["vast"]["eligible"])
             self.assertIsNone(plan["recommendation"])
         repeat = json.loads((root / workflow["repeat_config"]).read_text())

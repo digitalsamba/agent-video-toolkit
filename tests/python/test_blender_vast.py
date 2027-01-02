@@ -1,6 +1,6 @@
 """Supervised trial through the real journal, mocked API and in-memory object store."""
 import argparse
-from contextlib import nullcontext, redirect_stdout
+from contextlib import closing, nullcontext, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -222,6 +222,78 @@ class Trial(unittest.TestCase):
     def attempt(self, seconds, token=None):
         return trial.trial(self.job, self.run, token, frame_seconds=seconds,
                            clock=lambda: self.now, sleep=lambda _: None)
+
+    def eevee(self, bad_frame=None):
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                response.json()["offers"][0].update(machine_id=10, host_id=21)
+            if "/asks/" in url:
+                self.assertIn("NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display", kw["json"]["env"])
+            return response
+
+        self.api.session.request.side_effect = transport
+        self.doc["picture"].update(engine="BLENDER_EEVEE", samples=16, seed=0, threshold=0,
+                                   adaptive=False, animated_seed=False, denoiser="NONE")
+        self.sequence([1, 2, 3, 4])
+        store = self.case.storage
+        original = store.put_object
+
+        def write(Key, Body, **kwargs):
+            original(Key, Body, **kwargs)
+            if Key.endswith("/task") and "request" in (task := json.loads(Body)):
+                self.assertEqual(task["request"]["settings"]["engine"], "BLENDER_EEVEE")
+                key = store.links[task["reply"]]["Key"]
+                declaration = json.loads(store.items[key])
+                if declaration["frame"] != bad_frame:
+                    declaration.update(engine="BLENDER_EEVEE", graphics=dict(
+                        vendor="NVIDIA", renderer="NVIDIA GeForce RTX 4090", backend="VULKAN"))
+                    store.items[key] = json.dumps(declaration).encode().ljust(512)
+        store.put_object = write
+
+    def test_eevee_pinned_hardware_each_frame(self):
+        self.eevee()
+        preview = self.attempt(10)
+        self.assertTrue(preview["host_pinned"])
+        self.assertEqual(preview["engine"], "BLENDER_EEVEE")
+        result = self.attempt(10, preview["approval"])
+        self.assertEqual(result["valid"], 4)
+        self.assertEqual(result["eevee_reported_backends"], {"VULKAN": 4})
+        with closing(Journal(self.run / "state.sqlite")) as db:
+            rows = db.db.execute("SELECT number FROM events WHERE kind='EEVEE_VULKAN' ORDER BY number")
+            self.assertEqual([r[0] for r in rows], [1, 2, 3, 4])
+
+    def test_eevee_missing_second_device_closes_without_publication(self):
+        self.eevee(bad_frame=2)
+        with self.assertRaises(trial.Refused):
+            self.attempt(10, self.attempt(10)["approval"])
+        self.assertEqual(self.calls.count("DELETE"), 1)
+        with closing(Journal(self.run / "state.sqlite")) as db:
+            completed = db.db.execute("SELECT number FROM frames WHERE digest IS NOT NULL")
+            self.assertEqual([r[0] for r in completed], [1])
+            self.assertEqual(db.db.execute("SELECT number FROM events WHERE kind='WORKER_DEVICE'").fetchone()[0], 2)
+
+    def test_eevee_refuses_private_other_providers_and_changed_engine(self):
+        self.eevee()
+        for change in (dict(sensitivity="private"), dict(providers=["salad"]), dict(backends=["OPTIX"])):
+            with self.assertRaises(ValueError):
+                trial.RenderJob(json.dumps(dict(self.doc, execution={**self.doc["execution"], **change})))
+        preview = self.attempt(10)
+        self.doc["picture"]["engine"] = "CYCLES"
+        self.job.write_text(json.dumps(self.doc))
+        with self.assertRaises(trial.Refused):
+            self.attempt(10, preview["approval"])
+        self.assertNotIn("PUT", self.calls)
+
+    def test_eevee_device_contract(self):
+        from blender_channel import graphics_backend
+        card = dict(renderer="NVIDIA GeForce RTX 4090/PCIe/SSE2", vendor="NVIDIA Corporation", backend="OPENGL")
+        self.assertEqual(graphics_backend(dict(engine="BLENDER_EEVEE", graphics=card)), "OPENGL")
+        for change in (dict(renderer="llvmpipe"), dict(vendor="Mesa"), dict(backend="CPU"), dict(backend=None)):
+            with self.assertRaises(ValueError):
+                graphics_backend(dict(engine="BLENDER_EEVEE", graphics={**card, **change}))
+        with self.assertRaises(ValueError):
+            graphics_backend(dict(engine="CYCLES", graphics=card))
 
     def test_sequence_limits_before_network(self):
         for frames, seconds in [(list(range(1, 13)), None), (list(range(1, 13)), 19),
@@ -642,7 +714,14 @@ class Trial(unittest.TestCase):
             self.assertEqual(db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
             self.assertEqual(db.status(self.doc["id"])["counts"], {"FAILED": 12})
 
+    def test_eevee_cancel_and_replace_only_the_missing_frame(self):
+        self.eevee()
+        self._short_tail(eevee=True)
+
     def test_short_tail_is_an_ordinary_sample_on_a_distinct_host(self):
+        self._short_tail(eevee=False)
+
+    def _short_tail(self, eevee):
         from uuid import uuid4
         placement = dict(machine_id=10, host_id=20)
         def transport(method, url, **kw):
@@ -658,6 +737,8 @@ class Trial(unittest.TestCase):
         preview = trial.trial(self.job, first, **opts)
         result = trial.trial(self.job, first, preview["approval"], **opts)
         self.assertEqual(result["valid"], 3)
+        if eevee:
+            self.assertEqual(result["eevee_reported_backends"], {"VULKAN": 3})
         placement.update(id=456, machine_id=11, host_id=21)
         self.doc["id"] = str(uuid4())
         self.sequence([4])
@@ -668,4 +749,6 @@ class Trial(unittest.TestCase):
         self.assertTrue(preview["distinct_replacement"])
         result = trial.trial(self.job, second, preview["approval"], **opts)
         self.assertEqual(result["valid"], 1)
+        if eevee:
+            self.assertEqual(result["eevee_reported_backends"], {"VULKAN": 1})
         self.assertEqual(self.case.storage.frames, [1, 2, 3, 4])

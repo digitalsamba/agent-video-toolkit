@@ -169,6 +169,13 @@ def run(*, single_deadline=None):
                         "sha": hashlib.sha256(data).hexdigest(),
                         "size": len(data),
                     }
+                    if task["request"].get("settings", {}).get("engine") == "BLENDER_EEVEE":
+                        stage = "device"
+                        if result.get("engine") != "BLENDER_EEVEE" or not isinstance(result.get("graphics"), dict):
+                            raise ValueError("Missing EEVEE device declaration")
+                        meta.update(engine=result["engine"], graphics=result["graphics"])
+                        if len(json.dumps(meta).encode()) > 512:
+                            raise ValueError("Oversized EEVEE device declaration")
                     stage = None
                     upload(
                         task["reply"],

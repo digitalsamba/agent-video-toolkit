@@ -32,7 +32,7 @@ The comparison grants no spending permission. For a live start use the explicitl
 
 ## Supervised Vast Cycles trial
 
-The [first live command run](HANDOFF.md#live-supervised-cycles-command) returned all three example frames and agreed with Salad. Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. It does not qualify Unreal, EEVEE, a full film or unattended operation.
+The [first live command run](HANDOFF.md#live-supervised-cycles-command) returned all three example frames and agreed with Salad. Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. For EEVEE use the [graphics checks](#supervised-vast-eevee). Keep Unreal, full films and unattended work outside this trial.
 
 Use one checkout and one controller for the account. Configure the two distinct Vast keys in the [private marketplace configuration](../cloud-rendering/OPERATIONS.md) and private R2 staging. Disable automatic top-up, check available credit and settle any open rental before starting. The owner must allow strangers to read every bundled file. Keep the provider console open for manual cleanup. Do not copy private preview files into chat.
 
@@ -61,7 +61,7 @@ uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
 
 ## Short Vast sequences
 
-The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. The [live repeat and shot change](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) passed for 12 and 20 frames. The [24-frame range](../../blender/discoveries/marketplace-qualification.md#live-paired-sequence) passed on two distinct hosts. Ranges of 25 through 48 frames remain untested. The film preview flags longer ranges with `exceeds_tested_length`. A false value only compares lengths. It cannot establish that the scene, hardware or timing matches. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
+The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. The [live repeat and shot change](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) passed for 12 and 20 frames. The [24-frame range](../../blender/discoveries/marketplace-qualification.md#live-paired-sequence) passed on two distinct hosts. The [26-frame kitchen range](../../blender/discoveries/marketplace-qualification.md#kitchen-cycles-range) passed on one host. The film preview flags ranges over 24 with `exceeds_paired_length` and over 26 with `exceeds_tested_length`. A false value only compares lengths. It cannot establish that the scene, hardware or timing matches. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
 
 ```sh
 uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
@@ -296,6 +296,24 @@ Worker reports are untrusted hints. They reuse the one-use metadata slot and con
 
 ## Use the kitchen results
 
-For the [same public Cycles scene](../../blender/discoveries/marketplace-qualification.md#kitchen-sample-repeat), preview frames 430 to 455 with `--frame-seconds 14`. The timing check projects 364 seconds inside a 435 second render window. The estimate uses the slowest of three leases rounded up. The full range has no live result. For the [different host exercise](../../../examples/blender-studio/README.md#measure-a-harder-cycles-sequence) use the existing 15 second allowance, or 390 seconds in total. Host and driver changes can invalidate either estimate. Sample again before relying on comparable throughput or changing the scene or picture settings.
+For the [same public Cycles scene](../../blender/discoveries/marketplace-qualification.md#kitchen-sample-repeat), preview frames 430 to 455 with `--frame-seconds 14`. The timing check projects 364 seconds inside a 435 second render window. The estimate uses the slowest of three leases rounded up. The full range took 267.422 seconds from the first lease to the last frame on a different placement. For the [different host exercise](../../../examples/blender-studio/README.md#measure-a-harder-cycles-sequence) use the existing 15 second allowance, or 390 seconds in total. Host and driver changes can invalidate either estimate. Sample again before relying on comparable throughput or changing the scene or picture settings.
 
-For EEVEE films use local or RunPod. [Both Vast hosts passed the textured diagnostic](../../blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast) using a separate transfer wrapper. The supervised Vast command accepts Cycles only. Keep the 540p EEVEE measurements separate from the 1080p Cycles timing.
+For EEVEE films use local or RunPod. [Both Vast hosts passed the textured diagnostic](../../blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast) using a separate transfer wrapper. For public batch tests follow the [EEVEE procedure](#supervised-vast-eevee). Keep the 540p EEVEE measurements separate from the 1080p Cycles timing.
+
+## Supervised Vast EEVEE
+
+Use this route only for an explicitly requested public trial with independent frames. The [supervision, approval and cleanup steps](#supervised-vast-cycles-trial) apply to both engines. The regular film command leaves Vast outside automatic selection.
+
+Choose a public spec and a reviewed copy of the [sample configuration](../../../examples/gpu-planning/vast-kitchen-sample.json). Match the frame numbers, project and revision to the source. Keep the pinned image and CUDA device check. The worker also needs NVIDIA graphics support. Prepare with Blender 5.3.0 and set the intended EEVEE sample count in the spec. The example uses a 960 by 540 picture.
+
+```sh
+uv run tools/blender_render.py batch prepare "$SPEC" --engine eevee --res 960x540 \
+  --config "$CONFIG" --out "$JOB_DIR"
+uv run tools/blender_render.py batch vast "$JOB_DIR/job.json" --run "$RUN_DIR"
+```
+
+For an authored EEVEE blend, use `batch package` with the original camera and shot metadata in the config. Check the prepared job for `BLENDER_EEVEE`, resolution, samples and frame numbers. Preflight compares the actual scene with the job. A change of engine requires new preparation and approval. The preview pins the machine and host automatically. For four or more frames follow the [short sequence procedure](#short-vast-sequences) with EEVEE lease timing including transfers. The earlier single upload diagnostic cannot predict individual lease times.
+
+For each completed frame check `eevee_reported_backends` in the batch report. The counts for Vulkan and OpenGL should sum to the valid frame count. A missing or unexpected NVIDIA RTX 4090 graphics report blocks the PNG upload. Treat device reports as worker claims. Independently match placement and deletion receipts and compare the PNGs against frozen references. Keep cancellation and replacement experimental until tested on live EEVEE workers.
+
+The [first integrated run](../../blender/discoveries/marketplace-qualification.md#integrated-eevee-batch) passed 26 kitchen frames at 960 by 540 with 16 samples. Its slowest lease was 9.413 seconds. The approved preview allowed 12 seconds per frame. Use a fresh sample before budgeting another scene or hardware configuration.

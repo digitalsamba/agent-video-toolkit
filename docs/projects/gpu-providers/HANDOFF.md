@@ -406,3 +406,16 @@ After the timeout, simulated tests exercised all four worker failure stages, unk
 The total planned hold was USD 0.709660. Both inventory views were empty after each run. Each dispatch tag and deletion matched the receipt. No retries ran. The regression suite ran 660 tests with two skips.
 
 After all eight upload slots expired, the sweep verified six Cycles slots and one per EEVEE run absent. Only the cached public blend remained under the project prefix. Vast showed provisional charges of USD 0.021, 0.031 and 0.005 respectively, totalling USD 0.057. Settlement can change these amounts. Do not use them to estimate another rental.
+
+## Integrated EEVEE and full kitchen Cycles range
+
+2 January 2027. A new USD 0.60 plan covered two consecutive supervised public rentals with no retries. Both matched the same verified RTX 4090 machine and host in the independent inventory view, with driver 580.196.07. Each rental was closed and deletion confirmed before continuing. That placement differed from the earlier successful Cycles sample and both textured EEVEE diagnostic hosts.
+
+| Job | Frames | USD per hour | Planned hold USD | Worker seconds | Controller seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Cycles at 1080p](../../blender/discoveries/marketplace-qualification.md#kitchen-cycles-range) | 26 | 0.475 | 0.235073 | 335.231 | 336.331 |
+| [EEVEE at 540p](../../blender/discoveries/marketplace-qualification.md#integrated-eevee-batch) | 26 | 0.475 | 0.235073 | 176.584 | 177.324 |
+
+The combined planning hold was USD 0.470146. The two jobs used different resolutions, sample counts and delivery sizes. These figures cannot isolate the effect of the engine.
+
+After expiry both inventory views remained empty. The dispatch and deletion records matched both receipts. All 104 temporary slots were verified absent, with only the two public input blends cached in project storage. The provisional charges were USD 0.050 for Cycles and USD 0.044 for EEVEE, totalling USD 0.094. Settlement can change these amounts. The expanded regression suite ran 733 tests with two skips.

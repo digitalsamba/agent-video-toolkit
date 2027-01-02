@@ -289,4 +289,4 @@ For a second host add another `--reference "$trial/remote" "$FIRST_FINGERPRINT"`
 
 Every frame must have the right number and digest. The maximum absolute channel mean is 1 on an 8-bit scale and the maximum rounded mean over each 16 pixel tile is 24. Each pose must be closer in mean RGB absolute difference to the corresponding reference than to either adjacent reference. All 26 poses must differ in this specific animation. See the [control results](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-controls).
 
-[Two verified Vast hosts passed this diagnostic](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast). Use local or RunPod for EEVEE films. The supervised Vast command accepts Cycles only.
+[Two verified Vast hosts passed this diagnostic](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast). Use local or RunPod for EEVEE films. Use the [supervised EEVEE trial](../../docs/projects/gpu-providers/USAGE.md#supervised-vast-eevee) to test individual frame delivery.

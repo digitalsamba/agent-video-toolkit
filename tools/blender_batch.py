@@ -30,7 +30,7 @@ def _inspect(scene, out, config):
 
 
 def package(scene, out, config):
-    """Relocate a trusted, already authored Cycles scene without editing its contents."""
+    """Relocate a trusted, already authored scene without editing its contents."""
     import shutil
     from blender_storage import asset_path
 
@@ -268,7 +268,7 @@ class PodRental:
 
 
 def add_parser(sub):
-    batch = sub.add_parser("batch", help="prepare, plan and check Cycles jobs")
+    batch = sub.add_parser("batch", help="prepare, plan and check Blender jobs")
     actions = batch.add_subparsers(dest="action", required=True)
     for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
         help_text = "cancel a reference or supervised marketplace job" if op == "cancel" else "Local CPU reference job: " + op
@@ -308,9 +308,9 @@ def add_parser(sub):
     build.add_argument("spec")
     build.add_argument("--out", required=True, help="new private job directory")
     build.add_argument("--config", required=True)
-    build.add_argument("--engine", choices=["cycles"])
+    build.add_argument("--engine", choices=["cycles", "eevee"])
     build.add_argument("--res")
-    pack = actions.add_parser("package", help="copy a trusted Cycles blend and relative dependencies")
+    pack = actions.add_parser("package", help="copy a trusted Cycles or EEVEE blend and relative dependencies")
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
@@ -325,7 +325,7 @@ def add_parser(sub):
                         help="write a new unapproved copy of a complete public job using the saved inputs")
     choice.add_argument("--prepare-missing", action="store_true",
                         help="write a new unapproved job beside the original for just the missing frames")
-    vast = actions.add_parser("vast", help="preview a supervised public Cycles trial on one Vast GPU",
+    vast = actions.add_parser("vast", help="preview a supervised public Cycles or EEVEE trial on one Vast GPU",
                               allow_abbrev=False)
     vast.add_argument("job")
     vast.add_argument("--run", required=True, help="new private directory for this one attempt")
