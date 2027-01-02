@@ -12,16 +12,16 @@ import json,sys
 from pathlib import Path
 sys.path.insert(0,'tools')
 from vast_receipts import Intent, Event, _credentials, check
-from vast_observer import fingerprint, read_vast
+from vast_observer import scope, read_view
 d=json.loads((Path(sys.argv[1])/'baseline').read_text())
 d['baseline']=tuple(Event(**e) for e in d['baseline'])
 intent=Intent(**d)
 if len(sys.argv)==2:
-    print(fingerprint(intent))
+    print(json.dumps(scope(intent)))
 else:
     keys, missing=_credentials(('VAST_RECOVERY_API_KEY',))
     check(not missing)
-    print(json.dumps(read_vast(intent,sys.argv[2],keys[0])))
+    print(json.dumps(read_view(intent,sys.argv[2],keys[0])))
 `
 async function run(directory) {
   const output = mkdtempSync(join(directory,'observer-'))
@@ -29,12 +29,24 @@ async function run(directory) {
     return execFileSync('.venv/bin/python',['-c',reader,directory,...args],
       {stdio:['ignore','pipe','ignore'],timeout:34000}).toString().trim()
   }
-  const PIN = read()
+  const SCOPE = read()
+  const {pin:PIN} = JSON.parse(SCOPE)
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules:[{type:'ESModule',path:join(source,'observer.mjs')}],
-    compatibilityDate:'2026-12-01',bindings:{PIN},d1Databases:['DB'],
-    serviceBindings:{READER:async req=>{
-      if(req.method!=='GET'||req.url!=='https://reader.invalid/v1/sample') return new Response('',{status:403})
+    modules:[
+      {type:'ESModule',path:join(source,'local.mjs'),contents:`
+        import observer from './observer.mjs'
+        import reader from './reader.mjs'
+        export default {
+          scheduled(event,{DB,PIN,SCOPE,SOURCE}) {
+            const READER = {fetch:(url,init)=>reader.fetch(new Request(url,init),{SCOPE,SOURCE})}
+            return observer.scheduled(event,{DB,PIN,READER})
+          }
+        }`},
+      ...['reader.mjs','observer.mjs'].map(file=>({type:'ESModule',path:join(source,file)})),
+    ],
+    compatibilityDate:'2026-12-01',bindings:{PIN,SCOPE},d1Databases:['DB'],
+    serviceBindings:{SOURCE:async req=>{
+      if(req.method!=='GET'||req.url!=='https://source.invalid/v1/view') return new Response('',{status:403})
       try {
         return new Response(read(req.headers.get('x-challenge')))
       } catch {

@@ -22,27 +22,16 @@ def snapshot(api, intent, challenge, *, now=time.time):
     pin = fingerprint(intent)
     started = now()
     check(re.fullmatch(r"[a-f0-9]{32}", challenge) and started >= intent.end + 60)
-    events = history(api, intent.account)
-    closed = len(events) == len(intent.baseline) + 2
-    event = _match_creation(events[int(closed):], intent)
-    deleted = None
-    expected = [{"id": str(event.contract), "name": intent.label}]
-    if closed:
-        d = events[0]
-        check(not d.created and d.contract == event.contract and d.seq > event.seq
-              and event.at <= d.at <= started and (d.key is None or positive(d.key)))
-        deleted = asdict(d)
-        expected = []
-    check(api.audit_inventory() == expected and history(api, intent.account) == events
-          and api.audit_inventory() == expected)
+    first = _view(api, intent, challenge, now=lambda: started)
+    check(first == _view(api, intent, challenge, now=lambda: started))
     finished = now()
     check(started <= finished <= started + 30)
     return dict(pin=pin, challenge=challenge, started=int(started * 1000), finished=int(finished * 1000),
-                evidence=dict(creation=asdict(event), deletion=deleted,
-                              label=None if closed else intent.label))
+                evidence=dict(creation=first["creation"], deletion=first["deletion"],
+                              label=None if first["deletion"] else intent.label))
 
 
-def read_vast(intent, challenge, key):
+def _read(intent, challenge, key, operation):
     """Keep the secret inside the trusted reader. Restrict the transport even for a broad key."""
     import requests
     from blender_market import Vast
@@ -57,4 +46,37 @@ def read_vast(intent, challenge, key):
 
     with Reader() as session:
         session.trust_env = False
-        return snapshot(Vast(session, [key]), intent, challenge)
+        return operation(Vast(session, [key]), intent, challenge)
+
+
+def read_vast(intent, challenge, key):
+    return _read(intent, challenge, key, snapshot)
+
+
+def scope(intent):
+    return dict(pin=fingerprint(intent), account=intent.account, launch_key=intent.launch_key,
+                label=intent.label, user_agent=intent.user_agent, start=intent.start, end=intent.end)
+
+
+def _view(api, intent, challenge, *, now=time.time):
+    """One bounded projection for the independent reader. Reject unrelated inventory locally."""
+    pin = fingerprint(intent)
+    started = now()
+    check(re.fullmatch(r"[a-f0-9]{32}", challenge) and started >= intent.end + 60)
+    events = history(api, intent.account)
+    closed = len(events) == len(intent.baseline) + 2
+    event = _match_creation(events[int(closed):], intent)
+    deleted = None
+    if closed:
+        d = events[0]
+        check(not d.created and d.contract == event.contract and d.seq > event.seq
+              and d.user_agent is None and event.at <= d.at <= started and (d.key is None or positive(d.key)))
+        deleted = asdict(d)
+    inventory = api.audit_inventory()
+    expected = [] if closed else [{"id": str(event.contract), "name": intent.label}]
+    check(inventory == expected)
+    return dict(pin=pin, challenge=challenge, creation=asdict(event), deletion=deleted, inventory=inventory)
+
+
+def read_view(intent, challenge, key):
+    return _read(intent, challenge, key, _view)

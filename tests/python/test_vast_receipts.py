@@ -244,3 +244,13 @@ class ObserverTests(unittest.TestCase):
             self.reader.read_vast(self.intent, 'c'*32, 'dummy')
             send.assert_called_once()
             self.assertFalse(send.call_args.kwargs['allow_redirects'])
+
+    def test_reader_view_never_returns_baseline_or_unrelated_inventory(self):
+        view = self.reader._view(self.api, self.intent, 'c'*32, now=lambda: 260)
+        self.assertEqual(set(view), {'pin', 'challenge', 'creation', 'deletion', 'inventory'})
+        self.assertEqual(view['pin'], self.reader.scope(self.intent)['pin'])
+        self.assertEqual(view['inventory'], [])
+        self.assertNotIn('secret', str(view))
+        self.api.audit_inventory.return_value = [dict(id='100', name='private')]
+        with self.assertRaises(vr.CatalogError):
+            self.reader._view(self.api, self.intent, 'c'*32, now=lambda: 260)
