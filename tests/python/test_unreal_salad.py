@@ -12,6 +12,40 @@ import salad_probe as probe
 
 
 class SaladProbe(unittest.TestCase):
+    def test_headless_mode_is_separate_and_uses_only_exposed_drivers(self):
+        import glob
+        import json
+        import os
+        import re
+        import tempfile
+        from unittest.mock import Mock, patch
+
+        args = probe.command(headless=True)
+        self.assertTrue(all(0 < len(s) <= 1000 for s in args))
+        source = zlib.decompress(base64.b64decode("".join(args[7:])))
+        self.assertIn(b"headless_driver()", source)
+        self.assertNotIn(b"headless_driver", zlib.decompress(base64.b64decode("".join(probe.command()[7:]))))
+        with self.assertRaises(ValueError):
+            probe.command(True, headless=True)
+        emit = Mock()
+        ns = dict(os=os, glob=glob, json=json, re=re, emit=emit)
+        exec(probe.HEADLESS, ns)
+        with (tempfile.TemporaryDirectory() as work, patch.dict(os.environ, XDG_RUNTIME_DIR=work),
+              patch("glob.glob", return_value=[]) as paths, patch("ctypes.CDLL") as loader):
+            os.environ.pop("VK_DRIVER_FILES", None)
+            loader.side_effect = OSError("libXext.so.6: cannot open shared object file: No such file or directory")
+            ns["headless_driver"]()
+            self.assertNotIn("VK_DRIVER_FILES", os.environ)
+            self.assertIn("missing libXext.so.6", emit.call_args.kwargs["unavailable"].values())
+            loader.side_effect = None
+            paths.return_value = ["nvidia.json"]
+            ns["headless_driver"]()
+            self.assertNotIn("VK_DRIVER_FILES", os.environ)
+            paths.return_value = []
+            ns["headless_driver"]()
+            manifest = json.loads(Path(os.environ["VK_DRIVER_FILES"]).read_text())
+            self.assertEqual(manifest["ICD"]["library_path"], "libEGL_nvidia.so.0")
+
     def test_schedule_rolls_over_utc_midnight_without_scale_up(self):
         deadline = datetime(2026, 12, 31, 23, 59, tzinfo=timezone.utc).timestamp()
         actions = probe.shutdown_actions(deadline)

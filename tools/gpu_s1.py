@@ -18,6 +18,7 @@ COUNT, SIZE, FPS = 540, [1920, 1080], 24
 
 
 REFERENCE = "23926aa08f05d2140c1f18af16585bb756a15daf0d2680646efb06f43822a741"
+SALAD_HIGH = "e5315f9b4c9ee453a58861b30972fbad949f5eb5fff9ef9629dcd86b203811f6"
 SOUND = "7c8380cad580f91fa3c8a57acd6d6c625acda79933919de627b8ee5baab9257e"
 
 
@@ -122,12 +123,53 @@ def check_movie(movie, sound, frames):
     return dict(audio_correlation=coeff, movie_worst_mae=worst, transfer=video["color_transfer"])
 
 
+def check_sequence(reference, job_path, journal):
+    """Compare every frame of a closed public range with the single-worker Salad run."""
+    from blender_job import RenderJob
+    from blender_storage import collect_frames
+
+    job = RenderJob(job_path.read_text())
+    doc = job.to_dict()
+    frames = doc["frames"]
+    require(1 <= len(frames) <= 48 and 1 <= frames[0] <= frames[-1] <= COUNT
+            and frames == list(range(frames[0], frames[-1] + 1)), "Expected a short consecutive S1 range")
+    require(doc["picture"]["resolution"] == SIZE and not doc["picture"]["alpha"],
+            "Expected opaque S1 resolution")
+    require(freeze(reference, COUNT) == SALAD_HIGH, "Unrecognized high priority Salad reference")
+    worst = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "checked"
+        result = collect_frames(job, journal, [], target)
+        require(result["complete"], "Incomplete range")
+        for n in frames:
+            name = f"{n:06}.png"
+            with Image.open(reference / name) as ref, Image.open(target / "frames" / name) as candidate:
+                require(list(ref.size) == SIZE and candidate.mode == "RGB", f"Wrong frame {n}")
+                worst = max(worst, compare(ref.convert("RGB"), candidate, 1))
+    require(freeze(reference, COUNT) == SALAD_HIGH, "Reference changed during check")
+    return dict(first=frames[0], last=frames[-1], verified=len(frames), png_worst_mae=worst,
+                reference=SALAD_HIGH, live_qualified=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("reference", "frames", "movie", "sound"):
-        parser.add_argument(name, type=Path)
+    parser.add_argument("reference", type=Path)
+    parser.add_argument("frames", type=Path, help="film frames folder or prepared job JSON for --sequence-journal")
+    for name in ("movie", "sound"):
+        parser.add_argument(name, type=Path, nargs="?")
+    parser.add_argument("--sequence-journal", type=Path, help="check a closed short range against the high priority Salad run")
     parser.add_argument("--replay", type=int, choices=[1, 5])
     args = parser.parse_args()
+    if args.sequence_journal:
+        if args.movie or args.sound or args.replay:
+            parser.error("Use --sequence-journal with just the reference and job")
+        try:
+            print(json.dumps(check_sequence(args.reference, args.frames, args.sequence_journal)))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return
+    if not args.movie or not args.sound:
+        parser.error("The full film comparison requires a movie and sound")
     result = dict(reference=freeze(args.reference, COUNT), frames=freeze(args.frames, COUNT),
                   audio=hashlib.sha256(args.sound.read_bytes()).hexdigest(), live_qualified=False)
     require(result["reference"] == REFERENCE and result["audio"] == SOUND, "Unrecognized S1 reference or audio")

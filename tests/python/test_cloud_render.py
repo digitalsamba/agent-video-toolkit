@@ -79,6 +79,37 @@ class SpecKey(unittest.TestCase):
             self.assertNotEqual(key, br.spec_key(folder / "spec.json", "1920x1080"))
 
 
+class EeveeResume(unittest.TestCase):
+    def test_check_card_on_first_rendered_frame(self):
+        import runpy
+
+        scene = SimpleNamespace(render=SimpleNamespace(engine="BLENDER_EEVEE"), frame_set=mock.Mock())
+        bpy = mock.Mock()
+        bpy.context.scene = scene
+        bpy.app.version_string = "5.3"
+        def render(**kwargs):
+            Path(scene.render.filepath).write_bytes(b"test")
+        bpy.ops.render.render.side_effect = render
+        for card in ("llvmpipe", "SwiftShader", "RTX 4090"):
+            graphics = mock.Mock()
+            graphics.platform.renderer_get.return_value = card
+            with (tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()),
+                  mock.patch.dict(sys.modules, bpy=bpy, gpu=graphics)):
+                draw = runpy.run_path(str(cr.WORKER / "cloud_frames.py"))["draw"]
+                folder = Path(tmp)
+                (folder / "done.json").write_text("[1]")
+                (folder / "000002.png").touch()
+                plan = dict(frames=[1, 2, 3, 4], backends=[])
+                if card == "RTX 4090":
+                    draw(plan, folder)
+                    self.assertTrue((folder / "000004.png").exists())
+                else:
+                    with self.assertRaises(SystemExit):
+                        draw(plan, folder)
+                    self.assertFalse((folder / "000003.png").exists())
+                graphics.platform.renderer_get.assert_called_once()
+
+
 class Limits(unittest.TestCase):
     def draw(self, **kw):
         out = io.StringIO()

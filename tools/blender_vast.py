@@ -235,9 +235,12 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
         prior = _prior_run(replace_run, job) if replace_run is not None else None
         avoid = None
         if avoid_run is not None:
-            require(prior or cancel_after, "Host exclusion requires a cancellation or replacement drill")
             avoid = read(Path(avoid_run) / "preview.json")
-            require(avoid.get("placement") and avoid.get("address"), "Missing prior host evidence")
+            placement = avoid.get("placement")
+            require(isinstance(placement, dict) and isinstance(avoid.get("address"), str)
+                    and avoid["address"].isdigit() and all(
+                        type(placement.get(k)) is int and placement[k] > 0 for k in ("machine_id", "host_id")
+                    ), "Missing prior host evidence")
         verify_tree(job_path.parent, doc["inputs"]["files"])
         folder = Path(run).resolve()
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -265,7 +268,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
                 drill = bool(prior or cancel_after)
-                placements = {} if drill or (saved and "placement" in saved) else None
+                placements = {} if drill or avoid or (saved and "placement" in saved) else None
                 machine_id = None
                 if saved and placements is not None:
                     machine_id = saved.get("placement", {}).get("machine_id")
@@ -284,7 +287,7 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                 except NoListing:
                     # The hourly-price page can omit every affordable transfer rate.
                     # Search once more only on an unapproved, ordinary preview.
-                    if saved or drill:
+                    if saved or placements is not None:
                         raise
                     placements = {}
                     now = datetime.fromtimestamp(clock(), timezone.utc)
@@ -308,7 +311,8 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                     _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
                                                               bucket_name=config["bucket_name"]))
                     return dict(preview=True, sequence=sequence, cancel_after=cancel_after,
-                                distinct_replacement=bool(prior), provider="vast", job=doc["id"], frames=doc["frames"],
+                                distinct_replacement=bool(prior), excluded_prior_host=bool(avoid),
+                                provider="vast", job=doc["id"], frames=doc["frames"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],
                                 hourly_usd=record["hourly"], hold_usd=hold/1e6, budget_usd=opts["budget_usd"],
                                 max_seconds=opts["max_seconds"], maximum_liability_usd=None,

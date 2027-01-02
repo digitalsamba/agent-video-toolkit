@@ -1367,6 +1367,9 @@
       "path": "tools/gpu_s1.py",
       "description": "Check the public Disk Panic benchmark against reference pictures and audio and rehearse missing frame recovery offline",
       "usage": "uv run tools/gpu_s1.py REFERENCE FRAMES MOVIE SOUND --replay 5",
+      "options": {
+        "--sequence-journal": "Use SALAD_HIGH_FRAMES JOB --sequence-journal JOURNAL to check a closed Disk Panic range offline"
+      },
       "status": "experimental",
       "category": "3d"
     },

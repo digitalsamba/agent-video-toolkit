@@ -73,6 +73,8 @@ Choose 4 to 48 consecutive opaque 8-bit frames at full scale, up to 2,073,600 pi
 
 Review the projected time and hold. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
 
+For a [full repeat on another host](../../blender/discoveries/marketplace-qualification.md#repeating-a-sequence), prepare a fresh job and use a new run directory. Add `--avoid-run PREVIOUS_RUN` to the preview and keep it on the separately approved start. The earlier preview must contain a listing, machine and host. Check `excluded_prior_host` and independently confirm the actual placement while the rental is live. This option excludes one placement. It neither cancels the new run nor limits it to missing frames.
+
 After completion, check the timing from the controller journal using the job UUID from the preview.
 
 ```sh
@@ -80,6 +82,13 @@ uv run tools/blender_render.py batch report "$JOB_UUID" --journal scratch/seq-ru
 ```
 
 For a single closed Vast or Salad worker with no retries and non-overlapping leases, the JSON report includes `serial_timing`. The mean includes transfers and gaps between frames. The slowest lease excludes gaps. Treat `slowest_lease_rounded_up_s` as a starting point for comparable work and add headroom for harder shots. On this run the mean was 13.548 seconds and the slowest lease was 14.654 seconds. A new job still needs a fresh review.
+
+For the Disk Panic qualification fixture, set `SALAD_HIGH_FRAMES` to the retained 540-frame high priority single-worker reference. This offline comparison verifies its digest and reads a single closed job journal. It compares all requested frames with the S1 tolerances of one channel mean and 24 per reduced 16 pixel tile. It cannot certify hardware identity or provider cleanup.
+
+```sh
+uv run tools/gpu_s1.py "$SALAD_HIGH_FRAMES" scratch/seq-job/job.json \
+  --sequence-journal scratch/seq-run/state.sqlite
+```
 
 Make a silent MP4 at the job frame rate with FFmpeg. This command checks the journal and stored frames and writes a new file beside the job. A range may cross a shot boundary. Missing frames, gaps, alpha and holds prevent preview assembly.
 

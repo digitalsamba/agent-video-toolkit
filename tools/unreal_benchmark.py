@@ -203,6 +203,8 @@ def graphics_report(path):
         if isinstance(errors, list) and any(isinstance(line, str) and "libXext.so.6: cannot open" in line
                                             for line in errors):
             return dict(result, reason="Vulkan loader missing libXext.so.6. Check Debian libxext6")
+        if any(row.get("native_libraries") == [] and row.get("nvidia_manifest") is False for row in rows):
+            return dict(result, reason="No loadable NVIDIA Vulkan driver or manifest. Check EGL and GLX dependency results")
         if any(row.get("nvidia_glx") is False for row in rows):
             return dict(result, reason="Cannot load NVIDIA GLX. Check driver mounts and library dependencies")
         return dict(result, reason="Expected one discrete NVIDIA RTX 4090 Vulkan adapter")

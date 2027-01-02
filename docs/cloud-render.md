@@ -112,6 +112,8 @@ One scene and one evening, so read it as a guide. A heavier scene takes longer e
 
 ## If it stops
 
+For EEVEE, check the renderer on the first frame actually drawn after a resume. See the [skipped frame test](blender/discoveries/marketplace-qualification.md#eevee-resume).
+
 Run the same command again. Finished frames are kept and only the missing ones are drawn. Changing the scene starts afresh.
 
 | It says | Do |

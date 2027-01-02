@@ -71,6 +71,8 @@ class Graphics(unittest.TestCase):
         self.rows[2].update(errors=[])
         self.rows.insert(2, dict(xext=True, egl=True, nvidia_glx=False))
         self.assertIn("NVIDIA GLX", self.check(self.rows)["reason"])
+        self.rows.insert(3, dict(native_libraries=[], nvidia_manifest=False))
+        self.assertIn("EGL and GLX", self.check(self.rows)["reason"])
 
     def test_require_matching_native_draws(self):
         for index, changes in [(1, dict(smi="other")), (2, dict(devices=["llvmpipe"])),

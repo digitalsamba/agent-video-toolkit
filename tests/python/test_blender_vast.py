@@ -231,6 +231,28 @@ class Trial(unittest.TestCase):
                 self.attempt(seconds)
         self.assertFalse(self.calls)
 
+    def test_short_reference_check_reopens_closed_journal(self):
+        import gpu_s1
+
+        self.sequence([2, 3, 4, 5])
+        token = self.attempt(15)["approval"]
+        self.attempt(15, token)
+        ref = self.case.root / "salad"
+        ref.mkdir()
+        for n in range(1, 7):
+            (ref / f"{n:06}.png").write_bytes(self.case.storage.png)
+        journal = self.run / "state.sqlite"
+        with patch.multiple(gpu_s1, COUNT=6, SIZE=[64, 32], SALAD_HIGH=gpu_s1.freeze(ref, 6)):
+            result = gpu_s1.check_sequence(ref, self.job, journal)
+            self.assertEqual((result["verified"], result["png_worst_mae"]), (4, 0))
+            self.assertFalse(result["live_qualified"])
+            Image.new("RGB", (64, 32), "white").save(ref / "000003.png")
+            with self.assertRaisesRegex(ValueError, "Unrecognized"):
+                gpu_s1.check_sequence(ref, self.job, journal)
+            with patch.object(gpu_s1, "SALAD_HIGH", gpu_s1.freeze(ref, 6)):
+                with self.assertRaisesRegex(ValueError, "tile"):
+                    gpu_s1.check_sequence(ref, self.job, journal)
+
     def test_sequence_approval_binds_time_and_range(self):
         self.sequence(list(range(1, 13)))
         preview = self.attempt(15)
@@ -375,6 +397,45 @@ class Trial(unittest.TestCase):
         with self.assertRaises(ValueError):
             collect_frames(original, first, also, self.case.root / "bad")
         self.assertFalse((self.case.root / "bad").exists())
+
+    def test_full_repeat_excludes_the_prior_host_without_cancelling(self):
+        prior = self.case.root / "previous"
+        prior.mkdir()
+        evidence = prior / "preview.json"
+        def save(machine, host, address="999"):
+            evidence.write_text(json.dumps(dict(address=address, placement=dict(machine_id=machine, host_id=host))))
+
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                response.json()["offers"][0].update(machine_id=10, host_id=20)
+            return response
+
+        self.api.session.request.side_effect = transport
+        self.sequence(list(range(1, 13)))
+        def repeat(token=None):
+            return trial.trial(self.job, self.run, token, frame_seconds=15, avoid_run=prior,
+                               clock=lambda: self.now, sleep=lambda _: None)
+
+        for args in [(10, 21), (11, 20), (11, 21, "123")]:
+            save(*args)
+            with self.assertRaises(trial.NoListing):
+                repeat()
+        save(11, 21)
+        preview = repeat()
+        self.assertTrue(preview["excluded_prior_host"])
+        self.assertFalse(preview["distinct_replacement"])
+        self.assertNotIn("machine_id", json.dumps(preview))
+        token = preview["approval"]
+        save(12, 21)
+        with self.assertRaises(trial.Refused):
+            repeat(token)
+        with self.assertRaises(trial.Refused):
+            self.attempt(15, token)
+        self.assertNotIn("PUT", self.calls)
+        save(11, 21)
+        result = repeat(token)
+        self.assertEqual((result["state"], result["valid"]), ("COMPLETED", 12))
 
     def test_pinned_drill_requires_new_machine_and_host(self):
         from uuid import uuid4
