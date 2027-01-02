@@ -102,6 +102,7 @@ The full list, with every command, tool and example, is in [docs/features.md](do
 - [Everything in the toolkit](docs/features.md): skills, commands, templates, tools, the showcase table and the project layout
 - [Getting Started](docs/getting-started.md)
 - [Modal Setup](docs/modal-setup.md) — Cloud GPU with Modal (recommended)
+- [Blender and Unreal GPU choices](docs/projects/gpu-providers/USAGE.md) for Salad, Vast and RunPod Secure, with live previews before renting
 - [RunPod Setup](docs/runpod-setup.md) — Cloud GPU with RunPod (alternative)
 - [Creating Templates](docs/creating-templates.md)
 - [Creating Brands](docs/creating-brands.md)

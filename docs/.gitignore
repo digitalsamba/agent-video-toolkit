@@ -15,3 +15,8 @@
 !/projects/unreal-rendering/benchmarks/results/runpod-u5.json
 !/projects/unreal-rendering/benchmarks/results/salad-u8.json
 !/projects/unreal-rendering/benchmarks/results/runpod-u9.json
+!/projects/gpu-providers/
+/projects/gpu-providers/**
+!/projects/gpu-providers/ROADMAP.md
+!/projects/gpu-providers/HANDOFF.md
+!/projects/gpu-providers/USAGE.md

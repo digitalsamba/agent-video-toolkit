@@ -388,6 +388,72 @@ class Outputs:
         return rows
 
 
+def collect_frames(job, journal, additions, out):
+    """Export checked PNGs from closed public attempts without changing their journals."""
+    from contextlib import closing
+    import sqlite3
+    from blender_job import RenderJob
+    from blender_state import Journal
+
+    target = job.to_dict()
+    wanted = set(target["frames"])
+    sources = {}
+    seen = set()
+    jobs = [(job, journal)] + [(RenderJob(Path(p).read_text()), j) for p, j in additions]
+    for current, path in jobs:
+        doc = current.to_dict()
+        key = doc["id"]
+        if (key in seen or doc["project"] != target["project"] or current.picture_hash != job.picture_hash
+                or doc["execution"]["sensitivity"] != "public" or not wanted.issuperset(doc["frames"])):
+            raise ValueError("Expected distinct public jobs with matching project, inputs, picture and frame range")
+        seen.add(key)
+        path = Path(path).resolve(strict=True)
+        blobs = path.parent / "blobs"
+        if blobs.is_symlink() or not blobs.is_dir():
+            raise ValueError("Missing controller output store")
+        try:
+            with closing(Journal(path, readonly=True)) as db:
+                if db.load(key) != current or db.row(key)["state"] not in ("COMPLETED", "FAILED", "CANCELLED"):
+                    raise ValueError("Expected an identical finished or cancelled job")
+                workers = db.db.execute("SELECT * FROM workers WHERE job=?", (key,)).fetchall()
+                if not workers or any(w["state"] != "CLOSED" or w["provider"] not in ("salad", "vast")
+                                      or not w["handle"] and w["reserved"] for w in workers):
+                    raise ValueError("Reconcile all marketplace workers before collecting frames")
+                rows = db.db.execute("SELECT number,state,digest FROM frames WHERE job=? ORDER BY number",
+                                     (key,)).fetchall()
+                if [row["number"] for row in rows] != doc["frames"]:
+                    raise ValueError("Frame list differs from job")
+                for number, state, sha in rows:
+                    if state != "COMPLETED":
+                        continue
+                    if number in sources:
+                        raise ValueError(f"Frame {number} was already supplied before job {key}")
+                    if not isinstance(sha, str) or not re.fullmatch("[a-f0-9]{64}", sha):
+                        raise ValueError(f"Invalid digest for frame {number}")
+                    sources[number] = (blobs / sha, sha)
+        except sqlite3.Error:
+            raise ValueError("Cannot read controller journal") from None
+
+    missing = sorted(wanted - sources.keys())
+    if out is not None and (out.exists() or out.is_symlink()):
+        raise ValueError("Use a new output directory")
+    with tempfile.TemporaryDirectory(dir=out.parent if out else None) as tmp:
+        stage = Path(tmp)
+        for number, (source, sha) in sources.items():
+            if validate_png(source, target["picture"]) != sha:
+                raise ValueError(f"Invalid frame {number}")
+            if out is not None:
+                dest = stage / f"{number:06d}.png"
+                shutil.copyfile(source, dest)
+                if digest(dest) != sha:
+                    raise ValueError("Frame changed during export")
+        if out is not None:
+            out.mkdir(mode=0o700, exist_ok=False)
+            stage.rename(out / "frames")
+    return dict(complete=not missing, verified=sorted(sources), missing=missing,
+                picture_hash=job.picture_hash, exported=out is not None)
+
+
 def retention_report(paths, days, *, clock=time.time):
     """Review logical cache references offline. Never infer ownership of remote objects."""
     from contextlib import closing

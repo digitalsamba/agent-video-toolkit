@@ -53,3 +53,25 @@ Even at the best modeled warm rate, offsetting editor ingress alone takes about 
 At 22:52 [Community](https://docs.runpod.io/api-reference-v2/catalog/get-a-gpu-type) returned NONE at USD 0.34 and no sites. Secure reported HIGH at USD 0.89 and eight rows. [SaladCloud](https://docs.salad.com/container-engine/explanation/core-concepts/overview) returned 305 low and 346 medium slots at USD 0.253 and 0.347 for the U6 shape. Consumer WSL2 placement, ephemeral cache, graphics and shutdown remain unresolved. RunPod and Vast instance lists, Vast volumes and Salad groups were empty.
 
 Run the [U6 verification commands](provider-eligibility.md#accounting-and-verification). 229 Unreal passes, two skips for live Stage and GNU tar, 73 Blender passes. U5 now reports USD 0.319931 and 0.284644 over 1264.141 and 1121.405 billed seconds. Combined USD 0.604575 versus USD 0.606375 estimated, about 0.30 percent high. Four posted Pod charges total USD 1.426817 excluding ancillary costs. Preserve historical reservations and the USD 0.50 allowance. U7 used none of its additional USD 5.
+
+## V1 recheck on 1 January 2027
+
+At 20:58 UTC on revision 7088c313 both read-only catalogue commands above returned zero offers in the 900 to 3600 second window. The unbounded samples contained eight verified datacenter 4090 offers and 77 verified datacenter offers with at least 23000 MB GPU RAM. Their shortest positive windows were about 29.7 days and 42 hours respectively. The samples overlap. No launch, volume, engine transfer or live fault test followed.
+
+The [create schema](https://docs.vast.ai/api-reference/instances/create-instance) still gave us no verified renter deadline. The [contract FAQ](https://docs.vast.ai/guides/reference/faq/instances) describes a stop at rental expiry and possible extension. [Stopped instances can still accrue storage charges](https://docs.vast.ai/guides/instances/pricing). A short offer alone cannot pass V1. Require an effective independent cutoff through stalled boot, verified destruction of compute and storage, and a final itemised bill including traffic. The [offline exercise](../../projects/gpu-providers/USAGE.md#v1-controller-loss-rehearsal) assumes the missing guarantees to test recovery logic. Keep Vast starts disabled for Blender and Unreal.
+
+## 2 January 2027 screening
+
+At 00:09 UTC the read-only 160 GB datacenter queries returned 77 verified offers with at least 23000 MB GPU RAM and seven RTX 4090 offers. Shortest positive windows were approximately 38.8 hours and 57.6 days respectively. Neither explicit 900 to 3600 second query returned an offer. The samples can overlap.
+
+The [separate Blender cost screen](../../../examples/vast-watchdog/README.md#exposure-if-the-controller-and-watchdog-both-fail) uses a 30 GB allocation and different hardware filters. Do not extrapolate its rates to an Unreal cache. The warm synthetic timer passed, but the live creation notification schema, provider cutoff, storage, transfer liability and graphics probe remain unresolved. No Vast resources were created.
+
+## Contract lookup and residual costs on 2 January 2027
+
+Two independent keys returned matching historical rental events from the [Vast audit API](https://docs.vast.ai/cli/reference/show-audit-logs). A contract ID can corroborate an instance independently of a laptop receipt. Visibility latency during a stalled boot and the immutable binding to the dispatch remain unverified. Keep private engine transfers disabled.
+
+At 01:00 UTC a wider [30 GB screening](../../../examples/vast-watchdog/README.md#provider-limits-to-confirm) returned 20 offers with zero quoted upload and download charges. All charged for disk. The free-disk search and 20 to 60 minute search were empty. No query reached its 100-row limit. This broader shape cannot qualify a 160 GB editor cache. [Negative balances](https://docs.vast.ai/guides/reference/billing) rule out using remaining credit as proof of the spending ceiling. Keep the independent deadline and storage requirements.
+
+## Editor window on 2 January 2027
+
+At 07:10 UTC the 160 GB datacenter search returned eight verified 4090 offers. The wider memory class returned 81 offers. The shortest positive windows were 2,532,863 and 114,561 seconds respectively. Neither bounded query found a contract in the 900 to 3,600 second range. The [creation API](https://docs.vast.ai/api-reference/instances/create-instance) documents cancellation on unavailable capacity. I could not verify a renter-set termination deadline. No private editor files were sent. The [two public Vulkan passes](vast-vulkan.md) establish the graphics result only.

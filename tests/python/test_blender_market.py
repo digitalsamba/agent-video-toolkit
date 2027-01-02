@@ -27,6 +27,11 @@ from blender_storage import PrivateStore
 from test_blender_job import RenderJob, fixture
 
 
+def vast_page(items, total=None, token=None):
+    return dict(success=True, instances=items, total_instances=len(items) if total is None else total,
+                instances_found=len(items), next_token=token)
+
+
 class MemoryStore:
     def __init__(self):
         self.items = {}
@@ -118,6 +123,8 @@ class MarketplaceTests(unittest.TestCase):
         self.session = Mock()
         self.session.request.side_effect = self.api
         self.vast = Vast(self.session, ["private-key"])
+        # Exercise the historical transport only on this in-memory HTTP double.
+        self.vast.check_start = lambda: None
         self.salad = Salad(self.session, ["private-key", "org", "project"])
         self.active = None
         self.fail_delete = self.fail_create = False
@@ -202,6 +209,7 @@ class MarketplaceTests(unittest.TestCase):
                 if self.active
                 else []
             }
+            data = vast_page(data["instances"])
         elif url.endswith("/stop"):
             data = {}
         elif "/containers/" in url:
@@ -217,7 +225,7 @@ class MarketplaceTests(unittest.TestCase):
             }
         else:
             raise AssertionError("Unexpected provider operation")
-        return Mock(status_code=200, json=Mock(return_value=data))
+        return Mock(status_code=200, links={}, json=Mock(return_value=data))
 
     def execute(self, api, *, quote=None, ceiling=2, checkpoint=None):
         terms = {
@@ -335,10 +343,35 @@ class MarketplaceTests(unittest.TestCase):
         row = self.db.db.execute("SELECT * FROM workers").fetchone()
         self.assertEqual(row["state"], "CLEANUP_REQUIRED")
         self.assertGreater(row["reserved"], 0)
+        from blender_dispatch import report
+        from blender_reporting import display
+        self.db.db.execute("INSERT INTO market_events(worker,at,actor,phase,outcome) VALUES(?,?,?,?,?)",
+                           (row["id"], 0, "controller", "cleanup", "private-key"))
+        view = report(self.db, self.key)
+        self.assertIn("controller receipt timeout", display(view))
+        self.assertIn("controller cleanup transient", display(view))
+        self.assertNotIn("private-key", json.dumps(view))
+        self.db.db.execute("DELETE FROM market_events WHERE outcome='private-key'")
+        from contextlib import closing
+
+        with closing(Journal(self.root / "state", readonly=True)) as reopened:
+            events = list(map(tuple, reopened.db.execute(
+                "SELECT actor,phase,outcome FROM market_events WHERE worker=? ORDER BY seq", (row["id"],)
+            )))
+        self.assertEqual(events, [("controller", "receipt", "timeout"),
+                                  ("controller", "cleanup", "started"),
+                                  ("controller", "cleanup", "transient")])
         self.assertFalse(self.storage.frames)
         with self.assertRaisesRegex(ValueError, "Reconcile"):
             self.execute(self.vast)
         self.assertEqual(len(self.created), 1)
+
+    def test_vast_transport_hold(self):
+        api = Vast(self.session, ["private-key"])
+        with self.assertRaisesRegex(ValueError, "Vast starts"):
+            api._create(None, "name", "image", [], {})
+        self.session.request.assert_not_called()
+        self.assertIsNone(api.find("name"))
 
     def test_vast(self):
         self.assertEqual(self.execute(self.vast)["state"], "COMPLETED")
@@ -355,6 +388,21 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(self.storage.frames, [1, 2001])
         self.assertEqual(self.created[0]["replicas"], 1)
         self.assertEqual(self.created[0]["container"]["priority"], "medium")
+
+    def test_empty_accepted_salad_stop_only(self):
+        session = Mock()
+        response = requests.Response()
+        response.status_code = 202
+        response._content = b""
+        session.request.return_value = response
+        api = Salad(session, ("key", "org", "project"))
+        self.assertEqual(api._call("POST", "/example/stop"), {})
+        for method, path in (("POST", ""), ("GET", "/example"), ("POST", "/example/start")):
+            with self.subTest(path=path), self.assertRaises(CatalogError):
+                api._call(method, path)
+        response.status_code = 403
+        with self.assertRaises(CatalogError):
+            api._call("POST", "/example/stop")
 
     def test_resume_acknowledged_salad_delete(self):
         find = self.salad.find
@@ -405,6 +453,42 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual((row["state"], row["handle"]), ("CLOSED", "receipt"))
         self.assertGreater(row["reserved"], 0)
 
+    def test_throttled_create_is_not_resubmitted(self):
+        calls = []
+
+        def limited(method, url, **kwargs):
+            if "/asks/" in url:
+                calls.append(method)
+                return Mock(status_code=429)
+            return self.api(method, url, **kwargs)
+
+        with patch.object(self.vast.session, "request", side_effect=limited), self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        self.assertEqual(calls, ["PUT"])
+
+    def test_rate_limited_inventory_is_transient_not_empty(self):
+        from blender_market import Transient
+
+        for status in (408, 429, 503):
+            with self.subTest(status=status), patch.object(
+                self.session, "request", return_value=Mock(status_code=status)
+            ) as request:
+                with self.assertRaises(Transient):
+                    self.vast.audit_inventory()
+                request.assert_called_once()
+                self.assertEqual(request.call_args.args[0], "GET")
+
+    def test_inventory_still_rejects_partial_or_unauthorized_results(self):
+        from blender_market import Transient
+
+        for status, links in ((206, {}), (403, {}), (200, {"next": "more"})):
+            with self.subTest(status=status), patch.object(
+                self.session, "request", return_value=Mock(status_code=status, links=links)
+            ):
+                with self.assertRaises(CatalogError) as raised:
+                    self.vast.audit_inventory()
+                self.assertNotIsInstance(raised.exception, Transient)
+
     def test_retry_inventory(self):
         from blender_market import Transient
 
@@ -442,7 +526,7 @@ class MarketplaceTests(unittest.TestCase):
 
         with lock(self.root / "state.market.lock"), self.assertRaisesRegex(RuntimeError, "Already busy"):
             review()
-        empty = {"instances": []}
+        empty = vast_page([])
         receipt = {"source": "instance-42"}
         ledger = {"results": [receipt]}
         with self.assertRaises(ValueError):
@@ -451,12 +535,12 @@ class MarketplaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.vast.review_absence(self.db, "lost", reviewed_receipts={"42", "43"})
         for replies in (
-            [{"instances": [], "next_token": "more"}],
+            [vast_page([], 1, "more")],
             [empty, {"results": []}],
             [empty, {"results": [receipt], "next_token": "more"}],
             [empty, {"results": [{"source": "instance-43"}]}],
             [empty, {"results": [{**receipt, "metadata": {"label": "lost"}}]}],
-            [empty, ledger, {"instances": [{"id": 43}]}],
+            [empty, ledger, vast_page([dict(id=43, label="other")])],
         ):
             with patch.object(self.vast, "_call", side_effect=replies), self.assertRaises(CatalogError):
                 review()
@@ -586,12 +670,33 @@ class MarketplaceTests(unittest.TestCase):
         )
         self.assertFalse(any(c.args[0] == "DELETE" for c in self.session.request.call_args_list))
 
+    def test_cleanup_never_accepts_incomplete_absence(self):
+        other = dict(id=1, label="other")
+        for pages in ([vast_page([], 1)] * 4, [dict(instances=[])], [vast_page([other, other])],
+                      [vast_page([other], 2, "cursor"), vast_page([other], 2)],
+                      [vast_page([dict(id=0, label=None)])], [vast_page([dict(id=1)])]):
+            with self.subTest(pages=pages), patch.object(self.vast, "_call", side_effect=pages) as read, \
+                    patch.object(self.vast, "_delete") as delete, self.assertRaises(CatalogError):
+                self.vast.destroy("ours", "42", sleep=lambda _: None)
+            self.assertEqual(read.call_count, len(pages))
+            delete.assert_not_called()
+
+    def test_cleanup_spacing_after_throttle(self):
+        from blender_market import Transient
+
+        waits = []
+        with patch.object(self.vast, "find", side_effect=[Transient(), None] + [None] * 5), \
+                patch.object(self.vast, "_delete") as delete:
+            self.vast.destroy("ours", "42", sleep=waits.append)
+        delete.assert_called_once()
+        self.assertEqual(waits, [20] + [10] * 5)
+
     def test_vast_pagination_and_duplicate_identity(self):
         row = {"label": "ours", "id": 9, "actual_status": "running", "dph_total": 0.42}
         pages = [
-            {"instances": [], "next_token": "page"},
-            {"instances": [row]},
-            {"instances": [row, row]},
+            vast_page([dict(id=1, label=None)], 2, "page"),
+            vast_page([row], 2),
+            vast_page([row, row]),
         ]
         with patch.object(self.vast, "_call", side_effect=pages):
             self.assertEqual(self.vast.find("ours"), ("9", True, 0.42))
@@ -667,7 +772,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.object(self.vast, "find", return_value=None), patch.object(self.vast, "_delete") as delete:
             self.vast.destroy("ours", "42", sleep=lambda _: None)
             delete.assert_called_once_with("ours", "42")
-        data = {"instances": [{"id": 42, "label": "renamed"}]}
+        data = vast_page([dict(id=42, label="renamed")])
         with patch.object(self.vast, "_call", return_value=data), self.assertRaises(CatalogError):
             self.vast.destroy("ours", "42", sleep=lambda _: None)
 
@@ -726,7 +831,20 @@ class MarketplaceTests(unittest.TestCase):
     def test_worker_bootstrap(self):
         self._exercise_bootstrap(single=False)
 
-    def _exercise_bootstrap(self, single):
+    def test_worker_returns_only_known_failure_stages(self):
+        for stage in ("inputs", "startup", "device", "render"):
+            with self.subTest(stage=stage):
+                self._exercise_bootstrap(single=False, failure=stage)
+
+    def test_eevee_bootstrap(self):
+        self._exercise_bootstrap(single=False, eevee=True)
+
+    def test_eevee_bad_graphics_returns_only_failure_stage(self):
+        for graphics in ("missing", "oversized"):
+            with self.subTest(graphics=graphics):
+                self._exercise_bootstrap(single=False, eevee=graphics, failure="device")
+
+    def _exercise_bootstrap(self, single, failure=None, eevee=False):
         import time
         import base64
         import os
@@ -763,6 +881,8 @@ class MarketplaceTests(unittest.TestCase):
             "VAST_API_KEY": "private-key",
         }
         task = {"request": {"frame": 1}, "reply": "https://example.org/metadata", "token": "one"}
+        if eevee:
+            task["request"]["settings"] = dict(engine="BLENDER_EEVEE")
         reads = [
             io.BytesIO(json.dumps(spec).encode()),
             io.BytesIO(source),
@@ -774,27 +894,199 @@ class MarketplaceTests(unittest.TestCase):
             TimeoutError(),
         ]
         proc = Mock()
-        proc.stdout = iter(
-            b"STUDIO " + json.dumps(msg).encode() + b"\n"
-            for msg in (info, {"image": base64.b64encode(self.storage.png).decode()})
-        )
+        result = {"image": base64.b64encode(self.storage.png).decode()}
+        if eevee:
+            result.update(engine="BLENDER_EEVEE", graphics=dict(
+                vendor="NVIDIA", renderer="NVIDIA GeForce RTX 4090", backend="VULKAN"))
+        if failure:
+            env["CR_REPORT_STAGE"] = "1"
+            if failure == "inputs":
+                spec["files"]["scene.blend"]["sha"] = "0" * 64
+                reads[0] = io.BytesIO(json.dumps(spec).encode())
+            elif failure == "startup":
+                info = {"error": "private-key"}
+            elif eevee == "missing":
+                del result["graphics"]
+            elif eevee == "oversized":
+                result["graphics"]["renderer"] = "x" * 512
+            elif failure == "device":
+                info["device"] = "CPU"
+            else:
+                result = {"error": "private-key"}
+        proc.stdout = iter(b"STUDIO " + json.dumps(msg).encode() + b"\n" for msg in (info, result))
         with (
             patch.dict(os.environ, env, clear=True),
             patch.object(market_worker.urllib.request, "urlopen", side_effect=reads),
             patch.object(market_worker.http.client, "HTTPSConnection") as https,
             patch.object(market_worker.time, "sleep"),
             patch.object(market_worker.subprocess, "Popen", return_value=nullcontext(proc)) as start,
-            nullcontext() if single else self.assertRaises(TimeoutError),
+            nullcontext() if single else self.assertRaises(ValueError if failure else TimeoutError),
         ):
             https.return_value.getresponse.return_value.status = 200
             market_worker.run(single_deadline=time.monotonic() + 30 if single else None)
         put = https.return_value.request
+        if failure:
+            self.assertEqual(put.call_count, 1)
+            self.assertEqual(put.call_args.args, ("PUT", "/metadata"))
+            body = put.call_args.kwargs["body"]
+            self.assertEqual(len(body), 512)
+            self.assertEqual(json.loads(body), {"frame": 1, "failure": failure})
+            return
         self.assertNotIn("VAST_API_KEY", start.call_args.kwargs["env"])
         self.assertEqual(put.call_count, 2)
         self.assertEqual(put.call_args.args, ("PUT", "/put"))
         self.assertEqual(put.call_args.kwargs["body"], self.storage.png)
         self.assertEqual(json.loads(put.call_args_list[0].kwargs["body"])["frame"], 1)
+        if eevee:
+            declaration = json.loads(put.call_args_list[0].kwargs["body"])
+            self.assertEqual(declaration["graphics"], result["graphics"])
+            self.assertEqual(declaration["engine"], "BLENDER_EEVEE")
         proc.kill.assert_called_once()
+
+    def test_watchdog_waits_for_owner_and_recovers_after_crash(self):
+        self._race_cleanup(crash=True)
+
+    def test_watchdog_skips_completed_cleanup_after_waiting(self):
+        self._race_cleanup(crash=False)
+
+    def _race_cleanup(self, *, crash):
+        import subprocess
+        import select
+
+        self.fail_delete = True
+        with self.assertRaises(CatalogError):
+            self.execute(self.vast)
+        name = self.active
+        code = """
+import sys
+from contextlib import nullcontext
+from unittest.mock import Mock
+from blender_watchdog import watch, Journal
+from blender_market import reconcile
+from blender_budget import Budget
+db = Journal(sys.argv[1])
+api = Mock(provider="vast")
+def destroy(*args, **kwargs):
+    print("destroy", flush=True)
+    if kwargs["acknowledged"]:
+        return
+    kwargs["on_delete"]()
+    print("ack", flush=True)
+    sys.stdin.readline()
+api.destroy.side_effect = destroy
+if sys.argv[3] == 'owner':
+    reconcile(api, Budget(db), sys.argv[2])
+else:
+    watch(db, sys.argv[2], sys.stdin, lambda: print("ready", flush=True),
+          connector=lambda _: nullcontext(api), sleep=lambda _: None)
+    if sys.argv[3] == 'recover':
+        assert api.destroy.call_args.kwargs['acknowledged']
+    else:
+        api.destroy.assert_not_called()
+"""
+        def launch(role):
+            child = subprocess.Popen(
+                [sys.executable, "-u", "-c", code, str(self.root / "state"), name, role],
+                cwd=Path(__file__).resolve().parents[2] / "tools",
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0,
+            )
+            self.enterContext(child)
+            self.addCleanup(child.kill)
+            return child
+
+        def line(child):
+            self.assertTrue(select.select([child.stdout], [], [], 5)[0])
+            return child.stdout.readline()
+
+        owner = launch("owner")
+        self.assertEqual(line(owner), b"destroy\n")
+        self.assertEqual(line(owner), b"ack\n")
+        import signal
+        owner.send_signal(signal.SIGSTOP)
+        with patch("blender_market._CLEANUP_WAIT_SECONDS", 0.05), patch("sys.stderr"), \
+                patch.object(self.vast, "destroy") as delete, self.assertRaises(TimeoutError):
+            reconcile(self.vast, self.budget, name, watchdog=True)
+        delete.assert_not_called()
+        self.assertEqual(self.db.db.execute(
+            "SELECT outcome FROM market_events ORDER BY seq DESC LIMIT 1").fetchone()[0], "lock_timeout")
+        guard = launch("recover" if crash else "skip")
+        self.assertEqual(line(guard), b"ready\n")
+        guard.stdin.close()
+        import time
+
+        deadline = time.monotonic() + 5
+        while self.db.db.execute("SELECT outcome FROM market_events ORDER BY seq DESC LIMIT 1").fetchone()[0] != "waiting":
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+        self.assertFalse(select.select([guard.stdout], [], [], 0)[0])
+        if crash:
+            owner.kill()
+            owner.wait(timeout=5)
+            self.assertEqual(line(guard), b"destroy\n")
+        else:
+            owner.send_signal(signal.SIGCONT)
+            owner.stdin.close()
+            self.assertEqual(owner.wait(timeout=5), 0)
+        self.assertEqual(guard.wait(timeout=5), 0)
+        row = self.db.db.execute("SELECT state,reserved FROM workers").fetchone()
+        self.assertEqual(row["state"], "CLOSED")
+        self.assertGreater(row["reserved"], 0)
+        with patch.object(self.vast, "destroy") as delete:
+            reconcile(self.vast, self.budget, name)
+            delete.assert_not_called()
+
+    def test_acknowledged_delete_waits_for_inventory_lag(self):
+        for api in (self.vast, self.salad):
+            with patch.object(api, "find", side_effect=[("42", True, None)] + [None] * 5), \
+                    patch.object(api, "_delete") as delete:
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+                delete.assert_not_called()
+
+    def test_acknowledged_delete_retries_only_persistent_exact_identity(self):
+        for api in (self.vast, self.salad):
+            seen = ("42", True, None)
+            checks = [seen, seen, None, seen, seen, seen] + [None] * 5
+            with patch.object(api, "find", side_effect=checks) as find, patch.object(api, "_delete") as delete:
+                delete.side_effect = lambda *_: self.assertEqual(find.call_count, 6)
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+                delete.assert_called_once_with("ours", "42")
+            with patch.object(api, "find", side_effect=[seen, seen, ("43", True, None)]), \
+                    patch.object(api, "_delete") as delete, self.assertRaises(CatalogError):
+                api.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+            delete.assert_not_called()
+
+    def test_lost_retry_reply_preserves_prior_acknowledgement(self):
+        from blender_market import Transient
+
+        checks = [("42", True, None)] * 3 + [None] * 5
+        with patch.object(self.vast, "find", side_effect=checks), \
+                patch.object(self.vast, "_delete", side_effect=Transient()) as retry:
+            self.vast.destroy("ours", "42", sleep=lambda _: None, acknowledged=True)
+        retry.assert_called_once_with("ours", "42")
+
+    def test_persistent_worker_after_ack_keeps_receipt_and_reservation(self):
+        with patch.object(self.vast, "_delete") as ineffective, self.assertRaisesRegex(
+            CatalogError, "removal unconfirmed"
+        ):
+            self.execute(self.vast)
+        ineffective.assert_called_once()
+        name = self.active
+        before = self.db.db.execute("SELECT reserved FROM workers").fetchone()[0]
+        self.assertGreater(before, 0)
+        self.assertEqual(self.db.db.execute("SELECT handle FROM market_deletions").fetchone()[0], "42")
+        with patch.object(self.vast, "_delete", wraps=self.vast._delete) as retry:
+            reconcile(self.vast, self.budget, name, sleep=lambda _: None, watchdog=True)
+        retry.assert_called_once_with(name, "42")
+        self.assertEqual(list(map(tuple, self.db.db.execute("SELECT * FROM market_deletions"))), [(name, "42")])
+        self.assertEqual(tuple(self.db.db.execute("SELECT state,reserved FROM workers").fetchone()), ("CLOSED", before))
+
+    def test_missing_diagnostic_table_does_not_prevent_cleanup(self):
+        self.db.db.execute("DROP TABLE market_events")
+        with patch("sys.stderr") as warning:
+            self.execute(self.vast)
+        self.assertTrue(warning.write.called)
+        self.assertIsNone(self.active)
+        self.assertEqual(self.db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
 
     def test_controller_pipe_loss(self):
         import subprocess
@@ -815,6 +1107,9 @@ watch(db, sys.argv[2], sys.stdin, lambda: print("ready", flush=True),
       connector=lambda provider: nullcontext(api), sleep=lambda _: None)
 assert api.destroy.call_args.args == (sys.argv[2], "42")
 """
+        # The supervised Vast command also holds the dispatch lock while the guard runs.
+        from blender_session import lock
+        self.enterContext(lock(self.root / "state.market.lock"))
         with subprocess.Popen(
             [sys.executable, "-c", code, str(self.root / "state"), row["id"], str(self.db.clock())],
             cwd=Path(__file__).resolve().parents[2] / "tools",

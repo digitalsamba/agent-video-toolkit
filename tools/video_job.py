@@ -2792,6 +2792,7 @@ def catalog() -> dict:
     """What the toolkit can make, from _internal/toolkit-registry.json, for an agent to answer "what can you
     make?" and pick a route. Each template's `agent_support` is `job` (one prompt: submit/status/result) or
     `session` (a Claude Code-style working session with the named skill, reviewed by the person who asked)."""
+    from cloud_render import gpu_workflows
     reg = json.loads((ROOT / "_internal" / "toolkit-registry.json").read_text(encoding="utf-8"))
     skills = reg.get("skills", {})
 
@@ -2821,6 +2822,7 @@ def catalog() -> dict:
               for k, v in reg.get("designSources", {}).items() if not k.startswith("_")}
     return {
         "version": reg.get("version"),
+        "gpu_workflows": gpu_workflows(),
         "templates": templates,
         "example_builds": builds,
         "components": {k: c.get("description") for k, c in reg.get("components", {}).items()},

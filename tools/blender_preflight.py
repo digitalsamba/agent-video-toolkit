@@ -55,7 +55,7 @@ def _rate(value):
     return rate
 
 
-def _salad(session, key, org, project, *, details=False):
+def _salad(session, key, org, project, *, details=False, cpu=2):
     base = "https://api.salad.com/api/public/organizations/" + org
     headers = {"Salad-Api-Key": key}
 
@@ -68,7 +68,7 @@ def _salad(session, key, org, project, *, details=False):
     (gpu,) = [c for c in classes if c["name"] == "RTX 4090 (24 GB)"]
     # Use the pilot shape. The availability API accepts arbitrary storage
     # bytes that the container creation API can reject.
-    shape = dict(cpu=2, memory=16384)
+    shape = dict(cpu=cpu, memory=16384)
     counts = query(
         "Availability",
         "/availability/sce-gpu-availability",
@@ -89,7 +89,7 @@ def _salad(session, key, org, project, *, details=False):
     )
 
 
-def _vast(session, key, *, details=False):
+def _vast(session, key, *, details=False, drill=False, machine_id=None):
     filters = dict(
         verified={"eq": True},
         rentable={"eq": True},
@@ -102,6 +102,13 @@ def _vast(session, key, *, details=False):
         limit=100 if details else 50,
         allocated_storage=30,
     )
+    if drill:
+        filters.update(inet_down_cost={"lte": 0.0024}, inet_up_cost={"lte": 0.02},
+                       disk_space={"gte": 30}, dph_total={"lte": 0.90})
+    if machine_id is not None:
+        if not drill or type(machine_id) is not int or machine_id <= 0:
+            raise ValueError("Expected a positive drill machine ID")
+        filters["machine_id"] = {"eq": machine_id}
     offers = _request(
         session,
         "Offer search",
@@ -113,6 +120,7 @@ def _vast(session, key, *, details=False):
         raise ValueError()
     if details:
         return offers
+    from vast_exposure import screen
     rates = [_rate(o["dph_total"]) for o in offers if o["gpu_name"] == "RTX 4090" and o["num_gpus"] == 1]
     return dict(
         sample=len(rates),
@@ -120,6 +128,9 @@ def _vast(session, key, *, details=False):
         max_usd_h=max(rates, default=None),
         allocated_storage_gb=30,
         minimum_reliability=0.99,
+        blender_screen=screen([o for o in offers if o.get("rentable") is True
+                               and o.get("rented") is False and o.get("is_bid") is False],
+                              datetime.now(timezone.utc).timestamp()),
     )
 
 
@@ -188,7 +199,7 @@ def check_recovery(provider, *, live=False):
                     if provider == "salad" else "Check both Vast keys for user and instance read access")
 
 
-def check(provider, *, live=False):
+def check(provider, *, live=False, cpu=2):
     result = dict(provider=provider, live=live, ok=False)
     try:
         args, missing = credentials(provider)
@@ -198,7 +209,7 @@ def check(provider, *, live=False):
             return dict(result, ok=True)
         with requests.Session() as session:
             session.trust_env = False
-            summary = (_salad if provider == "salad" else _vast)(session, *args)
+            summary = _salad(session, *args, cpu=cpu) if provider == "salad" else _vast(session, *args)
         return dict(
             result,
             ok=True,

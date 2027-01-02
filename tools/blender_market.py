@@ -3,8 +3,10 @@
 import hashlib
 import json
 import re
+import sqlite3
+import sys
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -43,6 +45,10 @@ class Transient(CatalogError):
     """Retry reads and teardown only. Never repeat a create."""
 
 
+class CreateRejected(CatalogError):
+    """The service explicitly rejected the group request before allocation."""
+
+
 class Marketplace:
     def __init__(self, session, args):
         self.session = session
@@ -59,14 +65,21 @@ class Marketplace:
                 timeout=(4, 30 if method in ("PUT", "POST") else 10),
                 allow_redirects=False,
             )
+            if response.status_code in (408, 429) or response.status_code >= 500:
+                raise Transient("Marketplace temporarily unavailable")
             if listing and (response.status_code != 200 or response.links.get("next")):
                 raise CatalogError("Incomplete inventory response")
             if missing and response.status_code == 404:
                 return None
-            if response.status_code in (408, 429) or response.status_code >= 500:
-                raise Transient("Marketplace temporarily unavailable")
+            if (self.provider == "salad" and method == "POST" and path == ""
+                    and response.status_code in (400, 401, 403, 404, 422)):
+                raise CreateRejected(f"Salad rejected group creation with HTTP {response.status_code}")
             if response.status_code not in (200, 201, 202, 204):
                 raise CatalogError(f"Marketplace {method} returned HTTP {response.status_code}")
+            # Salad accepts stop asynchronously. The caller must still check the group.
+            if (self.provider == "salad" and method == "POST" and path.endswith("/stop")
+                    and response.status_code == 202 and not response.content):
+                return {}
             if method == "DELETE":
                 return {}
             data = response.json()
@@ -81,20 +94,23 @@ class Marketplace:
     def destroy(self, name, handle, *, sleep=time.sleep, acknowledged=False, on_delete=None):
         """Never delete by fuzzy label or after an ownership mismatch."""
         absent = 0
-        deleted = False
+        deleted = acknowledged
+        visible = 0
         failures = 0
         for _ in range(15):
             try:
                 current = self.find(name, expected=handle)
                 if current and current[0] != handle:
                     raise CatalogError("Worker identity changed")
-                if not current and acknowledged:
-                    # An earlier DELETE succeeded. Restart the full absence window.
-                    deleted = True
-                if not deleted and (current or self.provider == "vast"):
+                # Allow lag after an earlier acknowledgement. Retry only the exact
+                # receipt after three consecutive sightings, once per recovery.
+                visible = visible + 1 if current else 0
+                retry_delete = acknowledged and visible >= 3
+                if retry_delete or (not deleted and (current or self.provider == "vast")):
                     # Vast deletes by immutable receipt ID even on a lagging list.
                     # A Salad name is reusable and must first resolve to our receipt.
                     self._delete(name, handle)
+                    acknowledged = False
                     if on_delete is not None:
                         on_delete()
                     deleted = True
@@ -105,13 +121,13 @@ class Marketplace:
                 else:
                     absent = 0
             except Transient:
-                absent = 0
+                visible = absent = 0
                 failures += 1
                 if failures >= 4:
                     raise
-                sleep(5 * 2**failures)
+                sleep(max(20 if self.provider == "vast" else 0, 5 * 2**failures))
                 continue
-            sleep(6 if self.provider == "vast" else 3)
+            sleep(10 if self.provider == "vast" else 3)
         raise CatalogError("Worker removal unconfirmed")
 
 
@@ -210,7 +226,17 @@ class Vast(Marketplace):
         self.headers = {"Authorization": "Bearer " + args[0]}
 
     def audit_inventory(self):
-        params = {"select_cols": json.dumps(["id", "label"])}
+        return [dict(id=str(row["id"]), name=row["label"]) for row in self._inventory(["id", "label"])]
+
+    def _inventory(self, columns):
+        try:
+            return self._pages(columns)
+        except (KeyError, TypeError, ValueError):
+            raise CatalogError("Malformed Vast inventory") from None
+
+    def _pages(self, columns):
+        params = {"select_cols": json.dumps(columns)}
+        ids = set()
         result = []
         total = None
         seen = set()
@@ -225,12 +251,17 @@ class Vast(Marketplace):
                 or _count(data["instances_found"]) != len(page)
                 or len(result) + len(page) > total
             ):
-                raise CatalogError("Inconsistent Vast inventory")
-            result.extend({"id": str(_count(r["id"])), "name": r["label"]} for r in page)
+                raise Transient("Inconsistent Vast inventory")
+            for row in page:
+                handle = _count(row["id"])
+                if not handle or handle in ids or not (row["label"] is None or isinstance(row["label"], str)):
+                    raise CatalogError("Invalid or duplicate Vast instance")
+                ids.add(handle)
+                result.append(row)
             token = data["next_token"]
             if token is None:
                 if len(result) != total:
-                    raise CatalogError("Truncated Vast inventory")
+                    raise Transient("Truncated Vast inventory")
                 return result
             if not isinstance(token, str) or not token or token in seen or not page:
                 raise CatalogError("Invalid Vast cursor")
@@ -279,8 +310,7 @@ class Vast(Marketplace):
             raise ValueError("Missing previous Vast receipts")
 
         def empty_account():
-            inventory = self._call("GET", "/v1/instances/", params={"select_cols": '["id"]'})
-            if inventory.get("instances") != [] or inventory.get("next_token"):
+            if self.audit_inventory():
                 raise CatalogError("Require complete empty Vast inventory")
 
         empty_account()
@@ -312,8 +342,12 @@ class Vast(Marketplace):
             journal.event(row["job"], "VAST_ABSENCE_REVIEWED_HOLD_RETAINED")
 
     def quotes(self, now):
+        return self.quotes_from_rows(now, _vast(self.session, *self.args, details=True))
+
+    @staticmethod
+    def quotes_from_rows(now, rows):
         result = []
-        for row in _vast(self.session, *self.args, details=True):
+        for row in rows:
             try:
                 if not (
                     row["gpu_name"] == "RTX 4090"
@@ -358,7 +392,14 @@ class Vast(Marketplace):
                 continue
         return result
 
+    def check_start(self):
+        raise ValueError("Vast starts are on hold pending supervised qualification")
+
+    def before_submission(self):
+        self.check_start()
+
     def _create(self, quote, name, image, command, env):
+        self.check_start()
         flags = " ".join("-e " + k + "=" + v for k, v in env.items())
         data = self._call(
             "PUT",
@@ -378,20 +419,12 @@ class Vast(Marketplace):
             return str(data["new_contract"])
 
     def find(self, name, *, expected=None):
-        params = {"select_cols": json.dumps(["id", "label", "actual_status", "dph_total"])}
         matches = []
-        for _ in range(50):
-            data = self._call("GET", "/v1/instances/", params=params)
-            for item in data["instances"]:
-                if expected is not None and str(item["id"]) == expected and item.get("label") != name:
-                    raise CatalogError("Worker identity changed")
-                if item.get("label") == name:
-                    matches.append(item)
-            if not data.get("next_token"):
-                break
-            params["after_token"] = data["next_token"]
-        else:
-            raise CatalogError("Incomplete Vast inventory")
+        for item in self._inventory(["id", "label", "actual_status", "dph_total"]):
+            if expected is not None and str(item["id"]) == expected and item["label"] != name:
+                raise CatalogError("Worker identity changed")
+            if item["label"] == name:
+                matches.append(item)
         if not matches:
             return None
         if len(matches) != 1 or not _count(matches[0]["id"]):
@@ -417,12 +450,91 @@ def connect(provider):
         yield {"vast": Vast, "salad": Salad}[provider](session, args)
 
 
-def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
-    row = budget.journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
-    if not row or row["provider"] != api.provider or not re.fullmatch("studio-[a-f0-9]{16}", name):
-        raise ValueError("Unknown worker")
-    if row["state"] == "CLOSED":
-        return
+def _market_event(journal, name, actor, phase, outcome):
+    # Diagnostics must never delay recovery with a second exception on legacy snapshots.
+    try:
+        journal.db.execute(
+            "INSERT INTO market_events(worker,at,actor,phase,outcome) VALUES(?,?,?,?,?)",
+            (name, journal.clock(), actor, phase, outcome),
+        )
+    except sqlite3.Error:
+        _warn_cleanup("Could not save worker diagnostics. Inspect the controller journal.")
+
+
+def _warn_cleanup(message):
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+class _CheckpointTimeout(ValueError):
+    """Preserve the timeout category without exposing the transport exception."""
+
+
+def _failure(error):
+    if isinstance(error, _CheckpointTimeout):
+        return "timeout"
+    for kind, label in ((Transient, "transient"), (CatalogError, "provider"), (TimeoutError, "timeout"),
+                        (KeyboardInterrupt, "interrupted"), (ValueError, "validation"), (OSError, "io")):
+        if isinstance(error, kind):
+            return label
+    return "error"
+
+
+_CLEANUP_WAIT_SECONDS = 90
+
+
+@contextmanager
+def _cleanup_owner(journal, name, actor):
+    from pathlib import Path
+    from blender_session import LockBusy, lock
+
+    path = journal.db.execute("PRAGMA database_list").fetchone()[2]
+    if not path or journal.db.in_transaction or not re.fullmatch("studio-[a-f0-9]{16}", name):
+        raise ValueError("Expected durable idle journal and worker name")
+    # Never steal a suspended owner's lock. It may resume inside a provider request.
+    deadline = time.monotonic() + _CLEANUP_WAIT_SECONDS
+    waiting = False
+    with ExitStack() as stack:
+        while True:
+            try:
+                stack.enter_context(lock(Path(path + "." + name + ".cleanup.lock")))
+                break
+            except LockBusy:
+                if not waiting:
+                    _market_event(journal, name, actor, "cleanup", "waiting")
+                    waiting = True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    _market_event(journal, name, actor, "cleanup", "lock_timeout")
+                    _warn_cleanup("Worker cleanup busy. Check provider inventory and the local owner.")
+                    raise TimeoutError("Worker cleanup still owned") from None
+                time.sleep(min(0.25, remaining))
+        yield
+
+
+def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False, watchdog=False):
+    """Serialize local cleanup per worker. Never hold a SQLite transaction while waiting."""
+    journal = budget.journal
+    actor = "watchdog" if watchdog else "recovery" if require_receipt else "controller"
+    with _cleanup_owner(journal, name, actor):
+        row = journal.db.execute("SELECT * FROM workers WHERE id=?", (name,)).fetchone()
+        if not row or row["provider"] != api.provider:
+            raise ValueError("Unknown worker")
+        if row["state"] == "CLOSED":
+            return
+        _market_event(journal, name, actor, "cleanup", "started")
+        try:
+            _reconcile_owned(api, budget, row, sleep, require_receipt)
+        except BaseException as error:
+            _market_event(journal, name, actor, "cleanup", _failure(error))
+            raise
+        _market_event(journal, name, actor, "cleanup", "closed")
+
+
+def _reconcile_owned(api, budget, row, sleep, require_receipt):
+    name = row["id"]
     budget.record(name, "CLEANUP_REQUIRED")
     if require_receipt:
         if not row["handle"]:
@@ -436,6 +548,9 @@ def reconcile(api, budget, name, *, sleep=time.sleep, require_receipt=False):
             "SELECT 1 FROM market_submissions WHERE worker=?", (name,)
         ).fetchone():
             raise CatalogError("Unconfirmed create without submission marker")
+        if row["provider"] == "vast":
+            # A user-supplied label alone cannot authorise adoption or destruction.
+            raise CatalogError("Unconfirmed Vast create. Inspect the account before recovery")
         for _ in range(15):
             try:
                 current = api.find(name)
@@ -496,10 +611,13 @@ def _checkpoint(callback, row, handle=None):
     started = time.monotonic()
     try:
         reply = callback("intent" if handle is None else "receipt", payload)
+    except TimeoutError:
+        raise _CheckpointTimeout("Recovery acknowledgement unavailable") from None
     except Exception:
         raise ValueError("Recovery acknowledgement unavailable") from None
-    if (time.monotonic() - started >= 10 or type(reply) is not str
-            or reply != hashlib.sha256(payload).hexdigest()):
+    if time.monotonic() - started >= 10:
+        raise _CheckpointTimeout("Invalid recovery acknowledgement")
+    if type(reply) is not str or reply != hashlib.sha256(payload).hexdigest():
         raise ValueError("Invalid recovery acknowledgement")
 
 
@@ -518,12 +636,14 @@ def _check_reservation(db, row, handle=None):
 @contextmanager
 def allocation(
     api, budget, approval, job, quote, terms, launch, *, sleep=time.sleep, provisioned=None, stop=None,
-    alternates=(), wave=None, require_work=False, checkpoint=None,
+    alternates=(), wave=None, require_work=False, checkpoint=None, cancel_check=None,
 ):
     """Controller only. launch supplies a trusted, scoped worker bootstrap after reservation."""
     from blender_batch import preflight
     from blender_watchdog import guard
 
+    if isinstance(api, Vast):
+        api.check_start()
     if checkpoint is not None and (not callable(checkpoint) or wave is not None):
         raise ValueError("Expected a single worker recovery callback")
     doc = job.to_dict()
@@ -537,6 +657,8 @@ def allocation(
     ):
         raise ValueError("Unapproved marketplace job")
     def check_peer():
+        if cancel_check is not None:
+            cancel_check()
         if stop is not None and stop.is_set():
             raise InterruptedError("Paired startup stopped")
 
@@ -594,6 +716,8 @@ def allocation(
                 try:
                     if checkpoint is not None:
                         _checkpoint(checkpoint, row)
+                    if isinstance(api, Vast):
+                        api.before_submission()
                     with db.transaction() as conn:
                         check_peer()
                         if checkpoint is not None:
@@ -606,6 +730,7 @@ def allocation(
                         ):
                             raise RuntimeError("Worker guard expired")
                         conn.execute("INSERT INTO market_submissions(worker) VALUES(?)", (name,))
+                    phase = "create"
                     submitted = True
                     try:
                         handle = api._create(fresh, name, image, worker.command, worker.env)
@@ -615,10 +740,12 @@ def allocation(
                         raise
                     if not isinstance(handle, str) or not re.fullmatch("[a-zA-Z0-9-]{1,128}", handle):
                         raise CatalogError("Invalid creation receipt")
+                    phase = "receipt"
                     budget.record(name, "PROVISIONING", handle=handle)
                     if checkpoint is not None:
                         _checkpoint(checkpoint, row, handle)
                         _check_reservation(db, row, handle)
+                    phase = "startup"
                     if provisioned is not None:
                         provisioned.set()
                     while db.clock() < worker.end and not budget.due(row, db.clock()):
@@ -645,13 +772,16 @@ def allocation(
                                 if stop is None:
                                     budget.record(name, "BUSY")
                                 worker.watchdog = child
+                                phase = "render"
                                 yield worker
                                 return
-                        sleep(6)
+                        sleep(14 if api.provider == "vast" else 6)
                     raise TimeoutError("Worker provisioning expired")
-                except BaseException:
+                except BaseException as error:
                     if stop is not None:
                         stop.set()
+                    if submitted:
+                        _market_event(db, name, "controller", phase, _failure(error))
                     raise
                 finally:
                     if submitted:

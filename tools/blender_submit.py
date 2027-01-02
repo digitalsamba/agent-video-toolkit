@@ -14,7 +14,7 @@ from blender_checkpoint import delivery
 from blender_dispatch import report
 from blender_job import RenderJob, _canonical, _fields, _number, _utc
 from blender_market import connect, _run_one
-from blender_preflight import check_recovery, _request
+from blender_preflight import check_recovery
 from blender_provider import plan
 from blender_session import lock
 from blender_state import Journal
@@ -145,15 +145,14 @@ def submit(job_file, journal, request_file, approval, *, clock=time.time, sleep=
             return preview
         if preview["approval"] != approval:
             raise _Refusal("Changed approval")
+        if request["provider"] == "vast":
+            raise _Refusal("Vast starts are on hold pending supervised qualification")
         step = "account and inventory checks"
         provider, key = request["provider"], preview["job"]
         if not check_recovery(provider, live=True)["ok"]:
             raise _Refusal("Check recovery access")
         with connect(provider) as api, lock(Path(str(path) + ".market.lock")):
-            if provider == "salad":
-                identity = "/".join(api.args[1:])
-            else:
-                identity = _request(api.session, "Account", api.base + "/v0/users/current/", api.headers).get("id")
+            identity = "/".join(api.args[1:])
             if type(identity) != type(request["account"]) or identity != request["account"] or api.audit_inventory():
                 raise _Refusal("Wrong or occupied account")
             step = "offer selection"

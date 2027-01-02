@@ -30,7 +30,7 @@ def _inspect(scene, out, config):
 
 
 def package(scene, out, config):
-    """Relocate a trusted, already authored Cycles scene without editing its contents."""
+    """Relocate a trusted, already authored scene without editing its contents."""
     import shutil
     from blender_storage import asset_path
 
@@ -268,7 +268,7 @@ class PodRental:
 
 
 def add_parser(sub):
-    batch = sub.add_parser("batch", help="prepare, plan and check Cycles jobs")
+    batch = sub.add_parser("batch", help="prepare, plan and check Blender jobs")
     actions = batch.add_subparsers(dest="action", required=True)
     for op in ("reference", "resume", "status", "cancel", "report", "logs", "assemble"):
         help_text = "cancel a reference or supervised marketplace job" if op == "cancel" else "Local CPU reference job: " + op
@@ -285,7 +285,10 @@ def add_parser(sub):
                                 help="film only, repeat each pose for this many frames, restarting at cuts")
             timing.add_argument("--hold-lengths", metavar="FILE",
                                 help="film only, JSON array of frame counts in requested pose order")
-            parser.add_argument("--clips", action="store_true")
+            output = parser.add_mutually_exclusive_group()
+            output.add_argument("--clips", action="store_true")
+            output.add_argument("--preview-mp4", action="store_true",
+                                help="silent review of a completed consecutive range at the job frame rate")
             parser.add_argument("--journal", help="assemble a prepared job file from controller outputs")
     actions.add_parser("benchmark", help="compare fresh and persistent local CPU references").add_argument(
         "job"
@@ -305,12 +308,35 @@ def add_parser(sub):
     build.add_argument("spec")
     build.add_argument("--out", required=True, help="new private job directory")
     build.add_argument("--config", required=True)
-    build.add_argument("--engine", choices=["cycles"])
+    build.add_argument("--engine", choices=["cycles", "eevee"])
     build.add_argument("--res")
-    pack = actions.add_parser("package", help="copy a trusted Cycles blend and relative dependencies")
+    pack = actions.add_parser("package", help="copy a trusted Cycles or EEVEE blend and relative dependencies")
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    collect = actions.add_parser("collect", help="check completed public frames across closed marketplace attempts")
+    collect.add_argument("job", help="original prepared job file")
+    collect.add_argument("--journal", required=True)
+    collect.add_argument("--also", nargs=2, action="append", default=[], metavar=("JOB", "JOURNAL"),
+                         help="include a separately approved job for missing frames")
+    choice = collect.add_mutually_exclusive_group()
+    choice.add_argument("--out", type=Path, help="export verified PNGs under a new directory")
+    choice.add_argument("--prepare-repeat", action="store_true",
+                        help="write a new unapproved copy of a complete public job using the saved inputs")
+    choice.add_argument("--prepare-missing", action="store_true",
+                        help="write a new unapproved job beside the original for just the missing frames")
+    vast = actions.add_parser("vast", help="preview a supervised public Cycles or EEVEE trial on one Vast GPU",
+                              allow_abbrev=False)
+    vast.add_argument("job")
+    vast.add_argument("--run", required=True, help="new private directory for this one attempt")
+    vast.add_argument("--frame-seconds", type=int, help="measured seconds including transfers for 4 to 48 consecutive frames")
+    drill_mode = vast.add_mutually_exclusive_group()
+    drill_mode.add_argument("--cancel-after", type=int, help="end this supervised sequence after N accepted frames")
+    drill_mode.add_argument("--replace-run", help="require a different machine and host for the missing frames")
+    vast.add_argument("--pin-host", action="store_true", help="bind a first preview to its machine and host for later comparison")
+    vast.add_argument("--avoid-run", help="exclude the listing, host and machine of a previous pinned preview")
+    vast.add_argument("--approve-start", help="rent once with the approved live preview digest")
+    vast.add_argument("--supervised", action="store_true", help="accept supervision and possible billing overrun")
     submit = actions.add_parser("submit", help="preview one supervised public marketplace worker",
                                 allow_abbrev=False)
     submit.add_argument("job", help="prepared job file")
@@ -443,12 +469,47 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "collect":
+            from datetime import datetime, timezone
+            from uuid import uuid4
+            from blender_storage import collect_frames, verify_tree
+
+            path = Path(args.job).resolve(strict=True)
+            job = RenderJob(path.read_text())
+            result = collect_frames(job, args.journal, args.also, args.out)
+            if args.prepare_repeat and (args.also or not result["complete"]):
+                raise ValueError("A repeat needs one complete original job")
+            if args.prepare_repeat or (args.prepare_missing and result["missing"]):
+                if not result["verified"]:
+                    raise ValueError("No verified frames. Review the original failure before planning a new job")
+                doc = job.to_dict()
+                verify_tree(path.parent, doc["inputs"]["files"])
+                kind = "repeat" if args.prepare_repeat else "remaining"
+                doc.update(id=str(uuid4()), frames=doc["frames"] if args.prepare_repeat else result["missing"],
+                           created=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+                prepared = RenderJob(json.dumps(doc))
+                dest = path.with_name(f"{kind}-{doc['id']}.json")
+                with dest.open("x") as stream:
+                    stream.write(prepared.json_text)
+                result.update({kind + "_job": str(dest), "requires_new_approval": True})
+            print(json.dumps(result, indent=2))
+            return 0 if result["complete"] else 3
         if args.action == "assemble":
             lengths = None
             if args.hold_lengths is not None:
                 lengths = read(args.hold_lengths)
                 if not isinstance(lengths, list):
                     raise ValueError("Expected a JSON array of hold lengths")
+        if args.action == "vast":
+            from blender_vast import trial
+
+            if args.supervised != (args.approve_start is not None):
+                raise ValueError("Paid Vast trial requires --supervised and --approve-start together")
+            result = trial(args.job, args.run, args.approve_start, frame_seconds=args.frame_seconds,
+                           cancel_after=args.cancel_after, replace_run=args.replace_run, avoid_run=args.avoid_run,
+                           pin_host=args.pin_host)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "submit":
             from blender_submit import submit
 
@@ -548,7 +609,7 @@ def main(args):
                             db.db.rollback()  # Release the read lock before decoding and encoding.
                             result = dict(output=str(assemble(
                                 snapshot, job, path.parent, clips=args.clips, store=store, hold=args.hold,
-                                lengths=lengths,
+                                lengths=lengths, preview_mp4=args.preview_mp4,
                             )))
                     elif args.action == "logs":
                         db.row(args.job)
@@ -624,7 +685,7 @@ def main(args):
                     ]
                 elif args.action == "assemble":
                     result = dict(output=str(assemble(db, job, root, clips=args.clips, hold=args.hold,
-                                                     lengths=lengths)))
+                                                     lengths=lengths, preview_mp4=args.preview_mp4)))
                 else:
                     if args.action == "cancel":
                         db.cancel(key)

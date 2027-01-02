@@ -1,0 +1,248 @@
+{
+  "job": {
+    "workload": "cycles",
+    "provider": "auto",
+    "frames": 540,
+    "max_seconds": 1200,
+    "deadline_s": 900,
+    "ram_gib": 16,
+    "vram_gib": 24,
+    "regions": [
+      "ANY"
+    ],
+    "budget_usd": 1,
+    "files": {
+      "scene.blend": "public"
+    },
+    "independent": true
+  },
+  "offers": [
+    {
+      "id": "salad",
+      "provider": "salad",
+      "class": "community",
+      "gpu": "4090",
+      "driver": "example",
+      "image_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "region": "ANY",
+      "provider_stop": true,
+      "capacity": 5,
+      "workers": 5,
+      "ram_gib": 16,
+      "vram_gib": 24,
+      "retrieved": "2026-12-30T12:01:00Z",
+      "expires": "2026-12-30T12:03:00Z",
+      "hourly_usd": 0.347,
+      "storage_usd": 0,
+      "traffic_usd": 0,
+      "requests_usd": 0,
+      "extras_cap_usd": 0,
+      "retry_fraction": 0,
+      "nonbillable_start_s": 150,
+      "source": "December 540 frame comparison. Illustrative timing split and zero extras",
+      "timings": {
+        "queue_s": [
+          0,
+          0,
+          0
+        ],
+        "startup_s": [
+          150,
+          266.64,
+          420
+        ],
+        "transfer_s": [
+          0,
+          0,
+          0
+        ],
+        "frame_s": [
+          1.42,
+          1.42,
+          1.42
+        ],
+        "assembly_s": [
+          0,
+          0,
+          0
+        ],
+        "cleanup_s": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "runpod",
+      "provider": "runpod",
+      "class": "secure",
+      "gpu": "4090",
+      "driver": "example",
+      "image_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "region": "ANY",
+      "provider_stop": true,
+      "capacity": 1,
+      "workers": 1,
+      "ram_gib": 16,
+      "vram_gib": 24,
+      "retrieved": "2026-12-30T12:01:00Z",
+      "expires": "2026-12-30T12:03:00Z",
+      "hourly_usd": 0.89,
+      "storage_usd": 0,
+      "traffic_usd": 0,
+      "requests_usd": 0,
+      "extras_cap_usd": 0,
+      "retry_fraction": 0,
+      "nonbillable_start_s": 0,
+      "source": "December 540 frame comparison. Illustrative timing split and zero extras",
+      "timings": {
+        "queue_s": [
+          0,
+          0,
+          0
+        ],
+        "startup_s": [
+          50,
+          83.4,
+          92
+        ],
+        "transfer_s": [
+          0,
+          0,
+          0
+        ],
+        "frame_s": [
+          1.29,
+          1.29,
+          1.29
+        ],
+        "assembly_s": [
+          0,
+          0,
+          0
+        ],
+        "cleanup_s": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "local",
+      "provider": "local",
+      "class": "local",
+      "gpu": "M4",
+      "driver": "example",
+      "image_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "region": "ANY",
+      "provider_stop": false,
+      "capacity": 1,
+      "workers": 1,
+      "ram_gib": 16,
+      "vram_gib": 24,
+      "retrieved": "2026-12-30T12:01:00Z",
+      "expires": "2026-12-30T12:03:00Z",
+      "hourly_usd": 0,
+      "storage_usd": 0,
+      "traffic_usd": 0,
+      "requests_usd": 0,
+      "extras_cap_usd": 0,
+      "retry_fraction": 0,
+      "nonbillable_start_s": 0,
+      "source": "December 540 frame comparison. Illustrative timing split and zero extras",
+      "timings": {
+        "queue_s": [
+          0,
+          0,
+          0
+        ],
+        "startup_s": [
+          0,
+          0,
+          0
+        ],
+        "transfer_s": [
+          0,
+          0,
+          0
+        ],
+        "frame_s": [
+          11.666666666666666,
+          11.666666666666666,
+          11.666666666666666
+        ],
+        "assembly_s": [
+          0,
+          0,
+          0
+        ],
+        "cleanup_s": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "provider": "salad",
+      "class": "community",
+      "gpu": "4090",
+      "driver": "example",
+      "image_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "tested": "2026-12-30T12:00:00Z",
+      "expires": "2026-12-31T12:00:00Z",
+      "outcome": "pass",
+      "evidence": "Illustrative only. See docs/cloud-render.md"
+    },
+    {
+      "provider": "runpod",
+      "class": "secure",
+      "gpu": "4090",
+      "driver": "example",
+      "image_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "tested": "2026-12-30T12:00:00Z",
+      "expires": "2026-12-31T12:00:00Z",
+      "outcome": "pass",
+      "evidence": "Illustrative only. See docs/cloud-render.md"
+    },
+    {
+      "provider": "local",
+      "class": "local",
+      "gpu": "M4",
+      "driver": "example",
+      "image_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "command_version": "film-v1",
+      "cleanup_version": "cleanup-v1",
+      "supervision": "supervised",
+      "workload": "cycles",
+      "tested": "2026-12-30T12:00:00Z",
+      "expires": "2026-12-31T12:00:00Z",
+      "outcome": "pass",
+      "evidence": "Illustrative only. See docs/cloud-render.md"
+    }
+  ]
+}

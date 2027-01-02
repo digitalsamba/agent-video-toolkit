@@ -1134,6 +1134,25 @@ def build(spec, args):
     return tl, cams, reports, ik, events
 
 
+def pack_studio_screens(spec, base):
+    """Make declared project stills portable without collecting unrelated blend dependencies."""
+    stage = spec.get("set") or {}
+    if stage.get("kind") != "studio":
+        return
+    stills = set()
+    for prop in stage.get("props") or []:
+        screen = prop.get("screen") or {}
+        if screen.get("image") and not screen.get("video"):
+            path = (base / screen["image"]).resolve(strict=True)
+            if not path.is_relative_to(base):
+                raise ValueError("Copy screen images into the spec directory before batch preparation")
+            stills.add(path)
+    for image in bpy.data.images:
+        if image.source == "FILE" and image.users and not image.library and not image.packed_file:
+            if Path(bpy.path.abspath(image.filepath)).resolve() in stills:
+                image.pack()
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
@@ -1362,8 +1381,9 @@ def main():
         (out / "contacts.json").write_text(json.dumps(getattr(kit, "contact_trace", [])))
     if args.mode == "prepare":
         from session_worker import final_settings
-        if sc.render.engine != "CYCLES":
-            raise ValueError("Batch preparation requires explicit Cycles settings")
+        pack_studio_screens(spec, base)
+        if sc.render.engine != "CYCLES" and args.engine != "eevee":
+            raise ValueError("Select EEVEE explicitly for a public Vast batch")
         kit.set_output(out / "frame.png", video=False, alpha=alpha)
         for report, (_, _, camera) in zip(reports, cams, strict=True):
             report["camera"] = camera.name

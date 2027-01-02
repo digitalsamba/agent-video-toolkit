@@ -10,6 +10,8 @@ templates, components, their status) in [`toolkit-registry.json`](toolkit-regist
 
 ## Status
 
+[GPU provider roadmap](../docs/projects/gpu-providers/ROADMAP.md) and [current handoff](../docs/projects/gpu-providers/HANDOFF.md) cover Blender and Unreal provider selection, recovery and trials.
+
 | | |
 |---|---|
 | **Release** | v0.33.0 (2026-12-25) |

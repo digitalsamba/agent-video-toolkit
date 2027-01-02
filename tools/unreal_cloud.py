@@ -516,6 +516,22 @@ def apply_stage(entry, scene):
     return result
 
 
+def smoke_capture(entry):
+    """Exercise a fresh blank editor with the bundled primitive stage."""
+    if entry["take"] is not None or entry.get("reference"):
+        raise ValueError("Use a fresh blank lease for the smoke capture")
+    before = job_result(entry, ["inspect"])
+    if before["scene"] or any(a["label"].startswith("AVT_") for a in before["actors"]):
+        raise ValueError("Smoke capture requires an empty stage")
+    scene = validate(read(EXAMPLE / "stage.json"))
+    apply_stage(entry, scene)
+    state = job_result(entry, ["inspect"])
+    labels = sorted(a["label"] for a in state["actors"] if a["label"].startswith("AVT_"))
+    if state["scene"] != scene or labels != sorted("AVT_" + name for name in scene):
+        raise RuntimeError("Smoke stage or owned actors differ from the fixture")
+    return dict(actors=len(labels), **media(entry, None))
+
+
 def review(entry, scenes):
     folder = HOME / uuid.uuid4().hex
     folder.mkdir()
@@ -1050,6 +1066,40 @@ def add_take(target, store, take):
     return digest(target)
 
 
+def gpu_preview(args):
+    """Build the same deterministic upload as allocate, without opening the account."""
+    from gpu_approval import Review
+    from gpu_plan import require
+
+    require(args.volume and bool(args.blank) != bool(args.take), "Preview needs --volume and either --blank or --take")
+    require(not args.local_store or args.take, "Preview local store requires --take")
+    require(not args.take or re.fullmatch("[a-f0-9]{64}", args.take), "Expected snapshot digest")
+    require(900 <= args.max_seconds <= 3600 and 60 <= args.idle_timeout <= 900, "Invalid lease limits")
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "worker.zip"
+        sha = bundle(target, worker=True)["sha256"]
+        if args.local_store:
+            sha = add_take(target, args.local_store, args.take)
+        with zipfile.ZipFile(target) as archive:
+            members = archive.namelist()
+    scope = dict(volume=args.volume, take=args.take, members=members, centers=args.data_center,
+                 seconds=args.max_seconds, idle=args.idle_timeout, reference=args.reference,
+                 distance_fields=args.distance_fields, engine=SLIM_DIGEST,
+                 startup=digest(EXAMPLE / "worker.sh"), project_budget_usd=args.project_budget_usd,
+                 max_hourly_usd=args.max_hourly_usd)
+    review = Review(args.gpu_plan, requested="auto", workload="unreal", files={"worker.zip": sha},
+                    image=IMAGE, scope=scope)
+    job = review.result["job"]
+    require(job["max_seconds"] == args.max_seconds, "Match the reviewed duration")
+    if review.offer:
+        require(review.offer["region"] != "ANY" and args.data_center == [review.offer["region"]],
+                "Pin the reviewed data center")
+        require(args.project_budget_usd and args.max_hourly_usd, "Supply the project and hourly limits")
+        require(0 < args.max_hourly_usd + STORAGE <= review.offer["hourly_usd"]
+                and args.project_budget_usd >= job["budget_usd"], "Match the reviewed ceilings including disk")
+    return review
+
+
 def allocate(args, entries, *, pair=None):
     if getattr(args, "reference", False) and not getattr(args, "blank", False):
         raise ValueError("The reference rehearsal needs a blank stage")
@@ -1068,6 +1118,12 @@ def allocate(args, entries, *, pair=None):
         raise ValueError("Expected private volume ID")
     if not 900 <= args.max_seconds <= 3600 or not 60 <= args.idle_timeout <= 900:
         raise ValueError("Lease must be 900-3600s and idle limit 60-900s")
+    review = None
+    if getattr(args, "gpu_plan", None):
+        review = gpu_preview(args)
+        review.verify(args.approve_plan)
+        if pair or getattr(args, "warm_tiles", None) is not None or args.budget_usd != review.result["job"]["budget_usd"]:
+            raise ValueError("Expected the approved single worker and budget")
     active = [e for e in entries if e["status"] != "terminated" and not provider.rejected(e)]
     live = provider.pods()
     if active or live:
@@ -1136,6 +1192,12 @@ def allocate(args, entries, *, pair=None):
     if tiles is not None:
         entry.update(warm_series=True, bundle_sha256=sha, upload_bytes=len(data))
     request = body(args, entry, sha)
+    if review:
+        if (review.result["files"]["worker.zip"] != sha or plan["eligible"] != args.data_center
+                or digest(EXAMPLE / "worker.sh") != review.result["scope"]["startup"]):
+            raise ValueError("Changed Unreal placement or upload")
+        review.live(plan["gpu_usd_h"] + STORAGE, len(plan["eligible"]))
+        review.consume(args.approve_plan)
     ledger = HOME / "pod-receipts.json"
     try:
         with provider.defer_shutdown():
@@ -1179,14 +1241,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.set_defaults(gpu="4090")
     sub = parser.add_subparsers(dest="op", required=True)
+    sub.add_parser("providers", help="Check live Salad and Vast catalogues and Unreal graphics support without renting")
     p = sub.add_parser("start")
-    for action in (p, sub.add_parser("quote")):
+    from gpu_approval import check_flags, options
+    preview = sub.add_parser("quote")
+    for action in (p, preview):
+        options(action)
         action.add_argument("--max-seconds", type=int, default=1800)
         action.add_argument(
             "--data-center",
             action="append",
             help="Repeat to limit placement to selected Runpod locations",
         )
+    preview.add_argument("--volume")
+    preview.add_argument("--take")
+    preview.add_argument("--blank", action="store_true")
+    preview.add_argument("--reference", action="store_true")
+    preview.add_argument("--distance-fields", action="store_true")
+    preview.add_argument("--idle-timeout", type=int, default=600)
+    preview.add_argument("--local-store", type=Path)
+    preview.add_argument("--project-budget-usd", type=float)
+    preview.add_argument("--max-hourly-usd", type=float)
     p.add_argument("--volume", required=True)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--take")
@@ -1261,9 +1336,41 @@ def main():
     release = sub.add_parser("resolve")
     release.add_argument("name")
     release.add_argument("--confirm-no-creation", action="store_true", required=True)
-    for op in ("status", "stop", "inspect", "capture", "reconcile", "pods"):
+    for op in ("status", "stop", "inspect", "capture", "smoke-capture", "reconcile", "pods"):
         sub.add_parser(op)
     args = parser.parse_args()
+    if args.op == "providers":
+        from blender_preflight import check as catalogue
+        return dict(workload="unreal", preview_only=True, supported=["local", "runpod-secure"],
+                    next_step="Use the local editor or unreal_cloud.py quote for Secure site availability",
+                    secure=dict(quote="uv run tools/unreal_cloud.py quote --max-seconds 1800",
+                                guide="examples/unreal-studio/README.md#check-a-fresh-blank-editor",
+                                requires="Obtain approval for the private volume, placement, lease and budget before starting"),
+                    catalogues_only=True, gpu="RTX 4090",
+                    graphics_check=dict(offline="uv run tools/unreal_benchmark.py graphics-report PROBE_LOG",
+                                        guide="docs/unreal/discoveries/provider-preview.md#check-public-graphics-logs"),
+                    salad=dict(catalogue=catalogue("salad", live=True), eligible=False,
+                               reason="Earlier hardware Vulkan checks failed. The revised probe timed out awaiting allocation.",
+                               latest_probe=dict(tested_utc="2027-01-02", outcome="allocation_timeout",
+                                                 running_observed=False, graphics_verified=False,
+                                                 evidence="docs/unreal/discoveries/salad-vulkan.md#live-allocation-timeout"),
+                               evidence="docs/unreal/discoveries/salad-vulkan.md"),
+                    vast=dict(catalogue=catalogue("vast", live=True), eligible=False,
+                              editor_window_checks=[
+                                  "uv run examples/unreal-studio/vast_window.py --live-catalog" + option
+                                  for option in ("", " --any-24gb")
+                              ],
+                              editor_requirements="Provider shutdown in 900 to 3600 seconds, approved private hosting and verified engine cache",
+                              public_probe=dict(tested_hosts=3, verified_hosts=2, native_draws=4, editor_verified=False,
+                                                initial_result="CPU fallback before libxext6 was added",
+                                                tested_utc="2027-01-02", driver="595.99.02",
+                                                verified_drivers=["570.158.01", "595.99.02"]),
+                              reason="Vulkan passed on two hosts. Editor placement and provider shutdown remain unverified",
+                              evidence="docs/unreal/discoveries/vast-vulkan.md"))
+    if args.op in ("start", "quote"):
+        check_flags(args, args.op == "start")
+        if args.op == "quote" and args.gpu_plan:
+            return gpu_preview(args).result
     if args.op == "start":
         storage_notice()
     if args.op == "stop":
@@ -1344,6 +1451,8 @@ def main():
         ):
             raise ValueError("Restore the selected snapshot first")
         pod_state = check(entry)
+        if args.op == "smoke-capture":
+            return smoke_capture(entry)
         if args.op == "status" and entry.get("reference"):
             # The initial editor exits before the two independent restores.
             return dict(status=pod_state, name=entry["name"], deadline=entry["deadline"],

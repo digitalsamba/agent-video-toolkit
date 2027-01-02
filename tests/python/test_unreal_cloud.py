@@ -11,6 +11,54 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import unreal_cloud as cloud
 
 
+class SmokeCapture(unittest.TestCase):
+    def setUp(self):
+        self.scene = cloud.read(cloud.EXAMPLE / "stage.json")
+        self.actors = [dict(label="AVT_" + name) for name in self.scene]
+        self.empty = dict(scene={}, actors=[dict(label="WorldSettings")])
+        self.job = self.enterContext(patch.object(cloud, "job_result"))
+        self.media = self.enterContext(patch.object(cloud, "media", return_value=dict(file="frame.png")))
+
+    def test_inspect_owned_actors_before_capture(self):
+        self.job.side_effect = [self.empty, dict(scene=self.scene),
+                                dict(scene=self.scene, actors=self.actors[::-1] + self.empty["actors"])]
+        entry = dict(take=None)
+        self.assertEqual(cloud.smoke_capture(entry), dict(actors=len(self.scene), file="frame.png"))
+        self.media.assert_called_once_with(entry, None)
+
+    def test_cli_checks_active_lease(self):
+        entry = dict(take=None, id="test", status="ready")
+        with (tempfile.TemporaryDirectory() as folder,
+              patch.object(cloud, "HOME", Path(folder)),
+              patch.object(sys, "argv", ["unreal_cloud.py", "smoke-capture"]),
+              patch.object(cloud, "check") as check,
+              patch.object(cloud, "smoke_capture") as capture):
+            cloud.write(cloud.HOME / "pod-receipts.json", [entry])
+            self.assertIs(cloud.main(), capture.return_value)
+            check.assert_called_once_with(entry)
+            capture.assert_called_once_with(entry)
+
+    def test_refuse_nonempty_or_restored_stage(self):
+        for entry in (dict(take="a"*64), dict(take=None, reference=True)):
+            with self.assertRaises(ValueError):
+                cloud.smoke_capture(entry)
+        self.job.assert_not_called()
+        self.job.return_value = dict(scene={}, actors=self.actors)
+        with self.assertRaises(ValueError):
+            cloud.smoke_capture(dict(take=None))
+        self.job.assert_called_once_with(dict(take=None), ["inspect"])
+        self.media.assert_not_called()
+
+    def test_mismatched_scene_or_actors(self):
+        for scene, actors in (({}, self.actors), (self.scene, self.actors[:-1]),
+                              (self.scene, self.actors + self.actors[:1])):
+            self.job.side_effect = [self.empty, dict(scene=self.scene),
+                                    dict(scene=scene, actors=actors)]
+            with self.assertRaises(RuntimeError):
+                cloud.smoke_capture(dict(take=None))
+        self.media.assert_not_called()
+
+
 class Lifecycle(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

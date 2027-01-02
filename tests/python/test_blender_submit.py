@@ -28,7 +28,7 @@ class SubmitTests(TestCase):
         profile.write_text("test profile")
         profile.chmod(0o600)
         self.request = dict(
-            provider="vast", account=12345678, ceiling_usd=2, expires="2026-12-17T01:00:00Z",
+            provider="salad", account="org/project", ceiling_usd=2, expires="2026-12-17T01:00:00Z",
             terms=dict(startup_s=20, load_s=1, transfer_s=3, idle_s=0, seconds_per_frame=8,
                        retry_fraction=0.1, fixed_usd=0.01, bounded_extras=True),
             storage=dict(account_id="a" * 32, bucket_name="private"),
@@ -41,7 +41,6 @@ class SubmitTests(TestCase):
         self.connector = stack.enter_context(patch("blender_submit.connect"))
         self.connector.side_effect = lambda provider: nullcontext(getattr(fixture, provider))
         self.preflight = stack.enter_context(patch("blender_submit.check_recovery", return_value={"ok": True}))
-        stack.enter_context(patch("blender_submit._request", return_value={"id": 12345678}))
         for api in (fixture.salad, fixture.vast):
             stack.enter_context(patch.object(api, "audit_inventory", return_value=[]))
         self.client = stack.enter_context(patch("file_transfer.get_r2_client", return_value=fixture.fake_r2()))
@@ -91,8 +90,18 @@ class SubmitTests(TestCase):
         self.request.update(provider="salad", account="org/project")
         self.assert_complete()
 
-    def test_vast(self):
-        self.assert_complete()
+    def test_vast_preview_cannot_authorize_start(self):
+        self.request.update(provider="vast", account=12345678)
+        digest = self.cli()["approval"]
+        with self.assertRaisesRegex(ValueError, "Vast starts"):
+            submit(self.job, self.journal, self.file, digest, clock=self.case.db.clock, sleep=lambda _: None)
+        self.assertIn("Vast starts", self.cli(digest, 2)["error"])
+        self.preflight.assert_not_called()
+        self.connector.assert_not_called()
+        self.client.assert_not_called()
+        self.assertFalse(self.case.created)
+        self.assertFalse(self.case.storage.items)
+        self.assertFalse(self.replies)
 
     def assert_complete(self):
         digest = self.cli()["approval"]
@@ -193,7 +202,7 @@ class SubmitTests(TestCase):
 
     def test_uncertain_previous_submission_blocks_preview(self):
         self.case.db.db.execute(
-            "INSERT INTO workers(id,job,state,provider,reserved) VALUES(?,?,'CLOSED','vast',1)",
+            "INSERT INTO workers(id,job,state,provider,reserved) VALUES(?,?,'CLOSED','salad',1)",
             ("studio-" + "0" * 16, self.case.key),
         )
         self.assertIn("error", self.cli(code=2))
@@ -205,24 +214,31 @@ class SubmitTests(TestCase):
         digest = self.cli()["approval"]
         self.cli(digest, 2)
         self.assertFalse(self.case.storage.items)
-        self.case.rate = 100
+        quotes = self.case.salad.quotes
+
+        def excessive(now):
+            rows = quotes(now)
+            rows[0].offer["gpu_usd_h"] = 100
+            return rows
+
+        self.stack.enter_context(patch.object(self.case.salad, "quotes", excessive))
         self.client.reset_mock()
         self.cli(digest, 2)
         self.client.assert_not_called()
         self.assertFalse(self.case.created)
 
     def test_wrong_account_or_occupied(self):
-        self.request["account"] += 1
+        self.request["account"] = "wrong/project"
         self.cli(self.cli()["approval"], 2)
-        self.request["account"] -= 1
-        self.case.vast.audit_inventory.return_value = [{"name": "private"}]
+        self.request["account"] = "org/project"
+        self.case.salad.audit_inventory.return_value = [{"name": "private"}]
         self.cli(self.cli()["approval"], 2)
         self.client.assert_not_called()
         self.assertFalse(self.case.created)
 
     def record_prior(self, amount):
         self.case.db.db.execute(
-            "INSERT INTO workers(id,job,state,provider,reserved,handle) VALUES(?,?,'CLOSED','vast',?,'42')",
+            "INSERT INTO workers(id,job,state,provider,reserved,handle) VALUES(?,?,'CLOSED','salad',?,'42')",
             ("studio-" + "0" * 16, self.case.key, amount),
         )
 

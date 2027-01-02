@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS storage_endpoints(
  PRIMARY KEY(job,bucket_hash));
 CREATE TABLE IF NOT EXISTS channel_cleanup(
  worker TEXT PRIMARY KEY REFERENCES workers(id), bucket_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS market_events(
+ seq INTEGER PRIMARY KEY, worker TEXT NOT NULL REFERENCES workers(id), at REAL NOT NULL,
+ actor TEXT NOT NULL, phase TEXT NOT NULL, outcome TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_deletions(
  worker TEXT PRIMARY KEY REFERENCES workers(id), handle TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market_starts(
@@ -274,6 +277,19 @@ class Journal:
                USING(job,bucket_hash,token) WHERE job=? AND verified_at IS NULL""",
             (key, key, key),
         )}
+
+    def fail_closed_trial(self, key):
+        """End a consumed, non-retryable Vast job after its receipted worker closed."""
+        with self.transaction() as db:
+            opts = self.load(key).to_dict()["execution"]
+            workers = db.execute("SELECT state,handle FROM workers WHERE job=?", (key,)).fetchall()
+            if (self.row(key)["state"] not in ("RENDERING", "FAILED") or opts["providers"] != ["vast"]
+                    or opts["max_retries"] or opts["max_workers"] != 1 or len(workers) != 1
+                    or workers[0]["state"] != "CLOSED" or not workers[0]["handle"]):
+                return False
+            if self.row(key)["state"] == "RENDERING":
+                self._stop(key, "FAILED")
+            return True
 
     def cancel_marketplace(self, key):
         """Fence a running public job. Its controller and watchdog own provider cleanup."""

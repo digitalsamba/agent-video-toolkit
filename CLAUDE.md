@@ -121,8 +121,17 @@ Format, verbs and shot grammar are in the `blender` skill. Setup, timings and a 
 characters, cloth, the painted look, the lecture, sets, idents, a film over several sessions). Read the page for
 the job before starting it, and write what a session learns into that page.
 
+Before a Blender scene exists, `uv run tools/cloud_render.py --providers` checks Salad capacity, Vast listings and transfer settings without renting. For open cloud choices [compare live offers](docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) with the agreed budget. Use `--cloud auto` for a spec or `--provider auto` for a blend. Add `--public --independent` only for approved public assets and independent frames. Read [the route and next action](docs/projects/gpu-providers/USAGE.md#choose-a-blender-route).
+
+- **Short finished clips.** Time representative local frames at matching settings. Pass `--local-frame-seconds N` to the auto preview. Keep the work local if cloud startup and rendering erase the saving.
+- **Long public Cycles films.** Compare parallel Salad for independent frames. Carry all of `recommendation.replace_provider_options` into the next preview, including worker count, high priority and hourly ceiling. Allow for allocation failure.
+- **Supervised public samples and short ranges.** Use `--supervised-trial` on the auto preview to screen Vast. Follow the separate [Cycles](docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial) or [EEVEE](docs/projects/gpu-providers/USAGE.md#supervised-vast-eevee) procedure for one to three samples or a [timed consecutive range](docs/projects/gpu-providers/USAGE.md#short-vast-sequences).
+- **Private assets.** Use local rendering or approved RunPod Secure. Preserve named providers, report blocked routes and never infer rental approval from a preview.
+
 For a run of pose, camera or light alternatives read [Blender studio](docs/blender-cloud-studio.md) first.
 Use a checked blend locally unless the director explicitly approves a quoted cloud budget and asset upload.
+For supervised public Cycles edits, [preview a Vast session](docs/projects/gpu-providers/USAGE.md#interactive-vast-cycles)
+with `blender_session.py start --cloud vast --public --vast-job JOB`. Check Blender process activity and confirm deletion.
 For delegated refinement agree on a visible goal and limits, reserve each take, inspect it and record a decision
 using the [review loop](docs/blender/performance-review.md). Stop at the first limit or acceptance.
 Finish by recording evidence and failed attempts on the relevant Blender page or in docs/blender/discoveries/.
@@ -134,7 +143,7 @@ For Unreal and Blender studio sessions, run `uv run tools/studio_storage.py audi
 
 ## Unreal Engine (experimental)
 
-Read [Unreal studio](docs/unreal-cloud-studio.md) and its discovery notes. Use the private example stage for local camera and light comparisons. Ask before engine installation or asset transfer. The local controller cannot rent GPUs. The [managed studio command](examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) can. Run `uv run tools/unreal_cloud.py quote` first, explain the resource, expected cost and limits, and obtain an explicit budget from the user before using `start --authorize-spend`. Never start a lease unasked. Verify deletion and reconcile charges. Record findings with evidence and version before finishing.
+Read [Unreal studio](docs/unreal-cloud-studio.md) and its discovery notes. Use the private example stage for local camera and light comparisons. Ask before engine installation or asset transfer. The local controller cannot rent GPUs. The [managed studio command](examples/unreal-studio/README.md#operate-a-saved-take-from-the-laptop) can. For open cloud choices run `uv run tools/unreal_cloud.py providers` to check Salad and Vast graphics support. For RunPod Secure run `uv run tools/unreal_cloud.py quote`, explain the resource, expected cost and limits, and obtain an explicit budget from the user before using `start --authorize-spend`. Never start a lease unasked. Verify deletion and reconcile charges. Record findings with evidence and version before finishing.
 
 ## Manim (optional, experimental)
 

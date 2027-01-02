@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Draw a Blender film on a rented graphics card, and get the film back.
 
-    uv run tools/cloud_render.py scene.blend --budget-usd 1            # what it would do and cost. Rents nothing
-    uv run tools/cloud_render.py scene.blend --budget-usd 1 --rent     # do it
+    uv run tools/cloud_render.py --providers                         # check Salad and Vast without a scene
+    uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1    # compare live prices only
+    uv run tools/cloud_render.py scene.blend --provider runpod --budget-usd 1   # preview one provider
     uv run tools/cloud_render.py --running                             # is anything still costing money?
 
 For a toolkit shot spec use `blender_render.py render spec.json --cloud runpod --budget-usd 1`, which adds the sound.
@@ -39,6 +40,8 @@ SILENCE = 180  # seconds without a word from the other end before giving up
 PER_FRAME = {"eevee": (0.4, 3.0), "cycles": (1.3, 9.0)}  # seconds at 1080p on an RTX 4090, from docs/cloud-render.md
 START = {"runpod": (45, 300), "salad": (120, 600)}       # seconds before the first frame
 SALAD_CPU, SALAD_MEMORY = 4, 16384
+SALAD_ALLOCATION = ("Stock does not reserve a GPU. Allocation can exceed the startup estimate or time out. "
+                    "Compare a timed local frame before renting for a short clip.")
 BOOT = """import certifi,hashlib,io,os,ssl,sys,urllib.request,zipfile
 c=ssl.create_default_context(cafile=certifi.where())
 d=urllib.request.urlopen(os.environ['CR_CODE'],context=c,timeout=60).read()
@@ -145,18 +148,302 @@ def guess(info, count, rate, provider, machines, per_frame=None):
         low, high = low * max(info["samples"], 16) / 64, high * max(info["samples"], 16) / 64
     a, b = START[provider]
     work = count * low, count * high
-    minutes = (a + work[0] / machines) / 60, (b + work[1] / machines) / 60
+    longest_share = math.ceil(count / machines)
+    minutes = (a + longest_share * low) / 60, (b + longest_share * high) / 60
     return minutes, ((a * machines + work[0]) * rate / 3600, (b * machines + work[1]) * rate / 3600)
 
 
-def split(frames: list[int], machines: int) -> list[list[int]]:
-    """Each machine's own share, then everybody else's from the far end, so a slow machine is helped out.
+def gpu_workflows():
+    """Offline session guide shared with the agent catalogue. No credential lookup."""
+    guide = "docs/projects/gpu-providers/USAGE.md"
+    return dict(
+        guide=guide + "#compare-live-catalogues",
+        policy="These commands only preview. Keep named providers fixed. Confirm asset permissions, cost and scope before rental.",
+        blender=dict(
+            providers="uv run tools/cloud_render.py --providers",
+            blend="uv run tools/cloud_render.py SCENE.blend --provider auto --budget-usd USD",
+            spec="uv run tools/blender_render.py render SPEC.json --cloud auto --budget-usd USD",
+            comparison="Read route and next_step first. Only use recommendation.replace_provider_options for a recommended rental preview.",
+            routing=dict(guide=guide + "#choose-a-blender-route", local="--local-frame-seconds SECONDS",
+                         trial="--supervised-trial --public --independent",
+                         scope="Use one hint with auto previews only. No rental or transfer."),
+            salad=dict(workload="Public Cycles films with independent frames",
+                       flags=["--public", "--independent", "--priority", "high"],
+                       stock_wait="Optional --salad-wait-seconds 600 for direct starts with explicit approval. Never retries creation.",
+                       film_check=guide + "#check-a-silent-film",
+                       requires="Confirm every packed file may be shared before adding these flags to the film preview. Keep the quoted worker count and rate ceiling. Requires R2."),
+            vast=dict(workload="Supervised public independent Cycles and EEVEE trials",
+                      samples="1 to 3 frames", sequence="4 to 48 consecutive frames with measured timing",
+                      prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine cycles --config CONFIG.json --out JOB_DIR",
+                      eevee_prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine eevee --config CONFIG.json --out JOB_DIR",
+                      eevee_guide=guide + "#supervised-vast-eevee",
+                      sample_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR",
+                      sequence_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR --frame-seconds SECONDS",
+                      repeat_guide=guide + "#compare-two-complete-vast-runs",
+                      repeat_config="examples/gpu-planning/vast-repeat.json",
+                      kitchen_test=dict(outcome="sample_passed", previous_outcome="sample_timeout", range_attempted=True,
+                                        frames=[430, 443, 455], slowest_lease_rounded_up_s=14,
+                                        range_preview_s_per_frame=15, range_outcome="passed", range_frames=26,
+                                        range_hosts=1, range_mean_lease_s=10.285, range_slowest_lease_s=10.878,
+                                        evidence="docs/blender/discoveries/marketplace-qualification.md#kitchen-cycles-range"),
+                      interactive=dict(guide=guide + "#interactive-vast-cycles",
+                                       evidence="docs/blender/discoveries/marketplace-qualification.md#interactive-vast-session",
+                                       scene="Kitchen", verified_draws=5, client_reconnected=True,
+                                       gpu_activity_observed=True, production_verified=False,
+                                       preview="uv run tools/blender_session.py --session NAME start SCENE.blend --cloud vast --public --vast-job JOB.json --max-seconds 600 --idle-timeout 90",
+                                       requires="Public Cycles previews only. Match the job duration. Fresh approval and supervised cleanup required."),
+                      warm_test=dict(scene="Kitchen", edits=3, client_reconnected=True,
+                                     controller_restarted=False, baseline_restored=True,
+                                     acceleration_verified=False, production_verified=False,
+                                     evidence="docs/blender/discoveries/marketplace-qualification.md#live-warm-cycles"),
+                      eevee_test=dict(hosts=2, verified_draws=52, backend="VULKAN", production_verified=False,
+                                      frames_per_host=26, resolution=[960, 540], samples=16,
+                                      scene="Kitchen", cross_host_verified=True, transport="diagnostic",
+                                      supervised_batch=dict(hosts=1, frames=26, backend="VULKAN",
+                                                            mean_lease_s=4.159, slowest_lease_s=9.413,
+                                                            live_resume_verified=True, planned_cancel_only=True,
+                                                            unexpected_failure_verified=False,
+                                                            replacement=dict(cancel_after=13, missing_frames=13,
+                                                                             distinct_hosts=2, after_closure_first_s=60.87,
+                                                                             after_closure_last_s=108.16,
+                                                                             guide=guide + "#rehearse-eevee-replacement",
+                                                                             evidence="docs/blender/discoveries/marketplace-qualification.md#live-eevee-replacement")),
+                                      evidence="docs/blender/discoveries/marketplace-qualification.md#integrated-eevee-batch"),
+                      sequence_evidence="docs/blender/discoveries/marketplace-qualification.md#live-paired-sequence",
+                      paired_test=dict(scene="Disk Panic", frames=24, distinct_hosts=2, gpu="RTX 4090",
+                                       samples=64, resolution=[1920, 1080], measured_utc="2027-01-02",
+                                       blender="5.3.0", backend="CUDA", denoiser="OPENIMAGEDENOISE",
+                                       mean_seconds_per_frame_including_transfers=[9.79, 11.42],
+                                       slowest_lease_seconds=12.787,
+                                       scope="Supervised public Cycles only. The length flag compares frame counts only. Measure each new scene separately."),
+                      sequence_examples=["examples/gpu-planning/vast-sequence.json", "examples/gpu-planning/vast-cut.json"],
+                      requires="Review the exact frames and limits in CONFIG.json. Use fresh directories and measured whole seconds per frame.",
+                      guide=guide + "#supervised-vast-cycles-trial", sequence_guide=guide + "#short-vast-sequences"),
+            private_or_eevee="Local or approved RunPod Secure",
+            interactive="docs/blender-cloud-studio.md"),
+        unreal=dict(providers="uv run tools/unreal_cloud.py providers", supported=["local", "runpod-secure"],
+                    guide="docs/unreal-cloud-studio.md",
+                    reason="Vast passed public Vulkan only. Salad failed hardware Vulkan. Neither can host the editor here."),
+    )
 
-    Two machines can draw the same frame near the end. That wastes a few seconds and changes nothing: the pictures match."""
-    size = math.ceil(len(frames) / machines)
-    shares = [frames[i * size:(i + 1) * size] for i in range(machines)]
-    return [share + [f for k in range(1, machines) for f in reversed(shares[(i + k) % machines])]
-            for i, share in enumerate(shares)]
+
+def staging_configured():
+    """Local configuration only. No bucket request or secret in the report."""
+    try:
+        from file_transfer import get_r2_client
+        client, config = get_r2_client()
+        if client is None:
+            return False
+        from contextlib import closing
+        with closing(client):
+            return bool(config["bucket_name"])
+    except Exception:
+        return False
+
+
+def provider_report():
+    from blender_preflight import check, check_recovery
+    salad = check("salad", live=True, cpu=SALAD_CPU)
+    if salad["ok"]:
+        salad["high_priority_workers"] = min(10, salad["tiers"]["high"]["available"],
+                                             max(0, salad["replica_quota"] - salad["replicas_used"]))
+    return dict(preview_only=True, workflows=gpu_workflows(), salad=salad,
+                vast=check("vast", live=True), vast_recovery_configured=check_recovery("vast")["ok"],
+                r2_client_configured=staging_configured(),
+                next_step="Use the scene preview for price and suitability. Local settings do not prove bucket access or recovery.")
+
+
+def film_route(result, choices, local_frame_seconds):
+    """Select a next action, never a launch. Compare only unfinished frames."""
+    frames = result["remaining"]
+    local = None if local_frame_seconds is None else frames * local_frame_seconds
+    if local is not None and not math.isfinite(local):
+        raise Stop("Invalid local render duration")
+    result["local"] = dict(frame_seconds=local_frame_seconds, render_seconds=local)
+    result["ranking"] = ("With local timing, any projected time saving qualifies a rental for review. Local wins ties. "
+                         "Then rank by slow-case GPU cost and duration.")
+    ranked = sorted(choices, key=lambda row: (row["estimated_usd"][1], row["minutes"][1]))
+    faster = [row for row in ranked if local is None or row["minutes"][1] * 60 < local]
+    if not ranked:
+        result.update(route="local", next_step="No recommended rental. Report provider reasons and check local rendering.")
+    elif not faster:
+        result.update(route="local", next_step="Render locally. No eligible slow-case cloud estimate beats the measured local projection.")
+    else:
+        best = faster[0]
+        startup = START[best["provider"]][1]
+        # Compare startup with serial GPU work so extra parallelism cannot make a long film look short.
+        work = (best["minutes"][1] * 60 - startup) * best["machines"]
+        if local is None and (frames <= 48 or work <= startup):
+            result.update(route="measure_local", next_step=(
+                "Time representative local frames at matching settings. Repeat this preview with --local-frame-seconds "
+                "before recommending a rental for a short or startup-heavy job."))
+        else:
+            note = ("Local time is unknown. This ranks rentals only. " if local is None else
+                    "Review the projected time saving against cost and allocation risk. Remove --local-frame-seconds. ")
+            result.update(route=best["provider"], recommendation=best, next_step=note + (
+                "Keep the scene, budget, range and render settings. Replace provider options with "
+                "recommendation.replace_provider_options and preview again without --rent."))
+    return result
+
+
+def compare_film(info, frames, budget, public, machines, priority, provider, independent=False, *, consecutive=False,
+                 local_frame_seconds=None, supervised_trial=False):
+    """Live catalogue advice only. Do not construct a rental or a saved approval."""
+    from blender_preflight import check
+    result = dict(workload=info["engine"], remaining=frames, budget_usd=budget, preview_only=True,
+                  recommendation=None, estimates="GPU time including startup. Transfer and retries are extra")
+    vast = check("vast", live=True)
+    result["vast"] = dict(catalogue=vast, eligible=False,
+                          reason="Vast supports separate supervised public samples and short sequences",
+                          evidence="docs/projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command")
+    eevee = info["engine"] == "eevee"
+    if eevee:
+        result["vast"]["evidence"] = gpu_workflows()["blender"]["vast"]["eevee_test"]["evidence"]
+    if info["engine"] not in ("cycles", "eevee"):
+        blocked = "Use Cycles or EEVEE for a supervised trial."
+    elif not public or not independent:
+        blocked = "Vast requires public sharing permission for all assets and independent frames."
+    elif machines not in (None, 1):
+        blocked = "The supervised Vast trial uses one worker."
+    elif not vast["ok"]:
+        blocked = "Vast catalogue unavailable. Check the missing settings or catalogue error."
+    elif not 1 <= frames <= 48 or (frames > 3 and not consecutive):
+        blocked = "Use 1 to 3 samples or 4 to 48 consecutive frames for a supervised Vast trial."
+    elif frames > 3 and (info.get("alpha") or math.prod(info["size"]) > 1920 * 1080):
+        blocked = "Vast sequences require opaque frames up to the 1080p pixel count."
+    else:
+        blocked = None
+    trial = provider == "vast" or supervised_trial
+    if not blocked:
+        from blender_preflight import check_recovery
+        if not (vast.get("blender_screen") or {}).get("eligible_shape"):
+            blocked = "No matching Vast hardware in this sample. Refresh the catalogue before a trial."
+        else:
+            try:
+                ready = staging_configured() and check_recovery("vast")["ok"]
+            except (OSError, ValueError, RuntimeError, KeyError):
+                ready = False
+            if not ready:
+                blocked = "Check R2 and distinct Vast recovery credentials before a trial."
+    if blocked:
+        result["vast"]["reason"] = blocked
+    elif eevee:
+        workflow = gpu_workflows()["blender"]["vast"]
+        result["vast"]["trial" if frames <= 3 else "sequence"] = dict(
+            guide=workflow["eevee_guide"], prepare=workflow["eevee_prepare"],
+            supervised_batch=workflow["eevee_test"]["supervised_batch"],
+            preview=workflow["sample_preview" if frames <= 3 else "sequence_preview"],
+            requires="Check NVIDIA graphics on each frame. Time EEVEE transfers separately before a sequence.",
+        )
+        if frames > 3:
+            result["vast"]["sequence"]["exceeds_tested_length"] = frames > workflow["eevee_test"]["supervised_batch"]["frames"]
+    elif frames <= 3:
+        result["vast"]["trial"] = dict(
+            guide="docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial",
+            preview=gpu_workflows()["blender"]["vast"]["sample_preview"],
+            requires="Prepare the exact remaining frames as a new job. Review the separate quote. No hard bill limit.",
+        )
+    else:
+        workflow = gpu_workflows()["blender"]["vast"]
+        result["vast"]["sequence"] = dict(
+            guide=workflow["sequence_guide"],
+            evidence=workflow["sequence_evidence"],
+            examples=workflow["sequence_examples"],
+            repeat_guide=workflow["repeat_guide"],
+            repeat_config=workflow["repeat_config"],
+            paired_test=workflow["paired_test"],
+            kitchen_test=workflow["kitchen_test"],
+            exceeds_paired_length=frames > workflow["paired_test"]["frames"],
+            exceeds_tested_length=frames > workflow["kitchen_test"]["range_frames"],
+            preview=workflow["sequence_preview"],
+            requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
+        )
+    if trial:
+        if blocked:
+            result.update(route="blocked", next_step=blocked)
+        else:
+            result.update(route="vast_preview", next_step=(
+                "Preview the separate supervised Vast job for exactly these frames. Review the hold and budget. "
+                "The film command cannot start Vast." if frames <= 3 else
+                "Measure a representative Vast sample including transfers before previewing the supervised range. "
+                "Check the separate hold and budget."))
+        return result
+
+    choices = []
+
+    def consider(name, rate, count, reason, flags):
+        minutes, cost = guess(info, frames, rate, name, count)
+        seconds = min(LONGEST, int(budget / count / rate * 3600))
+        if not reason and (seconds < 300 or minutes[1] * 60 > seconds):
+            reason = "The slow estimate or minimum lease exceeds the available time"
+        row = dict(provider=name, usd_h_each=rate, machines=count, minutes=minutes,
+                   estimated_usd=cost, seconds_allowed=seconds, reason=reason)
+        if local_frame_seconds is not None:
+            row["projected_seconds_saved"] = frames * local_frame_seconds - minutes[1] * 60
+        if not reason:
+            row["replace_provider_options"] = ["--cloud" if info.get("spec") else "--provider", *flags]
+            choices.append(row)
+        return row
+
+    salad = check("salad", live=True, cpu=SALAD_CPU)
+    result["salad"] = dict(catalogue=salad, allocation_warning=SALAD_ALLOCATION,
+                           allocation_evidence="docs/blender/discoveries/marketplace-qualification.md#public-product-shot")
+    if info["engine"] != "cycles":
+        result["salad"]["reason"] = "EEVEE needs graphics. Salad failed the hardware check"
+    elif not public or not independent:
+        result["salad"]["reason"] = "Confirm public sharing of the whole pack and independent frames with --public --independent"
+    elif not salad["ok"]:
+        result["salad"]["reason"] = "Salad catalogue unavailable. Check the missing settings or catalogue error."
+    elif not staging_configured():
+        result["salad"]["reason"] = "R2 client unavailable. Check boto3 and the private R2 settings."
+    else:
+        tier = salad["tiers"][priority]
+        capacity = min(tier["available"], max(0, salad["replica_quota"] - salad["replicas_used"]))
+        requested = machines or max(1, min(10, frames // 30, capacity))
+        # Fit startup for every worker. Never change an explicit worker count.
+        if machines is None:
+            while requested > 1 and guess(info, frames, tier["usd_h"], "salad", requested)[1][1] > budget:
+                requested -= 1
+        reason = None
+        if requested > min(frames, capacity):
+            reason = "Insufficient quota, stock or remaining frames for this worker count"
+        elif priority != "high":
+            reason = "Only high priority passed the recovery trial. Compare with --priority high"
+        result["salad"]["priority"] = priority
+        result["salad"]["estimate"] = consider("salad", tier["usd_h"], requested, reason,
+                                               ["salad", "--public", "--independent", "--priority", priority,
+                                                "--machines", str(requested),
+                                                "--salad-max-hourly-usd", str(tier["usd_h"])])
+    try:
+        pod = runpod_rate()
+        rate = pod["gpu_usd_h"] + pod["disk_allowance_usd_h"]
+        reason = None
+        if pod["stock"] not in ("LOW", "MEDIUM", "HIGH"):
+            reason = "No confirmed stock"
+        elif machines not in (None, 1):
+            reason = "RunPod supports one machine"
+        result["runpod"] = consider("runpod", rate, 1, reason, ["runpod"])
+    except Exception:
+        result["runpod"] = dict(reason="Secure quote failed. Check RunPod credentials and availability")
+    return film_route(result, choices, local_frame_seconds)
+
+
+def split(frames: list[int], machines: int) -> list[list[int]]:
+    """Give each worker a balanced primary range, then distinct portions of every other range."""
+    shares = [frames[i * len(frames) // machines:(i + 1) * len(frames) // machines]
+              for i in range(machines)]
+    orders = []
+    for i, own in enumerate(shares):
+        # Split each missing share across helpers, working backwards from its tail.
+        # Visit all remaining portions last so even one surviving worker can finish.
+        order = own.copy()
+        for turn in range(machines - 1):
+            for offset in range(1, machines):
+                share = shares[(i + offset) % machines]
+                lane = (offset - 1 + turn) % (machines - 1)
+                order.extend(share[-1 - lane::-(machines - 1)])
+        orders.append(order)
+    return orders
 
 
 def summary(info, todo, provider, rate, machines, budget, limit, folder):
@@ -170,6 +457,8 @@ def summary(info, todo, provider, rate, machines, budget, limit, folder):
         say(f"Finished  {total - len(todo)} frames from before, {len(todo)} to go")
     say(f"Machine   {machines} x RTX 4090 at ${rate:.3f} an hour. {where}")
     say(f"Guess     {minutes[0]:.0f} to {minutes[1]:.0f} minutes, ${cost[0]:.2f} to ${cost[1]:.2f}, until real frames are timed")
+    if provider == "salad":
+        say("NOTE     ", SALAD_ALLOCATION)
     say(f"Limit     ${budget:.2f}: {'each' if machines > 1 else 'the'} machine is told to stop after {limit / 60:.0f} "
         "minutes, by the provider, even if this computer is off")
     say(f"Frames    {folder}")
@@ -245,7 +534,7 @@ def delete_later(ledger: Path, entry: dict, *, sleep=time.sleep, clock=time.mono
     return entry
 
 
-def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
+def runpod(info, work: Path, folder: Path, todo, budget, limit, rate, *, review=None):
     import blender_channel
     import blender_pod
     sessions = ROOT / "scratch/blender-sessions"
@@ -257,6 +546,10 @@ def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
     args = SimpleNamespace(op="start", quiet=True, gpu="4090", max_seconds=limit, temporary_key=True, image=blender_channel.IMAGE,
                            authorize_spend=True, provision_timeout=min(420, limit), budget_usd=budget + 0.01,
                            project_budget_usd=spent + budget + 0.01, max_hourly_usd=rate)
+    if review:
+        args.gpu_review = review
+        args.budget_usd = budget
+        args.project_budget_usd = spent + budget
     progress, end, times = Progress(info, todo, rate, limit, 1), time.monotonic() + limit, {}
     wanted, home, heard = {f"{f:06d}.png" for f in todo}, set(), time.monotonic()
     try:
@@ -265,6 +558,8 @@ def runpod(info, work: Path, folder: Path, todo, budget, limit, rate):
             dial = [pod.ssh[0], "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", *pod.ssh[1:]]
             ssh = lambda command, wait=120, **kw: subprocess.run(dial + [command], capture_output=True, timeout=max(  # noqa: E731
                 20, min(wait, end - time.monotonic())), **({"stdin": subprocess.DEVNULL} | kw if "input" not in kw else kw))
+            if review:
+                review.check_payload(work, WORKER)
             (work / "plan.json").write_text(json.dumps(dict(frames=todo, backends=["OPTIX", "CUDA"])))
             buffer = io.BytesIO()
             import tarfile
@@ -368,33 +663,156 @@ def stop_times(at: float) -> list[dict]:
 
 def salad_rate(api, priority):
     from blender_preflight import _salad
-    gpu, tiers, _ = _salad(api.session, *api.args, details=True)
-    return gpu, tiers[priority]["usd_h"], tiers[priority]["available"]
+    gpu, tiers, quotas = _salad(api.session, *api.args, details=True, cpu=SALAD_CPU)
+    free = max(0, quotas["container_replicas_quota"] - quotas["container_replicas_used"])
+    return gpu, tiers[priority]["usd_h"], min(free, tiers[priority]["available"])
 
 
-def salad_delete(api, names, *, sleep=None) -> list[str]:
-    """Delete by exact name. Gone means not seen three times in a row: a new group can take a moment to be listed.
+def salad_stock(api, priority, machines, ceiling, until):
+    """Poll only catalogue reads. The same deadline applies to both checks before staging."""
+    final_poll = False
+    while True:
+        if until is not None and time.monotonic() >= until:
+            raise Stop("Salad stock wait expired before upload. Preview again")
+        gpu, rate, stock = salad_rate(api, priority)
+        if until is None:
+            return gpu, rate, stock
+        remaining = until - time.monotonic()
+        if remaining <= 0:
+            raise Stop("Salad stock wait expired before upload. Preview again")
+        if rate > ceiling:
+            raise Stop("Salad price increased during the stock check. Preview again")
+        if stock >= machines:
+            return gpu, rate, stock
+        if final_poll:
+            raise Stop("Insufficient Salad stock before upload. Preview again")
+        say(f"Salad has {stock} of {machines} workers available. Waiting before upload")
+        # Leave time for the last catalogue read rather than sleeping through the deadline.
+        final_poll = remaining <= 40
+        time.sleep(remaining / 2 if final_poll else 20)
 
-    Returns the ones that could not be confirmed. Ctrl-C waits until this is done."""
+
+def _remove_group(api, name, handle, deleting, save):
+    """Return true only for absence. A name can be reused after a deletion."""
+    current = api.find(name)
+    if current is None:
+        return name in deleting
+    if current[0] != handle:
+        return False
+    if name not in deleting:
+        deleting.append(name)
+        save()
+    api._call("DELETE", "/" + name, missing=True)
+    return False
+
+
+def salad_delete(api, receipts, *, sleep=None, intent=None, record=None):
+    """Match the receipt or recover a lost POST by exact group and per-launch nonce."""
     from blender_pod import defer_shutdown
-    absent = dict.fromkeys(names, 0)
+    from blender_session import write
+
+    def save():
+        if record:
+            write(record, intent)
+
+    deleted = intent["deleting"] if intent else []
+    absent = dict.fromkeys(receipts, 0)
     with defer_shutdown():
         for _ in range(12):
-            for name in [n for n, seen in absent.items() if seen < 3]:
+            for name, handle in receipts.items():
+                if absent[name] >= 3:
+                    continue
                 try:
-                    there = api.find(name) is not None
-                except Exception:  # noqa: BLE001 (no usable answer: ask for the deletion all the same)
-                    there = True
-                absent[name] = 0 if there else absent[name] + 1
-                if there:
-                    try:
-                        api._call("DELETE", "/" + name, missing=True)
-                    except Exception:  # noqa: BLE001 (one refused call must not leave the others running)
-                        pass
+                    if not handle:
+                        if not intent:
+                            continue
+                        group = api._call("GET", "/" + name, missing=True)
+                        if not group or group.get("name") != name:
+                            continue
+                        nonce = group["container"]["environment_variables"].get("CR_RECEIPT")
+                        handle = group.get("id")
+                        if (not nonce or nonce != intent["nonces"][name] or not isinstance(handle, str)
+                                or not handle or handle in receipts.values()):
+                            continue
+                        receipts[name] = handle
+                        save()
+                    gone = _remove_group(api, name, handle, deleted, save)
+                    absent[name] = absent[name] + 1 if gone else 0
+                except Exception:
+                    absent[name] = 0
             if all(seen >= 3 for seen in absent.values()):
                 break
             (sleep or time.sleep)(3)
     return [n for n, seen in absent.items() if seen < 3]
+
+
+def archive_absent_salad(api, record, intent):
+    """Reconcile a manually reviewed, expired run without issuing any provider mutations."""
+    end = intent.get("ends")
+    receipts = intent["receipts"]
+    if (type(end) not in (int, float) or not math.isfinite(end) or end <= 0 or time.time() < end + 1800
+            or any(v is not None and (not isinstance(v, str) or not v) for v in receipts.values())):
+        raise Stop("Check the original receipt and wait until 30 minutes after its deadline")
+    for attempt in range(3):
+        if attempt:
+            time.sleep(3)
+        if any(api.find(name) is not None for name in receipts):
+            raise Stop("A group still exists. Keep the receipt and verify ownership")
+        for row in api.audit_inventory():
+            if (not row["id"] or not row["name"] or row["name"] in receipts or row["id"] in receipts.values()):
+                raise Stop("Inventory does not confirm absence. Keep the receipt")
+    archived = record.with_suffix(".absent.json")
+    if archived.exists() or archived.is_symlink():
+        raise Stop("An archived receipt already exists. Review the original run")
+    record.rename(archived)
+    say("Archived absent group receipts. Run --recover-salad WORK separately for storage.")
+
+
+def recover_salad(work, confirm_absent=None):
+    """Explicit cleanup only. Never use an old name-only receipt to delete a group."""
+    from blender_market import connect
+    from blender_session import lock
+    with lock(work / "in-use.lock"):
+        records = pending_salad(work)
+        if confirm_absent is not None:
+            records = [r for r in records if r.stem == confirm_absent]
+            if len(records) != 1:
+                raise Stop("Name one pending film run exactly")
+        for record in records:
+            intent = json.loads(record.read_text())
+            receipts = intent.get("receipts")
+            if (record.is_symlink() or intent.get("provider") != "salad" or not isinstance(receipts, dict) or not receipts
+                    or any(not re.fullmatch(record.stem + "-[0-9]", name) for name in receipts)):
+                raise Stop("Missing exact group receipts. Inspect the provider account")
+            with connect("salad") as api:
+                if intent["account"] != salad_account(api):
+                    raise Stop("Restore the original Salad account before cleanup")
+                if confirm_absent is not None:
+                    return archive_absent_salad(api, record, intent)
+                left = salad_delete(api, receipts, intent=intent, record=record)
+            if left:
+                raise Stop("Unresolved Salad groups. Keep the receipt and check the provider account")
+            record.unlink()
+            say("Confirmed removal of", len(receipts), "groups")
+        for record in list(work.glob("film-*-storage.json")):
+            if not record.exists():
+                continue
+            saved = json.loads(record.read_text())
+            folder = work / saved["folder"]
+            if (not re.fullmatch("frames-[0-9a-f]{10}", saved["folder"]) or folder.is_symlink()
+                    or not folder.is_dir() or not saved.get("size")):
+                raise Stop("Missing original frame dimensions or output directory")
+            leftovers(work, folder, saved)
+            if record.exists():
+                raise Stop("Restore access to the original storage bucket")
+
+
+def salad_account(api):
+    return hashlib.sha256(json.dumps(api.args[1:]).encode()).hexdigest()
+
+
+def pending_salad(work):
+    return [p for p in work.glob("film-*.json") if re.fullmatch(r"film-[a-f0-9]{10}\.json", p.name)]
 
 
 def plain(text) -> str:
@@ -439,27 +857,41 @@ def bring_home(client, bucket, key, target: Path, size) -> bool:
 
 def leftovers(work: Path, folder: Path, info: dict):
     """Frames an earlier run drew and paid for but could not bring home, because the connection here was lost."""
+    invalid = []
     for record in work.glob("film-*-storage.json"):
         old = json.loads(record.read_text())
         if old["folder"] != folder.name:
             continue
         from file_transfer import get_r2_client
-        client, _ = get_r2_client()
+        client, config = get_r2_client()
         if client is None:
             return
+        run = record.name.removesuffix("-storage.json")
+        if (record.is_symlink() or not re.fullmatch("film-[0-9a-f]{10}", run)
+                or old["prefix"] != f"cloud-render/{run}/" or old["bucket"] != config["bucket_name"]):
+            raise Stop("Storage receipt does not match the original film and bucket")
+        keep = False
         pages = client.get_paginator("list_objects_v2").paginate(Bucket=old["bucket"], Prefix=old["prefix"])
         for item in [i for page in pages for i in page.get("Contents", [])]:
+            if not item["Key"].startswith(old["prefix"]):
+                raise Stop("Storage listed an unrelated object")
             name = item["Key"].removeprefix(old["prefix"] + "frames/")
             # Any frame of this film, wanted today or not: it was paid for
-            if re.fullmatch(r"[0-9]{6}\.png", name) and item["Size"] <= largest(info) and not good(folder / name, info["size"]):
-                bring_home(client, old["bucket"], item["Key"], folder / name, info["size"])
+            if re.fullmatch(r"[0-9]{6}\.png", name) and not good(folder / name, info["size"]):
+                if item["Size"] > largest(info) or not bring_home(client, old["bucket"], item["Key"], folder / name, info["size"]):
+                    invalid.append(f"{run}/{name}")
+                    keep = True
+                    continue
             client.delete_object(Bucket=old["bucket"], Key=item["Key"])
-        record.unlink()
+        if not keep:
+            record.unlink()
+    if invalid:
+        raise Stop("Review invalid stored frame(s) before clearing storage: " + ", ".join(invalid))
 
 
-def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority):
+def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priority, *, review=None, quoted_rate=None, stock_until=None):
     import blender_channel
-    from blender_market import connect
+    from blender_market import CreateRejected, connect
     from blender_pod import defer_shutdown
     from file_transfer import get_r2_client
     client, config = get_r2_client()
@@ -487,14 +919,23 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
     def fetch(frame) -> bool:
         return bring_home(client, bucket, f"{prefix}frames/{frame:06d}.png", folder / f"{frame:06d}.png", info["size"])
 
+    from blender_session import write
+    receipts, nonces = {}, {}
     names, states, times, record = {}, {}, {}, work / f"{run}.json"
-    pool = ThreadPoolExecutor(8)
     with connect("salad") as api:
-        gpu, rate, _ = salad_rate(api, priority)
+        gpu, rate, stock = salad_stock(api, priority, machines, quoted_rate, stock_until)
+        if stock < machines or (quoted_rate is not None and rate > quoted_rate):
+            raise Stop("Salad capacity fell below the request or the price increased. Preview again before uploading.")
+        if review:
+            review.live(rate, stock)
+            review.check_payload(work, WORKER)
         progress = Progress(info, todo, rate, limit, machines)
         clock, end, begun, closing = time.time(), time.time() + limit, {}, set()
+        intent = dict(provider="salad", account=salad_account(api), receipts=receipts, nonces=nonces,
+                      ends=end, reserved_usd=budget, deleting=[])
         storage = work / f"{run}-storage.json"
-        storage.write_text(json.dumps(dict(bucket=bucket, prefix=prefix, folder=folder.name)))
+        write(storage, dict(bucket=bucket, prefix=prefix, folder=folder.name, size=info["size"]))
+        pool = ThreadPoolExecutor(8)
         try:
             code = io.BytesIO()
             with zipfile.ZipFile(code, "w") as archive:
@@ -512,9 +953,8 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
             boot = base64.b64encode(BOOT.encode()).decode()
             for n in range(machines):
                 name = f"{run}-{n}"
-                names[n] = name
-                record.write_text(json.dumps(dict(provider="salad", names=list(names.values()), ends=end)))
-                api._call("POST", "", body={
+                nonce = uuid.uuid4().hex
+                body = {
                     "name": name, "replicas": 1, "autostart_policy": True, "restart_policy": "never",
                     "scheduled-scaling-enabled": True, "scaling-actions": stop_times(end),
                     "container": {
@@ -522,9 +962,33 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                         "resources": {"cpu": SALAD_CPU, "memory": SALAD_MEMORY, "gpu_classes": [gpu]},
                         "command": ["/opt/blender/5.3/python/bin/python3.13", "-c",
                                     f"import base64;exec(base64.b64decode('{boot}'))"],
-                        "environment_variables": {"CR_CODE": link("get_object", "code"), "CR_PLAN": link("get_object", f"plan-{n}"),
-                                                  "CR_SHA": hashlib.sha256(code.getvalue()).hexdigest()}}})
+                        "environment_variables": {"CR_RECEIPT": nonce, "CR_CODE": link("get_object", "code"), "CR_PLAN": link("get_object", f"plan-{n}"),
+                                                  "CR_SHA": hashlib.sha256(code.getvalue()).hexdigest()}}}
+                if review:
+                    review.verify(review.result["approval"])
+                if time.time() + 90 >= end:
+                    raise Stop("Too little time left to schedule another group")
+                names[n] = name
+                receipts[name] = None
+                nonces[name] = nonce
+                write(record, intent)
+                try:
+                    reply = api._call("POST", "", body=body)
+                except CreateRejected as exc:
+                    del receipts[name], nonces[name]
+                    if receipts:
+                        write(record, intent)
+                    else:
+                        record.unlink()
+                    raise Stop(str(exc)) from None
+                handle = reply.get("id")
+                if not isinstance(handle, str) or not handle or handle in receipts.values():
+                    raise Stop("Missing or duplicate Salad receipt. Reconcile before retrying")
+                receipts[name] = handle
+                write(record, intent)
                 back = api._call("GET", "/" + name)
+                if back.get("id") != handle or back.get("name") != name:
+                    raise Stop("Salad group identity changed")
                 if not back.get("scheduled-scaling-enabled") or len(back.get("scaling-actions") or []) < 7:
                     raise Stop("Salad did not confirm the stop time, so the machine was deleted. Nothing was drawn")
             say(f"{machines} machines asked for. Salad has confirmed that each stops by itself")
@@ -550,10 +1014,10 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                     if n in closing:
                         if "ended" not in states[n]:  # it costs money until it is really gone
                             try:
-                                if api.find(names[n]) is None:
+                                name = names[n]
+                                if _remove_group(api, name, receipts[name], intent["deleting"],
+                                                 lambda: write(record, intent)):
                                     states[n]["ended"] = time.time()
-                                else:
-                                    api._call("DELETE", "/" + names[n], missing=True)
                             except Exception:  # noqa: BLE001 (asked again in a moment. The other machines draw on)
                                 pass
                         continue
@@ -584,12 +1048,14 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                 if len(closing) == machines and len(stored := arrived()) < len(todo):
                     raise Stop(f"Every machine stopped. {len(stored)} new frames kept: run it again to finish")
                 if time.time() > end - 20:
-                    raise Stop(f"Time is up. {len(stored)} new frames kept: run it again to finish")
+                    detail = " No worker status received." if not begun else ""
+                    raise Stop(f"Salad time limit reached. {len(stored)} new frames observed.{detail} "
+                               "Verify cleanup and costs before considering another rental.")
                 time.sleep(2)
         finally:
             with defer_shutdown():  # a second Ctrl-C waits until the machines are gone and this has said so
                 say("Deleting the machines")
-                left = salad_delete(api, names.values())
+                left = salad_delete(api, receipts, intent=intent, record=record)
                 over = time.time()
                 ran = sum(states.get(n, {}).get("ended", over) - at for n, at in begun.items())
                 if left:
@@ -597,25 +1063,35 @@ def salad(info, work: Path, folder: Path, todo, budget, limit, machines, priorit
                         + f". Salad was told to stop them at {datetime.fromtimestamp(end):%H:%M}. Look at the Salad portal")
                 else:
                     record.unlink(missing_ok=True)
-                    say(f"All machines deleted, confirmed by Salad. They ran {ran:.0f} s in all, about ${ran * rate / 3600:.3f}. "
-                        "The bill can take a day")
-            # Nothing is rented any more: bring home what was paid for, and only then empty the storage
-            for job in [pool.submit(fetch, f) for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])]:
-                try:
-                    job.result()
-                except OSError:
-                    pass
-            pool.shutdown(wait=True)
-            (work / f"{run}-machines.json").write_text(json.dumps({str(n): s for n, s in states.items()}, indent=1))
-            waiting = {f"{prefix}frames/{f:06d}.png" for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])}
-            for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-                for item in page.get("Contents", []):
-                    if item["Key"] not in waiting:
-                        client.delete_object(Bucket=bucket, Key=item["Key"])
-            if waiting:
-                say(f"{len(waiting)} finished frames are still in your storage. The next run fetches them first")
+                    if not begun or len(begun) < len(receipts):
+                        say("All machines deleted, confirmed by Salad. Worker timing is incomplete. "
+                            "Check billing before estimating cost.")
+                    else:
+                        say(f"All machines deleted, confirmed by Salad. They ran {ran:.0f} s in all, about ${ran * rate / 3600:.3f}. "
+                            "The bill can take a day")
+            if left:
+                # Preserve both records and any original error for explicit recovery.
+                pool.shutdown(wait=True)
             else:
-                storage.unlink()
+                # Bring home what was paid for, and only then empty the storage
+                for job in [pool.submit(fetch, f) for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])]:
+                    try:
+                        job.result()
+                    except OSError:
+                        pass
+                pool.shutdown(wait=True)
+                (work / f"{run}-machines.json").write_text(json.dumps({str(n): s for n, s in states.items()}, indent=1))
+                waiting = {f"{prefix}frames/{f:06d}.png" for f in arrived() if not good(folder / f"{f:06d}.png", info["size"])}
+                for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+                    for item in page.get("Contents", []):
+                        if item["Key"].startswith(prefix) and item["Key"] not in waiting:
+                            client.delete_object(Bucket=bucket, Key=item["Key"])
+                if waiting:
+                    say(f"{len(waiting)} finished frames are still in your storage. The next run fetches them first")
+                else:
+                    storage.unlink()
+    if left:
+        raise Stop("Recover unresolved groups and storage with --recover-salad")
     return times
 
 
@@ -638,32 +1114,113 @@ def wait_for_card(attempt, minutes: float, *, sleep=time.sleep, clock=time.monot
 
 
 def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False, machines=None, public=False, size=None,
-         samples=None, frames=None, priority="medium", key=None, wait=15):
+         samples=None, frames=None, priority=None, key=None, wait=15, gpu_plan=None, approve_plan=None, independent=False,
+         salad_max_hourly_usd=None, salad_wait_seconds=0, local_frame_seconds=None, supervised_trial=False):
     """Frames on this computer, or None when it was only asked what it would do."""
+    if local_frame_seconds is not None or supervised_trial:
+        if provider != "auto" or rent or gpu_plan or approve_plan:
+            raise Stop("Use routing hints only with an auto preview without a saved plan")
+        if local_frame_seconds is not None and (supervised_trial or type(local_frame_seconds) not in (int, float)
+                                                or not math.isfinite(local_frame_seconds) or local_frame_seconds <= 0):
+            raise Stop("Use a positive finite --local-frame-seconds for a film or --supervised-trial separately")
+    if type(salad_wait_seconds) is not int or not 0 <= salad_wait_seconds <= 600:
+        raise Stop("Use 0 to 600 seconds for --salad-wait-seconds")
+    if salad_wait_seconds and (provider != "salad" or gpu_plan or not public or not independent
+                               or not machines or salad_max_hourly_usd is None):
+        raise Stop("Stock waiting needs direct Salad, --machines, --public, --independent and --salad-max-hourly-usd")
+    if priority is None:
+        priority = "high" if provider == "auto" and not gpu_plan else "medium"
+    if salad_max_hourly_usd is not None and (
+        provider != "salad" or gpu_plan or not math.isfinite(salad_max_hourly_usd) or salad_max_hourly_usd <= 0
+    ):
+        raise Stop("Use a positive --salad-max-hourly-usd with a direct Salad quote only")
+    if provider == "vast" and gpu_plan:
+        raise Stop("Use gpu_plan.py for saved Vast offers or remove --gpu-plan for the live catalogue")
+    if provider == "vast" and rent:
+        raise Stop("Vast film starts are unavailable. Remove --rent for a catalogue preview")
+    if ((provider == "auto" and rent) or approve_plan) and not gpu_plan:
+        raise Stop("Automatic selection and plan approval require --gpu-plan")
+    if gpu_plan and bool(approve_plan) != rent:
+        raise Stop("A planned rental requires both --rent and --approve-plan")
+    if provider not in ("runpod", "salad", "vast", "auto"):
+        raise Stop("Unsupported film provider")
+    if machines is not None and (type(machines) is not int or not 1 <= machines <= 10):
+        raise Stop("Choose one to ten machines")
     if not budget or not math.isfinite(budget) or budget <= 0:
         raise Stop("Say the most it may cost: --budget-usd 1")
     from blender_session import lock
     work.mkdir(parents=True, exist_ok=True)
     try:
         with lock(work / "in-use.lock"):
-            return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait)
+            return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
+                         gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds,
+                         local_frame_seconds, supervised_trial)
     except RuntimeError as error:
         if str(error).startswith("Already busy: ") and str(work) in str(error):
             raise Stop("This film is already being drawn from another window") from None
         raise
 
 
-def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait):
-    info = pack(scene, work, size=size, samples=samples, frames=frames)
-    info["spec"] = bool(key)
+def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
+          gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds,
+          local_frame_seconds, supervised_trial):
+    from blender_session import digest, write
+    review = None
+    prepared = work / "gpu-preview.json"
+    if rent and pending_salad(work):
+        raise Stop("Run --recover-salad on this work directory before another start")
+    if approve_plan:
+        # Blender saves can differ byte for byte. Send only the exact copy reviewed.
+        info = json.loads(prepared.read_text())
+    else:
+        info = pack(scene, work, size=size, samples=samples, frames=frames)
+        info["spec"] = bool(key)
     folder = keep(work, info, scene, key)
-    leftovers(work, folder, info)
+    if rent and not gpu_plan:
+        leftovers(work, folder, info)
     for note in info.get("notes", []):
         say("NOTE      " + note)
     todo = missing(folder, info)
+    if gpu_plan:
+        from blender_channel import IMAGE
+        from gpu_approval import Review
+        payload = [work / "scene.blend", *(work / name for name in info["files"])]
+        if any(f.parent != work or f.is_symlink() or not f.is_file() for f in payload):
+            raise Stop("Review regular files in the film directory")
+        files = {f.name: digest(f) for f in payload}
+        scripts = {name: digest(WORKER / name) for name in ("cloud_frames.py", "cloud_worker.py")}
+        scope = dict(source=digest(scene), key=key, size=size, samples=samples, frames=frames,
+                     info=info, remaining=todo, scripts=scripts, priority=priority, budget=budget,
+                     public=public, machines=machines)
+        review = Review(gpu_plan, requested=provider, workload=info["engine"], files=files, image=IMAGE, scope=scope)
+        job = review.result["job"]
+        if job["budget_usd"] != budget or job["frames"] != len(todo) or not 300 <= job["max_seconds"] <= LONGEST:
+            raise Stop("Match the budget, remaining frame count and 300 to 14400 second film limit")
+        if review.offer:
+            if machines not in (None, review.offer["workers"]) or review.offer["region"] != "ANY":
+                raise Stop("Film placement requires ANY and the reviewed worker count")
+            provider, machines = review.offer["provider"], review.offer["workers"]
+            if provider == "salad" and (not public or priority != review.offer.get("priority", "medium")):
+                raise Stop("Use --public for approved Salad assets and match the reviewed priority")
+        if not rent:
+            write(prepared, info)
+            say(json.dumps(review.result, indent=2))
+            return None
+        review.verify(approve_plan)
+        if any(work.glob("film-*-storage.json")):
+            raise Stop("Run --recover-salad on this work directory to recover earlier storage")
     if not todo:
         say(f"All {info['last'] - info['first'] + 1} frames are already here")
         return info, folder
+    if not gpu_plan and provider in ("auto", "vast"):
+        comparison = compare_film(info, len(todo), budget, public, machines, priority, provider, independent,
+                                  consecutive=todo[-1] - todo[0] + 1 == len(todo),
+                                  local_frame_seconds=local_frame_seconds, supervised_trial=supervised_trial)
+        if comparison["route"] == "vast_preview":
+            comparison["vast"]["requested_frames"] = todo
+        say(json.dumps(comparison, indent=2, allow_nan=False))
+        say("Nothing was rented. Review the provider, file permissions and budget before starting.")
+        return None
     if provider == "runpod":
         if machines not in (None, 1):
             raise Stop("RunPod gives one machine here. Several at once are for --provider salad")
@@ -673,28 +1230,53 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
     else:
         if info["engine"] == "eevee":
             raise Stop("Eevee does not draw on Salad's machines (docs/cloud-render.md). Use --provider runpod")
+        if priority == "medium":
+            say("NOTE      Medium timed out in the recovery trial. High succeeded at a different price.")
+        if not independent and not review:
+            say("NOTE      Salad requires independent frames. Bake simulations before distributing the render.")
         from blender_market import connect
+        if salad_wait_seconds and machines > len(todo):
+            raise Stop("More workers requested than remaining frames")
+        stock_until = time.monotonic() + salad_wait_seconds if rent and salad_wait_seconds else None
         with connect("salad") as api:
-            _, rate, stock = salad_rate(api, priority)
-        machines = machines or max(1, min(10, len(todo) // 30))
+            _, rate, stock = salad_stock(api, priority, machines, salad_max_hourly_usd, stock_until)
+        if salad_max_hourly_usd is not None and rate > salad_max_hourly_usd:
+            raise Stop(f"Salad now costs USD {rate} per worker hour, above the quoted USD {salad_max_hourly_usd}. "
+                       "Review a fresh quote before starting.")
+        machines = machines or max(1, min(10, len(todo) // 30, stock))
         free = stock >= machines
-    limit = int(min(LONGEST, budget / machines / rate * 3600))
+    # A lower price during a wait must not extend the approved rental.
+    limit_rate = salad_max_hourly_usd if salad_wait_seconds else rate
+    limit = int(min(LONGEST, budget / machines / limit_rate * 3600))
+    if review:
+        review.live(rate, int(free) if provider == "runpod" else stock)
+        limit = review.result["job"]["max_seconds"]
     summary(info, todo, provider, rate, machines, budget, limit, folder)
     if limit < 300:
         raise Stop(f"${budget:.2f} buys {limit} s on {machines} machine(s), too little to start and draw")
+    if provider == "salad" and (not free or machines > len(todo)):
+        raise Stop(f"Salad workers requested {machines}, frames remaining {len(todo)}, workers available after quota {stock}. "
+                   "Check --machines and preview again.")
     if not free:
         say(f"Stock     no RTX 4090 is free right now{', but with --rent it waits for one' if provider == 'runpod' else ''}")
     if not rent:
+        if provider == "salad" and (not public or not independent):
+            say("Nothing was rented. Confirm sharing and independent frames before using --public --independent.")
+            return None
         say("\nNothing was rented. To start, run it again with --rent")
         return None
     if provider == "salad" and not public:
         raise Stop("Salad's machines belong to strangers who can read your files. Add --public if anybody may see this scene")
     check_clock("https://api.runpod.io/v2/pods" if provider == "runpod" else "https://api.salad.com/api/public")
+    if review:
+        review.consume(approve_plan)
+        wait = 0
     start = time.monotonic()
     if provider == "runpod":
-        times = wait_for_card(lambda: runpod(info, work, folder, todo, budget, limit, quote["gpu_usd_h"]), wait)
+        times = wait_for_card(lambda: runpod(info, work, folder, todo, budget, limit, quote["gpu_usd_h"], review=review), wait)
     else:
-        times = salad(info, work, folder, todo, budget, limit, machines, priority)
+        times = salad(info, work, folder, todo, budget, limit, machines, priority, review=review,
+                      quoted_rate=rate, stock_until=stock_until)
     if times:
         say(f"{len(todo)} frames in {(time.monotonic() - start) / 60:.1f} minutes, "
             f"{sorted(times.values())[len(times) // 2]:.2f} s each on a machine")
@@ -736,26 +1318,57 @@ def _salad_names():
 
 
 def add_options(parser):
+    from gpu_approval import options
+    options(parser)
     parser.add_argument("--budget-usd", type=float, help="the most this run may cost, start-up included")
     parser.add_argument("--rent", action="store_true", help="really rent. Without it, only say what it would do")
     parser.add_argument("--wait", type=float, default=15, help="with runpod: minutes to wait for a free card (default 15)")
     parser.add_argument("--machines", type=int, help="with salad: how many at once (default: by length, up to 10)")
+    parser.add_argument("--local-frame-seconds", type=float, help="auto preview: measured local seconds per matching frame")
+    parser.add_argument("--supervised-trial", action="store_true", help="auto preview: seek a short supervised public trial instead of a film")
+    parser.add_argument("--salad-wait-seconds", type=int, default=0,
+                        help="wait up to 600 seconds for Salad stock before upload with --rent (default 0)")
+    parser.add_argument("--salad-max-hourly-usd", type=float, help="maximum quoted hourly rate per worker for direct Salad")
+    parser.add_argument("--independent", action="store_true", help="confirm frames can render in any order for marketplace previews")
     parser.add_argument("--public", action="store_true", help="with salad: anybody may see this scene")
-    parser.add_argument("--priority", choices=["low", "medium", "high"], default="medium", help="with salad: price tier")
+    parser.add_argument("--priority", choices=["low", "medium", "high"], help="Salad price tier (medium for direct starts, high for live auto comparison)")
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("scene", nargs="?", help="a .blend file")
-    p.add_argument("--provider", choices=["runpod", "salad"], default="runpod")
+    p.add_argument("--providers", action="store_true", help="read-only Salad and Vast checks without Blender or a scene")
+    p.add_argument("--provider", choices=["runpod", "salad", "vast", "auto"], default="runpod",
+                   help="auto compares live catalogues without renting. Vast is preview only")
     p.add_argument("--frames", help="FIRST-LAST (default: the scene's own range)")
     p.add_argument("--size", help="WIDTHxHEIGHT (default: the scene's own)")
     p.add_argument("--samples", type=int)
     p.add_argument("--audio", help="a sound file to put in the film")
     p.add_argument("--out", help="the film (default: beside the scene)")
+    p.add_argument("--recover-salad", type=Path, metavar="WORK", help="clean up pending film groups by exact receipt")
+    p.add_argument("--confirm-salad-absent", metavar="RUN", help="archive one expired receipt after manual inventory and billing review")
     p.add_argument("--running", action="store_true", help="list rented machines that may still cost money")
     add_options(p)
     a = p.parse_args()
+    if a.confirm_salad_absent is not None and not a.recover_salad:
+        p.error("--confirm-salad-absent requires --recover-salad WORK")
+    if a.providers:
+        if len(sys.argv) != 2:
+            p.error("Run --providers on its own")
+        print(json.dumps(provider_report(), indent=2, allow_nan=False))
+        return 0
+    if a.recover_salad:
+        if a.rent or a.running or a.scene or a.gpu_plan or a.approve_plan:
+            p.error("Run --recover-salad WORK separately")
+        try:
+            recover_salad(a.recover_salad, a.confirm_salad_absent)
+            return 0
+        except Stop as error:
+            say(str(error))
+            return 2
+        except Exception as error:
+            say("Cleanup incomplete. Keep the journal and check the account.", type(error).__name__)
+            return 2
     if a.running:
         return running()
     if not a.scene:
@@ -775,7 +1388,10 @@ def main() -> int:
         out = Path(a.out).resolve() if a.out else scene.with_name(scene.stem + (f"-{a.frames}" if frames else "") + ".mp4")
         say(f"Film      {out}" + ("" if a.audio else ", silent (add sound with --audio mix.wav)"))
         found = draw(scene, scene.parent / f"{scene.stem}-cloud", provider=a.provider, budget=a.budget_usd, rent=a.rent,
-                     machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait)
+                     machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait,
+                     gpu_plan=a.gpu_plan, approve_plan=a.approve_plan, independent=a.independent,
+                     salad_max_hourly_usd=a.salad_max_hourly_usd, salad_wait_seconds=a.salad_wait_seconds,
+                     local_frame_seconds=a.local_frame_seconds, supervised_trial=a.supervised_trial)
         if found:
             info, folder = found
             film(folder, info, out, Path(a.audio).resolve() if a.audio else None)
@@ -785,7 +1401,7 @@ def main() -> int:
     except KeyboardInterrupt:
         say("Stopped. Finished frames are kept")
         return 130
-    except (Stop, ValueError, RuntimeError, OSError) as error:
+    except (Stop, ValueError, RuntimeError, OSError, KeyError, TypeError) as error:
         say(f"STOPPED: {error}")
         return 2
     except Exception as error:  # noqa: BLE001 (a storage or service library's own error: the machines are deleted by now)

@@ -32,6 +32,17 @@ except Exception:
 """
 
 
+def graphics_backend(meta):
+    card = meta.get("graphics")
+    if (meta.get("engine") != "BLENDER_EEVEE" or not isinstance(card, dict)
+            or set(card) != {"renderer", "vendor", "backend"}
+            or card["renderer"] not in ("NVIDIA GeForce RTX 4090", "NVIDIA GeForce RTX 4090/PCIe/SSE2")
+            or card["vendor"] not in ("NVIDIA", "NVIDIA Corporation")
+            or card["backend"] not in ("VULKAN", "OPENGL")):
+        raise ValueError("Expected EEVEE on NVIDIA RTX 4090 graphics")
+    return card["backend"]
+
+
 class Channel:
     image = IMAGE
 
@@ -124,6 +135,9 @@ class Channel:
     def prepare(self, job, row, *, delivery_sha=None):
         if job != self.job or row["job"] != self.key:
             raise ValueError("Wrong render job")
+        eevee = job.to_dict()["picture"]["engine"] == "BLENDER_EEVEE"
+        if eevee and row["provider"] != "vast":
+            raise ValueError("EEVEE requires Vast")
         scripts = ["session_worker.py", "frame_upload.py", "market_worker.py"]
         entrypoint = "market_worker"
         if delivery_sha is not None:
@@ -177,6 +191,10 @@ class Channel:
                 "CR_SHA": hashlib.sha256(code).hexdigest(),
                 "CR_SECONDS": str(seconds),
             }
+            if row["provider"] == "vast":
+                self.env["CR_REPORT_STAGE"] = "1"
+                if eevee:
+                    self.env["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics,display"
             if delivery_sha is not None:
                 self.env["CR_DELIVERY_SHA"] = delivery_sha
             boot = BOOT.format(entrypoint=entrypoint)
@@ -241,6 +259,21 @@ class Channel:
                     if meta is not None:
                         if meta["frame"] != lease.frame:
                             raise ValueError("Unexpected frame")
+                        if "failure" in meta:
+                            stage = meta["failure"]
+                            if (self.env.get("CR_REPORT_STAGE") != "1" or set(meta) != {"failure", "frame"}
+                                    or type(meta["frame"]) is not int
+                                    or stage not in ("inputs", "startup", "device", "render")):
+                                raise ValueError("Invalid worker failure declaration")
+                            self.db.event(self.key, "WORKER_" + stage.upper(), lease.frame)
+                            raise ValueError("Worker reported failure")
+                        if self.job.to_dict()["picture"]["engine"] == "BLENDER_EEVEE":
+                            try:
+                                backend = graphics_backend(meta)
+                            except ValueError:
+                                self.db.event(self.key, "WORKER_DEVICE", lease.frame)
+                                raise
+                            self.db.event(self.key, "EEVEE_" + backend, lease.frame)
                         url = self.queue.issue(lease, meta["sha"], meta["size"], deadline=self.end)
                         self._write(self.task, {"token": lease.token, "output": url})
                         issued = True
@@ -249,6 +282,8 @@ class Channel:
                     if status != "pending":
                         return status
                 sleep(1)
+            if self.env.get("CR_REPORT_STAGE") == "1":
+                self.db.event(self.key, "OUTPUT_TIMEOUT" if issued else "DECLARATION_TIMEOUT", lease.frame)
             raise TimeoutError("Controller deadline reached")
         finally:
             self.store.revoke(reply)

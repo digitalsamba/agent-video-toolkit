@@ -115,6 +115,15 @@ class TestAgentSeams(Isolated):
 
     def test_catalog_lists_routes_from_the_registry(self):
         cat = vj.catalog()
+        routes = cat["gpu_workflows"]
+        self.assertIn("--providers", routes["blender"]["providers"])
+        self.assertIn("--independent", routes["blender"]["salad"]["flags"])
+        self.assertIn("supervised-vast", routes["blender"]["vast"]["guide"])
+        self.assertIn("--frame-seconds", routes["blender"]["vast"]["sequence_preview"])
+        self.assertIn("--config", routes["blender"]["vast"]["prepare"])
+        for flag in ("--rent", "--approve-start", "--authorize-spend"):
+            self.assertNotIn(flag, str(routes))
+        self.assertIn("unreal_cloud.py providers", routes["unreal"]["providers"])
         jobs = [t["name"] for t in cat["templates"] if t["agent_support"] == "job"]
         self.assertEqual(jobs, ["concept-explainer-short"])
         ds = next(t for t in cat["templates"] if t["name"] == "ds-release-notes")

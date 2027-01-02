@@ -121,12 +121,16 @@ def gpu_evidence():
 
 def final_settings(scene):
     r, c, v = scene.render, scene.cycles, scene.view_settings
-    return dict(scale=r.resolution_percentage, samples=c.samples, seed=c.seed,
+    settings = dict(scale=r.resolution_percentage, samples=c.samples, seed=c.seed,
                 adaptive=c.use_adaptive_sampling, threshold=c.adaptive_threshold,
                 animated_seed=c.use_animated_seed, denoiser=c.denoiser if c.use_denoising else "NONE",
                 view=v.view_transform, look=v.look, exposure=v.exposure, gamma=v.gamma,
                 motion_blur=r.use_motion_blur, format=r.image_settings.file_format,
                 depth=int(r.image_settings.color_depth))
+    if r.engine == "BLENDER_EEVEE":
+        settings.update(samples=scene.eevee.taa_render_samples, seed=0, adaptive=False,
+                        threshold=0, animated_seed=False, denoiser="NONE")
+    return settings
 
 
 def verify_final(scene, job, gpu):
@@ -164,9 +168,11 @@ def render(scene, job, gpu, output):
             set_value(obj, key, value)
         bpy.context.view_layer.update()
         edit = time.monotonic() - t - evaluation
-        set_value(r, "engine", "CYCLES")
-        set_value(c, "device", "GPU" if gpu else "CPU")
-        set_value(c, "seed", job["seed"])
+        eevee = final and r.engine == "BLENDER_EEVEE"
+        if not eevee:
+            set_value(r, "engine", "CYCLES")
+            set_value(c, "device", "GPU" if gpu else "CPU")
+            set_value(c, "seed", job["seed"])
         set_value(r, "use_persistent_data", job.get("persistent", True))
         if width:
             set_value(r, "resolution_x", width)
@@ -180,18 +186,25 @@ def render(scene, job, gpu, output):
         set_value(r, "filepath", str(output))
         start = time.monotonic()
         bpy.ops.render.render(write_still=True)
+        graphics = {}
+        if eevee:
+            import gpu as graphics_api
+            platform_info = graphics_api.platform
+            graphics = dict(renderer=platform_info.renderer_get(), vendor=platform_info.vendor_get(),
+                            backend=platform_info.backend_type_get())
         return dict(
+            graphics=graphics,
             evaluation_s=evaluation,
             edit_s=edit,
             render_s=time.monotonic() - start,
             cpu_s=time.process_time() - cpu,
             resolution=[r.resolution_x, r.resolution_y, r.resolution_percentage],
             engine=r.engine,
-            denoise=c.use_denoising,
-            adaptive=c.use_adaptive_sampling,
+            denoise=not eevee and c.use_denoising,
+            adaptive=not eevee and c.use_adaptive_sampling,
             motion_blur=r.use_motion_blur,
             camera=scene.camera.name,
-            samples=c.samples,
+            samples=scene.eevee.taa_render_samples if eevee else c.samples,
             peak_mib=memory(),
             gpu_contexts=gpu_evidence() if gpu else [],
             pid=os.getpid(),

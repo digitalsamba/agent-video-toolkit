@@ -43,7 +43,7 @@ def watch(db, name, pipe, ready, *, connector=connect, sleep=time.sleep):
             return
         for attempt in range(3):
             try:
-                reconcile(api, budget, name, sleep=sleep)
+                reconcile(api, budget, name, sleep=sleep, watchdog=True)
                 return
             except Exception:
                 if attempt == 2:

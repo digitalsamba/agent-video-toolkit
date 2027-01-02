@@ -131,7 +131,7 @@ This is a supervised trial interface. **Applying approval can upload assets and 
 
 1. Prepare an independently renderable public job with [the pinned image](../../../tools/blender_channel.py), CUDA, GPU 4090, region ANY, max_workers 1 and max_seconds at most 600. Use a single private controller directory (0700) and authoritative journal per provider for the entire spending period. Never replace a ledger or use another path to bypass holds.
 2. Verify membership and [recovery access](research/setup.md#optional-vast-recovery-access) for the selected provider. Check [R2 placement](#recover-transfers-without-renting-a-worker). Configure a fresh private [receiver slot](#restrict-receiver-access) with a new random scope, fixed provider and trusted SSH profile. Keep the profile and request private (0600). Independently record account, bucket, job ID and scope.
-3. Use a request file like this synthetic example. Replace the expired timestamp with a UTC expiry covering the maximum job duration and no more than one hour ahead. For Salad use provider salad and the organisation/project string for account. For Vast use provider vast and the positive integer user ID. Never put API keys in the request.
+3. Use a request file like this synthetic example. Replace the expired timestamp with a UTC expiry covering the maximum job duration and no more than one hour ahead. For Salad use provider salad and the organisation/project string for account. Vast accepts a positive integer user ID for offline previews only. The command blocks starts. Never put API keys in the request.
 
 ```json
 {
@@ -178,6 +178,18 @@ uv run tools/blender_render.py batch status "$JOB_ID" --journal "$JOURNAL" --tex
 uv run tools/blender_render.py batch logs "$JOB_ID" --journal "$JOURNAL"
 uv run tools/blender_render.py batch report "$JOB_ID" --journal "$JOURNAL" --text
 ```
+
+### Recover an interrupted worker cleanup
+
+The controller and local watchdog use a separate file lock for each worker beside the original journal. Keep the journal and its lock files in place. A lock file may remain after the process exits. Its presence does not indicate ownership. The operating system releases the lock on exit. A waiting process rereads the worker after acquiring the lock and skips a closed worker.
+
+Use the status or report commands above. In JSON, each worker with recorded activity has a `market_events` list. Text output shows the same events below the worker. For example, `controller receipt timeout` followed by `controller cleanup transient` means the recovery receipt callback timed out and provider cleanup also encountered a temporary error. Check both even when all frames arrived. Older journals may lack these diagnostics. Use the worker state and provider evidence to determine whether cleanup is complete.
+
+* A `waiting` entry means another process held the lock. After 90 seconds of contention the waiter records `lock_timeout` and warns locally. The watchdog makes up to three attempts. A suspended owner can still hold a live rental. Check the original process and provider console immediately. Never remove the lock or start another controller to force a takeover.
+* After a saved deletion acknowledgement, expect five consecutive absent checks. Three consecutive sightings of the exact name and receipt permit a fresh deletion request. A changed identity blocks removal. An interrupted or uncertain response leaves the earlier acknowledgement in place.
+* If the owner exits, the next reconciliation uses the saved receipt and checks inventory again. Preserve the cost hold until billing settles. Complete outstanding transfer recovery and the expiry sweep separately.
+
+The lock coordinates processes using one local journal. For another host or a copied journal follow [host loss recovery](#if-the-controller-host-is-lost).
 
 ### Interpret worker time and projections
 

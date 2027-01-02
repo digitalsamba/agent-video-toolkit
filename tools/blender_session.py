@@ -253,6 +253,10 @@ class Worker:
             self.proc = None
 
 
+class LockBusy(RuntimeError):
+    """Another process owns this local lock."""
+
+
 @contextlib.contextmanager
 def lock(path):
     with path.open("a+b") as f:
@@ -269,7 +273,7 @@ def lock(path):
         except OSError as exc:
             if exc.errno not in (errno.EACCES, errno.EAGAIN):
                 raise
-            raise RuntimeError(f"Already busy: {path.parent}") from None
+            raise LockBusy(f"Already busy: {path.parent}") from None
         try:
             yield
         finally:
@@ -336,76 +340,103 @@ def serve(args, folder):
             if info["blender"] != local_version or args.gpu not in info["device"]:
                 raise RuntimeError("Blender version or OptiX device differs from plan")
             state.update(sync_s=worker.provider.sync_s, provision_s=worker.provider.provision_s)
-        state.update(worker=info, ready_s=clock() - started, hourly_usd=worker.provider.hourly)
-        edits = {}
-        last = clock()
-        state.update(status="ready", edits=edits)
-        write(status, state)
-        print(json.dumps(state), flush=True)
-        while clock() < deadline and clock() - last < args.idle_timeout:
-            if (folder / "cancel").exists():
-                return
-            request = folder / f"{run}.request"
-            if not request.exists():
-                if worker.proc.poll() is not None:
-                    state["worker"] = worker.restart()
+        if args.cloud == "vast":
+            from blender_vast_session import start_session
+
+            worker.close()
+
+            def interact(remote):
+                try:
+                    _interact(args, folder, state, remote, remote.info, started, deadline)
+                finally:
+                    state["status"] = "stopping"
                     write(status, state)
-                time.sleep(0.025)
-                continue
-            req = read(request)
-            request.unlink()
-            if not re.fullmatch("[0-9a-f]{32}", req["id"]):
-                raise ValueError("Invalid request id")
-            result = {}
-            try:
-                op = req["op"]
-                if op == "stop":
-                    result["stopping"] = True
-                    return
-                if op == "checkpoint":
-                    checkpoint(folder, revision, req["name"], edits)
-                elif op == "restore":
-                    saved = checkpoint(folder, revision, req["name"])
-                    if req.get("restart"):
-                        info = worker.restart()
-                        state["worker"] = info
-                        result["startup_s"] = info["startup_s"]
-                        result["pid"] = info["pid"]
-                    edits = saved
-                elif op == "reset":
-                    edits = {}
-                elif op == "render":
-                    proposed = validate(({} if req.get("base") else edits) | req["edits"])
-                    interval = frames(req["frames"])
-                    first, last_frame = info["frames"]
-                    if interval.start < first or interval.stop - 1 > last_frame:
-                        raise ValueError(f"Scene frames are {first}-{last_frame}")
-                    result["images"] = []
-                    for frame in interval:
-                        state.update(status="rendering", frame=frame)
-                        write(status, state)
-                        image = worker.render(
-                            dict(frame=frame, mode=req["mode"], seed=req["seed"], edits=proposed)
-                        )
-                        result["images"].append(image)
-                        state.update(worker=worker.info, peak_mib=image["peak_mib"])
-                    edits = proposed
-                else:
-                    raise ValueError("Unknown command")
-                result.update(edits=edits, revision=revision)
-            except Exception as exc:
-                result["error"] = str(exc)
-                if isinstance(exc, (InterruptedError, TimeoutError, BrokenPipeError)):
-                    return
-            finally:
-                last = clock()
-                state.update(
-                    status="stopping" if result.get("stopping") else "ready",
-                    edits=edits,
-                    elapsed_s=last - started,
-                )
+
+            result = start_session(args, folder, files, info, deadline, interact)
+            print(json.dumps(result), flush=True)
+            return
+        _interact(args, folder, state, worker, info, started, deadline)
+
+
+def _interact(args, folder, state, worker, info, started, deadline):
+    status = folder / "status.json"
+    revision = state["revision"]
+    state.update(worker=info, ready_s=clock() - started, hourly_usd=worker.provider.hourly)
+    edits = {}
+    last = clock()
+    state.update(status="ready", edits=edits)
+    write(status, state)
+    print(json.dumps(state), flush=True)
+    while clock() < deadline and clock() - last < args.idle_timeout:
+        if (folder / "cancel").exists():
+            return
+        request = folder / (state["run"] + ".request")
+        if not request.exists():
+            if args.cloud == "vast":
+                worker.check()
+            elif worker.proc.poll() is not None:
+                state["worker"] = worker.restart()
                 write(status, state)
-                write(folder / f"{req['id']}.reply", result)
+            time.sleep(0.025)
+            continue
+        req = read(request)
+        request.unlink()
+        if not re.fullmatch("[0-9a-f]{32}", req["id"]):
+            raise ValueError("Invalid request id")
+        result = {}
+        try:
+            op = req["op"]
+            if op == "stop":
+                result["stopping"] = True
+                return
+            if op == "checkpoint":
+                checkpoint(folder, revision, req["name"], edits)
+            elif op == "restore":
+                saved = checkpoint(folder, revision, req["name"])
+                if req.get("restart"):
+                    info = worker.restart()
+                    state["worker"] = info
+                    result["startup_s"] = info["startup_s"]
+                    result["pid"] = info["pid"]
+                edits = saved
+            elif op == "reset":
+                edits = {}
+            elif op == "render":
+                proposed = validate(({} if req.get("base") else edits) | req["edits"])
+                interval = frames(req["frames"])
+                first, last_frame = info["frames"]
+                if interval.start < first or interval.stop - 1 > last_frame:
+                    raise ValueError(f"Scene frames are {first}-{last_frame}")
+                if args.cloud == "vast":
+                    worker.validate_request(interval, req["mode"])
+                result["images"] = []
+                for frame in interval:
+                    state.update(status="rendering", frame=frame)
+                    write(status, state)
+                    image = worker.render(
+                        dict(frame=frame, mode=req["mode"], seed=req["seed"], edits=proposed)
+                    )
+                    result["images"].append(image)
+                    state.update(worker=worker.info, peak_mib=image["peak_mib"])
+                edits = proposed
+            else:
+                raise ValueError("Unknown command")
+            result.update(edits=edits, revision=revision)
+        except Exception as exc:
+            result["error"] = str(exc)
+            if args.cloud == "vast" and isinstance(exc, InterruptedError):
+                raise
+            if isinstance(exc, (InterruptedError, TimeoutError, BrokenPipeError)):
+                return
+        finally:
+            last = clock()
+            state.update(
+                status="stopping" if result.get("stopping") else "ready",
+                edits=edits,
+                elapsed_s=last - started,
+            )
+            write(status, state)
+            write(folder / f"{req['id']}.reply", dict(result, _run=state["run"]))
 
 
 def status_of(folder):
@@ -422,7 +453,7 @@ def status_of(folder):
     return status
 
 
-def call(folder, op, expected_run=None, **options):
+def call(folder, op, expected_run=None, *, detach=False, **options):
     with lock(folder / "client.lock"):
         state = status_of(folder)
         if state["status"] != "ready" or (folder / f"{state['run']}.request").exists():
@@ -431,20 +462,48 @@ def call(folder, op, expected_run=None, **options):
         if expected_run and run != expected_run:
             raise RuntimeError("Session changed during experiment")
         ident = uuid.uuid4().hex
-        reply = folder / f"{ident}.reply"
+        if detach:
+            write(folder / f"{ident}.pending", dict(run=run))
         write(folder / f"{run}.request", dict(id=ident, op=op, **options))
-        while not reply.exists():
-            time.sleep(0.025)
-            current = status_of(folder)
-            if not reply.exists() and (
-                current["run"] != run or current["status"] in ("closed", "orphaned")
-            ):
-                raise RuntimeError("Session ended")
-        result = read(reply)
-        reply.unlink()
-        if "error" in result:
-            raise RuntimeError(result["error"])
-        return result
+        if detach:
+            return dict(request_id=ident, run=run)
+        return _receive(folder, run, ident)
+
+
+def reattach(folder, run, ident):
+    if not all(re.fullmatch("[0-9a-f]{32}", value) for value in (run, ident)):
+        raise ValueError("Invalid run or request ID")
+    pending = folder / f"{ident}.pending"
+    if not pending.is_file() or read(pending).get("run") != run:
+        raise ValueError("Unknown or collected request")
+    with lock(folder / f"{ident}.collect.lock"):
+        if not pending.is_file():
+            raise ValueError("Request already collected")
+        try:
+            return _receive(folder, run, ident)
+        except FileNotFoundError:
+            raise RuntimeError("Request unavailable") from None
+
+
+def _receive(folder, run, ident):
+    if not all(re.fullmatch("[0-9a-f]{32}", value) for value in (run, ident)):
+        raise ValueError("Invalid run or request ID")
+    reply = folder / f"{ident}.reply"
+    while not reply.exists():
+        time.sleep(0.025)
+        current = status_of(folder)
+        if not reply.exists() and (
+            current["run"] != run or current["status"] in ("closed", "orphaned")
+        ):
+            raise RuntimeError("Session ended")
+    result = read(reply)
+    if result.pop("_run", None) != run:
+        raise RuntimeError("Reply belongs to another run")
+    reply.unlink()
+    (folder / f"{ident}.pending").unlink(missing_ok=True)
+    if "error" in result:
+        raise RuntimeError(result["error"])
+    return result
 
 
 def storage_notice():
@@ -463,11 +522,19 @@ def main():
     start.add_argument("scene", type=Path)
     start.add_argument("--idle-timeout", type=int, default=600)
     start.add_argument("--max-seconds", type=int, default=1800)
-    start.add_argument("--cloud", choices=["local", "runpod"], default="local")
+    start.add_argument("--cloud", choices=["local", "runpod", "vast"], default="local")
+    start.add_argument("--vast-job", type=Path, help="Prepared public Cycles job with allowed frames and limits")
+    start.add_argument("--public", action="store_true", help="Permit public transfer of all inputs and edits")
+    start.add_argument("--supervised", action="store_true", help="Accept supervision and possible billing overrun")
+    start.add_argument("--approve-start", help="Vast session preview digest")
     from blender_pod import arguments
 
     arguments(start, sub)
     render = sub.add_parser("render", help="Render and retain edits on success")
+    render.add_argument("--detach", action="store_true", help="Return a request ID for later collection")
+    receive = sub.add_parser("result", help="Collect a detached render without resubmitting")
+    receive.add_argument("run")
+    receive.add_argument("request_id")
     render.add_argument("--frames", "--frame", default="1")
     render.add_argument("--mode", choices=MODES, default="inspect")
     render.add_argument("--seed", type=int, default=1)
@@ -475,12 +542,12 @@ def main():
     render.add_argument("--base", action="store_true", help="Discard previous offsets")
     restore = sub.add_parser("restore", help="Load edit offsets for this exact scene")
     restore.add_argument("name")
-    restore.add_argument("--restart", action="store_true", help="Reopen the scene in fresh Blender first")
+    restore.add_argument("--restart", action="store_true", help="Reopen the scene in fresh Blender first (local or RunPod)")
     sub.add_parser("checkpoint", help="Save an immutable named edit map").add_argument("name")
     sub.add_parser("status", help="Show health, frame, controls and costs")
     sub.add_parser("reset", help="Clear edits for the next render")
-    sub.add_parser("stop", help="Exit when ready and terminate a leased Pod")
-    sub.add_parser("cancel", help="Interrupt work, end the session and terminate a leased Pod")
+    sub.add_parser("stop", help="Exit when ready and request rental deletion")
+    sub.add_parser("cancel", help="Interrupt work, end the entire session and request rental deletion")
     args = parser.parse_args()
     if args.op == "render":
         validate(args.edits)
@@ -489,6 +556,8 @@ def main():
             raise ValueError("Seed must be between 0 and 2147483647")
     folder = session_dir(args.session)
     if args.op == "start":
+        if args.cloud != "vast" and (args.vast_job or args.public or args.supervised or args.approve_start):
+            raise ValueError("Vast options require --cloud vast")
         for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
             if sig is not None:
                 signal.signal(sig, lambda signum, _: sys.exit(128 + signum))
@@ -509,6 +578,8 @@ def main():
         from blender_pod import inspect_cloud
 
         print(json.dumps(inspect_cloud(args)))
+    elif args.op == "result":
+        print(json.dumps(reattach(folder, args.run, args.request_id)))
     elif args.op == "status":
         print(json.dumps(status_of(folder)))
     elif args.op == "cancel":

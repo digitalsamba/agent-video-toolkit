@@ -1337,8 +1337,12 @@
     },
     "unreal_cloud": {
       "path": "tools/unreal_cloud.py",
-      "description": "Quote a Runpod editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
-      "usage": "uv run tools/unreal_cloud.py quote",
+      "description": "Check Vast and Salad graphics eligibility, quote a RunPod Secure editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
+      "usage": "uv run tools/unreal_cloud.py providers",
+      "options": {
+        "--gpu-plan": "Preview a saved editor offer and worker archive offline",
+        "--approve-plan": "Bind a start to the reviewed preview"
+      },
       "status": "experimental",
       "env": [
         "RUNPOD_API_KEY"
@@ -1352,14 +1356,44 @@
       "status": "experimental",
       "category": "3d"
     },
+    "gpu_plan": {
+      "path": "tools/gpu_plan.py",
+      "description": "Compare saved GPU offers for Blender and Unreal with workload evidence, delivery estimates and cost limits",
+      "usage": "uv run tools/gpu_plan.py examples/gpu-planning/december.json --as-of 2026-12-30T12:02:00Z",
+      "status": "experimental",
+      "category": "3d"
+    },
+    "gpu_s1": {
+      "path": "tools/gpu_s1.py",
+      "description": "Check the public Disk Panic benchmark against reference pictures and audio and rehearse missing frame recovery offline",
+      "usage": "uv run tools/gpu_s1.py REFERENCE FRAMES MOVIE SOUND --replay 5",
+      "options": {
+        "--sequence-journal": "Use SALAD_HIGH_FRAMES JOB --sequence-journal JOURNAL to check a closed Disk Panic range offline"
+      },
+      "status": "experimental",
+      "category": "3d"
+    },
+    "gpu_canary": {
+      "path": "tools/gpu_canary.py",
+      "description": "Simulate one public Vast probe and its cleanup in a fresh local journal",
+      "usage": "uv run tools/gpu_canary.py --drill scratch/v1-rehearsal.sqlite",
+      "status": "experimental",
+      "category": "3d"
+    },
     "cloud_render": {
       "path": "tools/cloud_render.py",
       "description": "Draw a Blender film on a rented graphics card and bring back the MP4: Eevee or Cycles on one private RunPod card, public Cycles scenes on several SaladCloud machines. Says the cost first and rents only with --rent",
-      "usage": "uv run tools/cloud_render.py scene.blend --budget-usd 1",
+      "usage": "uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1",
       "status": "experimental",
       "options": {
-        "--rent": "Really rent, within --budget-usd",
-        "--provider": "runpod (default) or salad",
+        "--providers": "Check live Salad and Vast catalogues and local staging configuration without a scene",
+        "--salad-max-hourly-usd": "Maximum hourly price per worker carried from a direct Salad preview",
+        "--rent": "Start the approved rental using the planning budget",
+        "--provider": "runpod (default), salad, vast (preview only) or auto for live comparison or a saved plan",
+        "--independent": "With --public, consider Salad for independent Cycles frames in live comparison",
+        "--gpu-plan": "Compare saved offers offline",
+        "--approve-plan": "Bind a rental to a reviewed preview",
+        "--recover-salad": "Recover pending film groups and storage without renting",
         "--running": "List machines that may still cost money"
       },
       "category": "3d"
@@ -1458,7 +1492,7 @@
       "usage": "uv run tools/blender_render.py check spec.json && uv run tools/blender_render.py render spec.json [--clips --alpha --to projects/NAME/public/blender]",
       "status": "beta",
       "options": {
-        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit previews one supervised marketplace worker, and with --approve-start rents it and uploads the scene (approved public scenes only, do not start Vast.ai: untested live, and not refused by the command)",
+        "batch": "Experimental resumable Cycles jobs: prepare, CPU reference frames, offline cost plans and assembly need no account. submit supports supervised Salad. For a separate public Cycles trial use batch vast JOB --run DIR to preview. Add --frame-seconds N for short consecutive sequences. Both --supervised and --approve-start DIGEST are needed to rent one Vast GPU. Use batch collect to recover verified frames offline from closed marketplace jobs",
         "doctor": "Find Blender, ffmpeg and Pillow, and time a test render on this machine (s/frame and minutes for the spec)",
         "check": "Build, verify shots, measure exposure, write stills + contact_sheet.png (exit 1 on a failed check, 2 on a spec error)",
         "render": "Check, then render the film with sound",

@@ -79,6 +79,37 @@ class SpecKey(unittest.TestCase):
             self.assertNotEqual(key, br.spec_key(folder / "spec.json", "1920x1080"))
 
 
+class EeveeResume(unittest.TestCase):
+    def test_check_card_on_first_rendered_frame(self):
+        import runpy
+
+        scene = SimpleNamespace(render=SimpleNamespace(engine="BLENDER_EEVEE"), frame_set=mock.Mock())
+        bpy = mock.Mock()
+        bpy.context.scene = scene
+        bpy.app.version_string = "5.3"
+        def render(**kwargs):
+            Path(scene.render.filepath).write_bytes(b"test")
+        bpy.ops.render.render.side_effect = render
+        for card in ("llvmpipe", "SwiftShader", "RTX 4090"):
+            graphics = mock.Mock()
+            graphics.platform.renderer_get.return_value = card
+            with (tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()),
+                  mock.patch.dict(sys.modules, bpy=bpy, gpu=graphics)):
+                draw = runpy.run_path(str(cr.WORKER / "cloud_frames.py"))["draw"]
+                folder = Path(tmp)
+                (folder / "done.json").write_text("[1]")
+                (folder / "000002.png").touch()
+                plan = dict(frames=[1, 2, 3, 4], backends=[])
+                if card == "RTX 4090":
+                    draw(plan, folder)
+                    self.assertTrue((folder / "000004.png").exists())
+                else:
+                    with self.assertRaises(SystemExit):
+                        draw(plan, folder)
+                    self.assertFalse((folder / "000003.png").exists())
+                graphics.platform.renderer_get.assert_called_once()
+
+
 class Limits(unittest.TestCase):
     def draw(self, **kw):
         out = io.StringIO()
@@ -126,6 +157,104 @@ class Limits(unittest.TestCase):
         self.assertIn("--public", result)
         self.assertIn("CAN READ YOUR FILES", text)
         many.assert_not_called()
+
+    def test_salad_preserves_recommended_rate(self):
+        opts = dict(budget=1, rent=True, provider="salad", machines=2, public=True,
+                    independent=True, priority="high", salad_max_hourly_usd=0.44)
+        with mock.patch("blender_market.connect"), mock.patch.object(cr, "salad_rate") as quote:
+            for rate in (0.44, 0.41, 0.45):
+                quote.return_value = ("g", rate, 2)
+                result, _, _, many = self.draw(**opts)
+                if rate > 0.44:
+                    self.assertIn("above the quoted", result)
+                    many.assert_not_called()
+                else:
+                    self.assertEqual(many.call_args.kwargs["quoted_rate"], rate)
+            quote.return_value = ("g", 0.44, 2)
+            result, _, _, many = self.draw(**opts, info=dict(last=1))
+            self.assertIn("frames remaining 1", result)
+            many.assert_not_called()
+        for value in (0, -1, float("inf"), float("nan")):
+            with self.assertRaises(cr.Stop):
+                cr.draw(None, None, provider="salad", budget=1, salad_max_hourly_usd=value)
+        with self.assertRaises(cr.Stop):
+            cr.draw(None, None, provider="runpod", budget=1, salad_max_hourly_usd=0.44)
+
+    def test_r2_check_only_constructs_and_closes_client(self):
+        with mock.patch("file_transfer.get_r2_client") as build:
+            client = mock.Mock()
+            build.return_value = client, dict(bucket_name="private")
+            self.assertTrue(cr.staging_configured())
+            self.assertEqual(client.mock_calls, [mock.call.close()])
+            build.side_effect = ValueError("private")
+            self.assertFalse(cr.staging_configured())
+
+    def test_salad_shortage_stops_preview_and_launch(self):
+        with (mock.patch("blender_market.connect"),
+              mock.patch.object(cr, "salad_rate", return_value=("g", 0.347, 1))):
+            for rent in (False, True):
+                result, text, _, many = self.draw(budget=1, rent=rent, provider="salad", machines=2, public=True)
+                self.assertIn("available after quota 1", result)
+                self.assertNotIn("To start", text)
+                many.assert_not_called()
+
+    def test_stock_wait_preserves_scope_and_only_waits_with_rent(self):
+        opts = dict(provider="salad", budget=.12, public=True, independent=True, priority="high",
+                    machines=1, salad_max_hourly_usd=.44, salad_wait_seconds=600)
+        with (mock.patch("blender_market.connect"), mock.patch.object(cr, "salad_rate") as quote,
+              mock.patch.object(cr.time, "sleep") as pause):
+            quote.side_effect = [("g", .44, 0), ("g", .44, 0), ("g", .42, 1)]
+            result, _, _, many = self.draw(**opts)
+            self.assertIn("available after quota 0", result)
+            many.assert_not_called()
+            pause.assert_not_called()
+            _, _, _, many = self.draw(**opts, rent=True)
+            pause.assert_called_once_with(20)
+            many.assert_called_once()
+            self.assertEqual(many.call_args.args[5:8], (981, 1, "high"))
+            self.assertEqual(many.call_args.kwargs["quoted_rate"], .42)
+            self.assertIsNotNone(many.call_args.kwargs["stock_until"])
+        for change in (dict(machines=None), dict(public=False), dict(independent=False),
+                       dict(salad_wait_seconds=601), dict(provider="auto"), dict(salad_max_hourly_usd=None)):
+            with self.assertRaises(cr.Stop):
+                cr.draw(None, None, **(opts | change))
+
+    def test_short_wait_rechecks_with_time_left(self):
+        with (mock.patch.object(cr, "salad_rate", side_effect=[("g", .44, 0), ("g", .44, 1)]),
+              mock.patch.object(cr.time, "monotonic", side_effect=[0, 1, 5, 6]),
+              mock.patch.object(cr.time, "sleep") as pause):
+            self.assertEqual(cr.salad_stock(None, "high", 1, .44, 9), ("g", .44, 1))
+            pause.assert_called_once_with(4)
+
+    def test_stock_wait_aborts_before_upload_on_timeout_or_reprice(self):
+        for rate in (.44, .45):
+            with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+                  mock.patch("file_transfer.get_r2_client") as storage,
+                  mock.patch.object(cr, "salad_rate", return_value=("gpu", rate, 0)),
+                  mock.patch.object(cr.time, "monotonic", side_effect=[10, 10, 11]),
+                  mock.patch.object(cr.time, "sleep") as pause):
+                client = mock.Mock()
+                storage.return_value = client, dict(bucket_name="test")
+                with self.assertRaisesRegex(cr.Stop, "expired" if rate == .44 else "price increased"):
+                    cr.salad(INFO, Path(tmp), Path(tmp), [1], .12, 981, 1, "high",
+                             quoted_rate=.44, stock_until=11)
+                self.assertEqual(pause.call_count, int(rate == .44))
+                client.put_object.assert_not_called()
+                client.upload_file.assert_not_called()
+                connect.return_value.__enter__.return_value._call.assert_not_called()
+
+    def test_salad_rechecks_price_and_stock_before_upload(self):
+        for rate, stock in ((0.4, 1), (0.5, 2)):
+            with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+                  mock.patch("file_transfer.get_r2_client") as storage,
+                  mock.patch.object(cr, "salad_rate", return_value=("gpu", rate, stock))):
+                client = mock.Mock()
+                storage.return_value = client, dict(bucket_name="test")
+                with self.assertRaisesRegex(cr.Stop, "Preview again"):
+                    cr.salad(INFO, Path(tmp), Path(tmp), [1, 2], 1, 600, 2, "high", quoted_rate=0.4)
+                client.put_object.assert_not_called()
+                client.upload_file.assert_not_called()
+                connect.return_value.__enter__.return_value._call.assert_not_called()
 
     def test_it_stops_early_when_the_rest_will_not_fit(self):
         progress = cr.Progress(INFO, list(range(100)), 0.89, 60, 1)
@@ -354,12 +483,13 @@ class FakeSalad:
         self.session, self.args = None, ()
 
     def find(self, name):
-        return (name, True, None) if name in self.there else None
+        return (self.there[name].get("id", name), True, None) if name in self.there else None
 
     def _call(self, method, path, body=None, **kw):
         if method == "POST":
-            self.there[body["name"]] = body
+            self.there[body["name"]] = dict(body, id="receipt-" + body["name"])
             self.bodies.append(body)
+            return {"id": "receipt-" + body["name"]}
         elif method == "GET":
             data = dict(self.there[path[1:]])
             if not self.confirm:
@@ -406,7 +536,7 @@ class FakeStore:
 
 
 class Salad(unittest.TestCase):
-    def go(self, api, *, frames=6, act=None, limit=600):
+    def go(self, api, *, frames=6, act=None, limit=600, review=None):
         store, out = FakeStore(), io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(out):
             work = Path(tmp)
@@ -424,10 +554,11 @@ class Salad(unittest.TestCase):
             with mock.patch("blender_market.connect", connect), mock.patch("file_transfer.get_r2_client", return_value=(store, {"bucket_name": "b"})), \
                     mock.patch.object(cr, "salad_rate", return_value=("gpu", 0.347, 400)), mock.patch.object(cr.time, "sleep", tick):
                 try:
-                    cr.salad(INFO, work, folder, list(range(1, frames + 1)), 0.5, limit, 2, "medium")
+                    cr.salad(INFO, work, folder, list(range(1, frames + 1)), 0.5, limit, 2, "medium", review=review)
                     result = sorted(p.name for p in folder.glob("0*.png"))
                 except cr.Stop as stop:
                     result = str(stop)
+            self.pending = cr.pending_salad(work)
         return result, out.getvalue(), store
 
     def test_frames_come_home_and_everything_is_deleted(self):
@@ -442,6 +573,18 @@ class Salad(unittest.TestCase):
         self.assertIn("confirmed by Salad", text)
         self.assertEqual(len(api.bodies), 2)
 
+    def test_allocation_timeout_without_status_has_unknown_cost(self):
+        api = FakeSalad()
+        now = [1000]
+        def advance(store, data):
+            now[0] += 600
+        with mock.patch.object(cr.time, "time", side_effect=lambda: now[0]):
+            result, text, store = self.go(api, act=advance)
+        self.assertIn("No worker status", result)
+        self.assertIn("timing is incomplete", text)
+        self.assertNotIn("$0.000", text)
+        self.assertEqual((api.there, store.files, self.pending), ({}, {}, []))
+
     def test_frames_that_could_not_be_downloaded_stay_and_are_fetched_next_time(self):
         def act(store, data):
             store.offline = True
@@ -454,18 +597,89 @@ class Salad(unittest.TestCase):
         self.assertEqual((api.there, len(store.files)), ({}, 6))
         store.offline = False
         prefix = next(iter(store.files)).split("frames/")[0]
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("file_transfer.get_r2_client", return_value=(store, {})):
-            folder = Path(tmp) / "frames-x"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("file_transfer.get_r2_client", return_value=(store, {"bucket_name": "b"})):
+            folder = Path(tmp) / "frames-000aaaaaaa"
             folder.mkdir()
-            (Path(tmp) / "film-1-storage.json").write_text(json.dumps(dict(bucket="b", prefix=prefix, folder="frames-x")))
-            cr.leftovers(Path(tmp), folder, INFO)
+            record = Path(tmp) / (prefix.split("/")[1] + "-storage.json")
+            record.write_text(json.dumps(dict(bucket="b", prefix=prefix, folder=folder.name, size=INFO["size"])))
+            cr.recover_salad(Path(tmp))
             self.assertEqual(len(list(folder.glob("0*.png"))), 6)
         self.assertEqual(store.files, {})
 
-    def test_deletion_is_asked_for_even_when_the_list_makes_no_sense(self):
+    def test_early_deletion_never_touches_a_reused_name(self):
+        api = FakeSalad()
+        api.there["finished"] = dict(id="replacement")
+        deleting = []
+        self.assertFalse(cr._remove_group(api, "finished", "original", deleting, mock.Mock()))
+        self.assertFalse(deleting)
+        self.assertIn("finished", api.there)
+
+    def test_corrupt_storage_is_retained(self):
+        store = FakeStore()
+        prefix = "cloud-render/film-1234567890/"
+        key = prefix + "frames/000001.png"
+        store.files[key] = b"corrupt"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("file_transfer.get_r2_client",
+                                                              return_value=(store, {"bucket_name": "b"})):
+            work = Path(tmp)
+            folder = work / "frames-000aaaaaaa"
+            folder.mkdir()
+            record = work / "film-1234567890-storage.json"
+            record.write_text(json.dumps(dict(prefix=prefix, bucket="b", folder=folder.name, size=INFO["size"])))
+            picture(work / "good.png")
+            store.files[prefix + "frames/000002.png"] = (work / "good.png").read_bytes()
+            with self.assertRaisesRegex(cr.Stop, "invalid stored frame"):
+                cr.recover_salad(work)
+            self.assertTrue(cr.good(folder / "000002.png", INFO["size"]))
+            self.assertNotIn(prefix + "frames/000002.png", store.files)
+            self.assertTrue(record.exists())
+            self.assertIn(key, store.files)
+
+    def test_expired_lost_reply_needs_manual_confirmation_and_repeated_absence(self):
+        run = "film-1234567890"
+        name = run + "-0"
+        api = mock.Mock(args=("key", "org", "project"))
+        with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+              mock.patch.object(cr.time, "sleep"), mock.patch.object(cr.time, "time", return_value=3000)):
+            connect.return_value.__enter__.return_value = api
+            work = Path(tmp)
+            record = work / (run + ".json")
+            intent = dict(provider="salad", account=cr.salad_account(api), ends=2999,
+                          receipts={name: None, run + "-1": "known"}, deleting=[])
+            record.write_text(json.dumps(intent))
+            for value in (run, "film-aaaaaaaaaa"):
+                with self.assertRaises(cr.Stop):
+                    cr.recover_salad(work, value)
+            api.find.assert_not_called()
+            intent["ends"] = 1000
+            record.write_text(json.dumps(intent))
+            api.find.return_value = None
+            for conflict in (dict(name=name, id="replacement"), dict(name="other", id="known")):
+                api.audit_inventory.side_effect = [[], [], [conflict]]
+                with self.assertRaises(cr.Stop):
+                    cr.recover_salad(work, run)
+                self.assertTrue(record.exists())
+            api.find.return_value = ("reused", True, None)
+            with self.assertRaises(cr.Stop):
+                cr.recover_salad(work, run)
+            api.find.return_value = None
+            api.audit_inventory.side_effect = [[], [], []]
+            cr.recover_salad(work, run)
+            self.assertFalse(cr.pending_salad(work))
+            self.assertEqual(json.loads(record.with_suffix(".absent.json").read_text()), intent)
+            api._call.assert_not_called()
+
+    def test_no_deletion_without_confirmed_identity(self):
         api = SimpleNamespace(find=mock.Mock(side_effect=KeyError("odd")), _call=mock.Mock())
-        self.assertEqual(cr.salad_delete(api, ["a"], sleep=lambda s: None), ["a"])
-        api._call.assert_called_with("DELETE", "/a", missing=True)
+        self.assertEqual(cr.salad_delete(api, {"a": "a"}, sleep=lambda s: None), ["a"])
+        api._call.assert_not_called()
+        for result in (("other", True, None), None):
+            api.find = mock.Mock(return_value=result)
+            self.assertEqual(cr.salad_delete(api, {"a": None}, sleep=lambda _: None), ["a"])
+            api._call.assert_not_called()
+        api.find = mock.Mock(return_value=("other", True, None))
+        self.assertEqual(cr.salad_delete(api, {"a": "a"}, sleep=lambda _: None), ["a"])
+        api._call.assert_not_called()
 
     def test_ctrl_c_while_deleting_waits_and_every_group_is_asked(self):
         import signal
@@ -478,9 +692,9 @@ class Salad(unittest.TestCase):
         # A job started in the background has Ctrl-C switched off, and this test needs it
         self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         there = {"a", "b"}
-        api = SimpleNamespace(find=lambda n: {} if n in there and f"/{n}" not in asked else None, _call=call)
+        api = SimpleNamespace(find=lambda n: (n, True, None) if n in there and f"/{n}" not in asked else None, _call=call)
         with self.assertRaises(KeyboardInterrupt):
-            cr.salad_delete(api, ["a", "b"], sleep=lambda s: None)
+            cr.salad_delete(api, {"a": "a", "b": "b"}, sleep=lambda s: None)
         self.assertEqual(asked, ["/a", "/b"])
 
     def test_a_busy_service_does_not_end_the_film(self):
@@ -517,8 +731,110 @@ class Salad(unittest.TestCase):
             api.gone = api.gone or method == "DELETE"
             return real(method, path, **kw)
         api.find, api._call = late, call
-        self.assertEqual(cr.salad_delete(api, ["a"], sleep=lambda s: None), [])
+        self.assertEqual(cr.salad_delete(api, {"a": "a"}, sleep=lambda s: None), [])
         self.assertTrue(api.gone)
+
+    def test_lost_create_and_delete_replies(self):
+        for lost in ("POST", "DELETE"):
+            api = FakeSalad(confirm=False)
+            real = api._call
+
+            def call(method, path, **kw):
+                result = real(method, path, **kw)
+                if method == lost:
+                    raise cr.Stop("lost reply")
+                return result
+
+            api._call = call
+            _, text, _ = self.go(api)
+            self.assertFalse(api.there)
+            self.assertIn("confirmed by Salad", text)
+            self.assertEqual(len(api.bodies), 1)
+
+    def test_rejected_first_group(self):
+        from blender_market import CreateRejected
+        api = FakeSalad()
+        api._call = mock.Mock(side_effect=CreateRejected("quota"))
+        result, _, store = self.go(api)
+        self.assertEqual(result, "quota")
+        self.assertFalse(store.files)
+        self.assertFalse(self.pending)
+
+    def test_rejected_second_group_versus_uncertain_post(self):
+        from blender_market import CreateRejected
+        for error in (CreateRejected("quota"), cr.Stop("timeout")):
+            api = FakeSalad()
+            real = api._call
+
+            def call(method, path, **kw):
+                if method == "POST" and api.bodies:
+                    raise error
+                return real(method, path, **kw)
+
+            api._call = call
+            result, text, _ = self.go(api)
+            self.assertEqual(result, str(error))
+            self.assertFalse(api.there)
+            self.assertEqual("CHECK THIS NOW" in text, isinstance(error, cr.Stop))
+
+    def test_real_salad_identity_and_rejections(self):
+        from blender_market import CatalogError, CreateRejected, Salad
+        session = mock.Mock()
+        api = Salad(session, ("fake", "org", "project"))
+        response = session.request.return_value
+        response.status_code = 200
+        response.json.return_value = {"id": "distinct-id", "name": "a", "current_state": {"status": "starting"}}
+        self.assertEqual(api.find("a")[0], "distinct-id")
+        with self.assertRaises(CatalogError):
+            api.find("wrong")
+        for code in (400, 401, 403, 404, 422, 408, 409, 429, 500):
+            response.status_code = code
+            with self.assertRaises(CatalogError) as caught:
+                api._call("POST", "", body={})
+            self.assertEqual(isinstance(caught.exception, CreateRejected), code in (400, 401, 403, 404, 422))
+
+    def test_expired_before_second_group(self):
+        review = mock.Mock(result={"approval": "mock"})
+        review.verify.side_effect = [None, cr.Stop("expired")]
+        api = FakeSalad()
+        result, text, _ = self.go(api, review=review)
+        self.assertIn("expired", result)
+        self.assertEqual(len(api.bodies), 1)
+        self.assertFalse(api.there)
+        self.assertNotIn("CHECK THIS NOW", text)
+
+    def test_restart_with_nonce_and_unrelated_group(self):
+        api = FakeSalad()
+        name = "film-1234567890-0"
+        api.there[name] = dict(id="owned", name=name, container=dict(environment_variables=dict(CR_RECEIPT="exact")))
+        api.there["unrelated"] = dict(id="other")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect, \
+                mock.patch.object(cr.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            work = Path(tmp)
+            record = work / "film-1234567890.json"
+            connect.return_value.__enter__.return_value = api
+            data = dict(receipts={name: None}, nonces={name: "wrong"}, deleting=[], provider="salad",
+                        account=cr.salad_account(api))
+            record.write_text(json.dumps(data))
+            with self.assertRaises(cr.Stop):
+                cr.recover_salad(work)
+            self.assertTrue(record.exists())
+            self.assertIn(name, api.there)
+            store = FakeStore()
+            prefix = "cloud-render/film-1234567890/"
+            store.files[prefix + "code"] = b"old"
+            folder = work / "frames-000aaaaaaa"
+            folder.mkdir()
+            storage = work / "film-1234567890-storage.json"
+            storage.write_text(json.dumps(dict(folder=folder.name, prefix=prefix, bucket="b", size=INFO["size"])))
+            data["nonces"][name] = "exact"
+            record.write_text(json.dumps(data))
+            with mock.patch("file_transfer.get_r2_client", return_value=(store, {"bucket_name": "b"})):
+                cr.recover_salad(work)
+            self.assertFalse(store.files)
+            self.assertFalse(storage.exists())
+            self.assertFalse(record.exists())
+            self.assertEqual(list(api.there), ["unrelated"])
 
     def test_no_confirmed_stop_time_means_no_machine(self):
         api = FakeSalad(confirm=False)

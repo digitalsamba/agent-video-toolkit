@@ -77,6 +77,10 @@ class Budget:
     def __init__(self, journal):
         self.journal = journal
 
+    def check_extras(self, offer, approval):
+        if offer.get("bounded_extras") is not True:
+            raise ValueError("Unbounded ancillary charges")
+
     def reserve(self, key, offer, approval, *, address=None, require_work=False):
         with self.journal.transaction() as db:
             job = self.journal.load(key)
@@ -111,8 +115,7 @@ class Budget:
             if end <= now + offer["startup_s"] or offer["startup_s"] > opts["provision_seconds"]:
                 raise ValueError("Insufficient time to provision")
             # Offer must bound all ancillary costs, including failed transfers and cleanup.
-            if offer.get("bounded_extras") is not True:
-                raise ValueError("Unbounded ancillary charges")
+            self.check_extras(offer, approval)
             amount = worker_hold(
                 opts["max_hourly_usd"], offer["extra_usd_h"], end - now, offer["fixed_usd"]
             )

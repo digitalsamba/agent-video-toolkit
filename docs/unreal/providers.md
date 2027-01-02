@@ -2,18 +2,18 @@
 
 ## Where this stands
 
-23 December 2026. **Use a RunPod Secure RTX 4090.** It is the only host that has rendered Unreal here.
+2 January 2027. **Use a RunPod Secure RTX 4090.** It is the only host that has rendered Unreal here.
 
 | Provider | Position for Unreal | What would change it |
 |---|---|---|
 | RunPod Secure | Works. Stills, HD, 4K, restores and two sites at once. USD 0.89 per GPU hour in the quotes recorded from 15 to 19 December 2026, plus about USD 0.024 an hour for 160 GB of temporary disk | |
 | RunPod Community | Not tried. The catalogue returned [no site to pin](discoveries/rain-providers.md#runpod-community) | An eligible account and a confirmed site before the private volume is mounted |
-| Vast | Untested. [Blocked before rental](discoveries/vast-cache.md) because no stop time enforced by the provider was found. Filling an engine cache there would also cost about USD 0.8 to 1.0 in traffic at the 18 and 19 December rates | A stop time that holds if the laptop is lost, bounded storage and a passing Vulkan draw |
-| SaladCloud | Failed. [Two images on three machines](discoveries/salad-vulkan.md) saw the 4090 and could not draw on it | An image with a real Vulkan device, then a repeat on a replacement machine |
+| Vast | [Public Vulkan probe](discoveries/vast-vulkan.md) passed on two hosts after an initial CPU fallback. The editor remains [blocked](discoveries/vast-cache.md) without a provider stop time. The [2 January window check](discoveries/vast-cache.md#editor-window-on-2-january-2027) found no short contract. Filling an engine cache there would also cost about USD 0.8 to 1.0 in traffic at the 18 and 19 December rates | A stop time that holds if the laptop is lost, bounded storage and approved private editor placement |
+| SaladCloud | Failed. [Two images on three machines](discoveries/salad-vulkan.md) saw the 4090 and could not draw on it. The [revised probe](discoveries/salad-vulkan.md#live-allocation-timeout) timed out awaiting allocation | Pass the [headless driver check](discoveries/salad-vulkan.md#headless-driver-check-on-2-january-2027) on hardware and repeat on another machine |
 | Modal | Documentation read, nothing run | A graphics test and a cheaper case |
 | AWS, Google, Azure, AirGPU | Documentation read, nothing run. The Windows fallback | A plugin that needs Windows or DX12 |
 
-The [19 December review](discoveries/rain-providers.md) is the latest price check. Blender results on these providers say
+The [19 December review](discoveries/rain-providers.md) records the earlier price comparison. Blender results on these providers say
 nothing about Unreal, because Cycles needs only GPU compute and Unreal needs graphics.
 
 The rest of this page is the first research, kept for its links and its runbook.

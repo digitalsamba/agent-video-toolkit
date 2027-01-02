@@ -2,6 +2,19 @@
 
 Optional and experimental. For when a render is slow on your computer, or it has no graphics card. 
 
+Before you have a scene, run `uv run tools/cloud_render.py --providers` for live Salad and Vast availability. Once you have a scene, [compare offers](projects/gpu-providers/USAGE.md#compare-live-catalogues) with the agreed budget. For example, these previews use USD 1.
+
+```sh
+uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1
+uv run tools/blender_render.py render spec.json --cloud auto --budget-usd 1
+```
+
+For approved public, independent Cycles frames add `--public --independent` to include Salad. Read [the route](projects/gpu-providers/USAGE.md#choose-a-blender-route) first. Use `--local-frame-seconds N` with auto for a measured comparison. When a rental is recommended, copy all of `recommendation.replace_provider_options` into the next preview. Keep the quoted price ceiling, worker count and priority. For a requested Vast trial use the [supervised preview](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial). For a public [EEVEE trial](projects/gpu-providers/USAGE.md#supervised-vast-eevee) use the separate batch command. For private files or finished EEVEE films use local rendering or approved Secure compute.
+
+If stock disappears between checks, [wait for Salad availability](projects/gpu-providers/USAGE.md#wait-for-salad-stock) before upload with an approved time limit. For a silent product clip, [check the entire movie](projects/gpu-providers/USAGE.md#check-a-silent-film) against local frames.
+
+## RunPod setup
+
 **You need, once:**
 
 1. This toolkit, set up with `uv sync` ([getting started](getting-started.md)).
@@ -22,6 +35,8 @@ uv run tools/cloud_render.py scene.blend --budget-usd 1
 **That rents nothing.** It builds and checks the scene here, asks today's price with your key (so a wrong key shows now), and says
 what it would do. It does not look at your credit. Add `--rent` to
 do it. `--clips` and `--alpha` work with a spec as they do on your own machine.
+
+See [compare saved GPU offers](projects/gpu-providers/USAGE.md) for automatic selection, offline previews and Salad recovery.
 
 ## What are you doing?
 
@@ -44,7 +59,7 @@ line. For many tries in a row, keep one machine open with a [live session](blend
 
 ## Which service
 
-| | RunPod (`--cloud runpod`) | Salad (`--cloud salad --public`) |
+| | RunPod (`--cloud runpod`) | Salad (`--cloud salad --public --independent --priority high`) |
 |---|---|---|
 | Eevee, the toolkit's default | **Yes** | **No.** It draws on the processor, at 18 to 25 s a frame, so the tool refuses |
 | Cycles | Yes | Yes |
@@ -53,7 +68,7 @@ line. For many tries in a row, keep one machine open with a [live session](blend
 | Also needs | Nothing | A [Salad key](projects/cloud-rendering/research/setup.md#saladcloud) and an R2 bucket (`R2_*` in `.env`) |
 | Price of an RTX 4090 on 30 December 2026 | USD 0.89 an hour | USD 0.347 an hour |
 
-Start with RunPod. Salad is worth the extra setup for a long Cycles film that anybody may see.
+Compare Salad for a long public Cycles film with independent frames. Check the actual quote before choosing.
 
 ## What we measured
 
@@ -98,6 +113,8 @@ One scene and one evening, so read it as a guide. A heavier scene takes longer e
 * Unsure? `uv run tools/cloud_render.py --running` lists what this toolkit has rented and not yet deleted.
 
 ## If it stops
+
+For EEVEE, check the renderer on the first frame actually drawn after a resume. See the [skipped frame test](blender/discoveries/marketplace-qualification.md#eevee-resume).
 
 Run the same command again. Finished frames are kept and only the missing ones are drawn. Changing the scene starts afresh.
 

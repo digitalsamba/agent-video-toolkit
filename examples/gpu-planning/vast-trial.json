@@ -1,0 +1,39 @@
+{
+  "project": "public-cycles-trial",
+  "toolkit_revision": "a0904087",
+  "independence": "independent",
+  "image_sha256": "b55cc003d53008e908a9cf23fe279c8fc24c357b56e599e2b627f23a4082e1d2",
+  "frames": [
+    49,
+    181,
+    334
+  ],
+  "execution": {
+    "backends": [
+      "CUDA"
+    ],
+    "batch_size": 1,
+    "budget_usd": 0.3,
+    "cpu_cores": 2,
+    "destination": "frames",
+    "gpu": "4090",
+    "idle_seconds": 60,
+    "lease_seconds": 180,
+    "max_hourly_usd": 0.9,
+    "max_retries": 0,
+    "max_seconds": 600,
+    "max_workers": 1,
+    "project_budget_usd": 0.3,
+    "providers": [
+      "vast"
+    ],
+    "provision_seconds": 360,
+    "ram_gib": 16,
+    "regions": [
+      "ANY"
+    ],
+    "sensitivity": "public",
+    "strategy": "manual",
+    "vram_gib": 16
+  }
+}

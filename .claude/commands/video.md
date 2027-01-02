@@ -10,6 +10,8 @@ Unified command for video projects. Scans for existing projects and offers to re
 
 On invocation, scan for projects and adapt:
 
+For cloud rendering in Blender or Unreal, read `gpu_workflows` in `uv run tools/video_job.py catalog`. Check [Salad and Vast](../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) separately from the AI media endpoints below. A missing Modal or RunPod endpoint says nothing about either marketplace.
+
 ### Step 0: Check Setup (first-time only)
 
 If `.env` does not exist or no cloud GPU provider is configured (no `MODAL_*_ENDPOINT_URL` or `RUNPOD_*_ENDPOINT_ID` values set):

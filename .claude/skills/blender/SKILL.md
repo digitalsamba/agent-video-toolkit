@@ -1,6 +1,6 @@
 ---
 name: blender
-description: 3D scenes, character acting and product shots from a shot spec, rendered in Blender, as a finished film, as clips for any other build (moviepy, a video job, an editor), or as elements of a Remotion video (transparent characters over a scene, a Remotion render on a 3D laptop, phone or floating card that the camera pulls back from, an imported 3D model on a studio stage), or a brand's opening and closing ident built from its SVG logo. A rigged cartoon cast described in JSON (build, face, hair, clothes, a seed), sets, shots by type, acting beats in seconds or on narration words, every camera checked by geometry, sound placed on the motion. Use when a video needs a consistent directable character (parody, explainer gag, reaction shot), a 3D reveal or element in a Remotion video, a device or product shot of an app or a model, or exact acting timing that AI video clips can't hold. Triggers include Blender, 3D, character animation, rigged character, cast, shot spec, acting, camera angles, transparent clip, alpha, pull out from the screen, phone mockup, device mockup, product shot, turntable, orbit, glTF, GLB, BlenderClip, logo animation, ident, logo reveal, sting, SVG in 3D.
+description: Create 3D scenes, character animation, product shots and logo idents from Blender shot specs. Use for 3D acting, a rigged cartoon cast, camera and lighting studies, transparent clips, BlenderClip or other Remotion integration, screenshots and video on devices, SVG logo reveals, turntables, orbit shots and imported glTF, GLB or FBX models. Includes local and cloud rendering, Cycles, EEVEE, public SaladCloud films and supervised Vast.ai trials.
 ---
 
 # Blender shot specs
@@ -10,6 +10,8 @@ build, or both from the same spec. The spec says *what happens*; `lib/blender/`
 decides *where things go*: cameras are placed by shot type round their subject and checked (in frame, nothing in
 the way) before they are kept; acting is verbs (`expression`, `pose`, `shake_head`) rather than keyframes; every
 moment worth a sound is exported with its time, so the sound is on the motion by construction.
+
+For a cloud request before a scene exists, run `uv run tools/cloud_render.py --providers`. Use the [film comparison](../../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) once a scene exists. Follow [the routing decision](../../../docs/projects/gpu-providers/USAGE.md#choose-a-blender-route). For a finished clip use measured `--local-frame-seconds N` on the auto preview. For a supervised public sample or short range use `--supervised-trial --public --independent` instead. Keep all recommended Salad flags, including high priority, worker count and the quoted hourly ceiling. With explicit approval, [wait for Salad stock](../../../docs/projects/gpu-providers/USAGE.md#wait-for-salad-stock) before upload. Vast has a separate supervised public trial. Preserve named providers. For a silent product film, [check the delivered frames and MP4](../../../docs/projects/gpu-providers/USAGE.md#check-a-silent-film).
 
 Four worked examples:
 
@@ -60,14 +62,16 @@ Read the page before using a tool. `docs/blender.md` lists every page by the job
 | Turn a pose or a short action by hand in a browser | `save_orbit` in `lib/blender/portrait_orbit.py` | [3D viewer](../../../docs/blender/discoveries/portrait-frame.md#send-a-pose-to-a-local-3d-viewer) |
 | Close the lips on a short English line | `tools/blender_speech.py` | [Speech cues](../../../docs/blender/discoveries/speech-cues.md) |
 | Change a fitted character's hair or clothes | `lib/blender/hairstyles.py`, `lib/blender/wardrobe.py`, on a copy | [Hair](../../../docs/blender/discoveries/fitted-hairstyles.md), [clothes](../../../docs/blender/discoveries/fitted-wardrobe.md) |
+| Recover a cancelled public marketplace range | Use `batch collect` after worker cleanup. Review missing frames and seek fresh approval before renting again | [Collect frames](../../../docs/projects/gpu-providers/USAGE.md#recover-completed-public-frames) |
+| Test public Cycles frames on Vast | Preview `batch vast JOB --run DIR` for one to three samples. For [short sequences](../../../docs/projects/gpu-providers/USAGE.md#short-vast-sequences) add `--frame-seconds N` and obtain approval before any supervised start | [Vast trial](../../../docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial) |
 | Resume a long Cycles render on this machine's CPU | `tools/blender_render.py batch` | [Quickstart](../../../docs/projects/cloud-rendering/QUICKSTART.md) |
-| The render is too slow here, or there is no graphics card | `render spec.json --cloud runpod --budget-usd 1` says the cost. Add `--rent` only when the user agrees to it | [Rented card](../../../docs/cloud-render.md) |
+| The render is too slow here, or there is no graphics card | `render spec.json --cloud auto --budget-usd 1` compares providers. Include `--public --independent` only for approved public, independent frames. Preview the chosen provider separately before any approved rental | [Rented card](../../../docs/cloud-render.md) |
 
 - A session edit is temporary and a diagnostic render does not check the body. Checkpoint it, stop the worker, put
   the accepted change in the spec and rerun `check`. [Rebuild and compare](../../../examples/blender-studio/README.md#carry-a-live-pitch-edit-into-the-source).
 - In a two-person reaction, look at eye lead, neck and shoulder timing and the lips on the saved take. A smile can
   [break a lip seal](../../../examples/blender-studio/README.md#check-a-two-person-exchange).
-- Sessions, batches and rented GPUs render Cycles, and specs default to EEVEE, so the look changes. Renting needs the
+- Sessions and older batches require Cycles. The film command supports EEVEE on RunPod and public Cycles on up to ten Salad machines. Renting needs the
   person's explicit agreement on spend and on what is uploaded. Private scenes go to one RunPod Secure Pod only.
 - Before finishing, record evidence, versions, failures and limits on the method page or in
   `docs/blender/discoveries/`. Keep project choices private. Turn a repeated lesson into a test or a helper.

@@ -150,7 +150,8 @@ def draw(plan, folder):
     scene.render.use_persistent_data = True
     info = dict(device=gpu(scene, plan["backends"]), blender=bpy.app.version_string)
     say("READY", info)
-    for n, frame in enumerate(plan["frames"]):
+    check_card = info["device"] == "eevee"
+    for frame in plan["frames"]:
         try:
             if frame in json.loads((folder / "done.json").read_text()):
                 continue
@@ -163,12 +164,15 @@ def draw(plan, folder):
         part = folder / f"part-{frame:06d}.png"
         scene.render.filepath = str(part)
         bpy.ops.render.render(write_still=True)
-        if n == 0 and info["device"] == "eevee":
+        if check_card:
             import gpu as graphics
             name = graphics.platform.renderer_get()
             say("CARD", dict(name=name))
-            if not plan.get("allow_software") and any(w in name.lower() for w in ("llvmpipe", "softpipe", "software")):
+            if not plan.get("allow_software") and (not name or any(
+                w in name.lower() for w in ("llvmpipe", "softpipe", "software", "swiftshader")
+            )):
                 raise SystemExit("Eevee is drawing on the processor here, not on a graphics card")
+            check_card = False
         os.replace(part, folder / f"{frame:06d}.png")  # a name without "part" is a whole file
         say("FRAME", dict(frame=frame, s=round(time.monotonic() - start, 3)))
     say("END", {})

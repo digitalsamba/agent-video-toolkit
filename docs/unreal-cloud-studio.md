@@ -4,6 +4,10 @@
 shots, on your own machine or on a rented RunPod GPU. Nothing else in the toolkit needs Unreal. A person still has to
 watch the result and approve any spending. No unattended Unreal job is registered.
 
+For Blender, [finished Cycles films](cloud-render.md) can use up to ten Salad machines. The older supervised batch command uses one. Neither qualifies a machine for Unreal graphics. See the [provider roadmap](projects/gpu-providers/ROADMAP.md).
+
+For cloud planning, run `uv run tools/unreal_cloud.py providers` to check both marketplaces before choosing a host. Use `secure.quote` in that report for an in-scope Secure quote, then follow the [blank stage instructions](../examples/unreal-studio/README.md#check-a-fresh-blank-editor) for an approved smoke test. See [the graphics checks](unreal/discoveries/provider-preview.md#live-catalogues). Use [a saved offer and archive preview](unreal/discoveries/provider-preview.md) to review the payload offline before a live quote.
+
 ## What it can do today
 
 | You can | Evidence | Limit |
@@ -95,7 +99,7 @@ one session. The one-rental films from 19 December posted between USD 0.38 and U
 |---|---|
 | RunPod Secure | Works. Use this |
 | RunPod Community | Not tried. It returned no site to pin |
-| Vast | Untested. No Unreal has run there, because no stop time enforced by the provider was found |
+| Vast | [Public graphics](unreal/discoveries/vast-vulkan.md) passed on two RTX 4090 hosts after a dependency fix. The editor remains untested and requires provider-enforced shutdown |
 | SaladCloud | Failed. The tested images could not reach the GPU through Vulkan |
 | Modal, AWS, Google, Azure | Read about only |
 
@@ -143,7 +147,7 @@ Every discovery page, by the job in hand. **Older** means a later page answers t
 | Get the current answer | [Providers](unreal/providers.md) | Start here |
 | See the latest screen, 19 December | [Provider review for Rain Check](unreal/discoveries/rain-providers.md) | Costs with a real production |
 | Know why SaladCloud was rejected | [SaladCloud Vulkan](unreal/discoveries/salad-vulkan.md) | Three machines, two images |
-| Know what blocks Vast | [Private cache on Vast](unreal/discoveries/vast-cache.md) | Prices older than the 19 December screen. The missing stop time still holds |
+| Know what blocks Vast | [Graphics probe](unreal/discoveries/vast-vulkan.md) and [private placement](unreal/discoveries/vast-cache.md) | Verify hardware draws, hosting rights and provider shutdown separately |
 | See the first eligibility screen | [Cheaper hosts](unreal/discoveries/provider-eligibility.md) | Older. Its transfer-budget exclusion was replaced |
 
 ### Plan cuts, resolution and colour
