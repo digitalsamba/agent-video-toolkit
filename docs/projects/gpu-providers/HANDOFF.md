@@ -391,4 +391,18 @@ The regression suite ran 626 tests with two skips. The offline agent catalogue i
 
 The total hold was USD 0.518584. At 13:45 UTC the provider showed provisional charges of USD 0.046 for the sample including USD 0.001 disk and USD 0.000 for the EEVEE diagnostic. The zero entry does not establish a free rental. Check settlement before cost comparisons. Both inventory views were empty. Audit tags and deletions matched both receipts. Both expired reply slots were verified absent. The public kitchen input remains cached. Neither project retained other objects.
 
-After the timeout, simulated tests exercised all four worker failure stages, unknown declarations, missing replies and missing PNGs. The expanded suite also exposed a missing Salad queue provider identifier. With that corrected the suite ran 656 tests with two skips. The new [failure events](USAGE.md#diagnose-a-failed-vast-frame) have no paid validation yet. Keep the existing route choices. Before extending the sequence, repeat the three samples under fresh authority on a different placement. Before EEVEE production, exercise the actual scene transfer and a textured animation on another host.
+After the timeout, simulated tests exercised all four worker failure stages, unknown declarations, missing replies and missing PNGs. The expanded suite also exposed a missing Salad queue provider identifier. With that corrected the suite ran 656 tests with two skips. The new [failure events](USAGE.md#diagnose-a-failed-vast-frame) have no paid validation yet. Keep the existing route choices. The [next trials](#supervised-kitchen-repeat) repeated the sample on another placement and exercised textured EEVEE scene transfer.
+
+## Supervised kitchen repeat
+
+2 January 2027. Fresh authority covered three sequential public trials at USD 0.30 each. All three used distinct verified RTX 4090 placements. Worker time runs from the journal start through closure.
+
+| Trial | USD per hour | Planned hold USD | Worker seconds | Result |
+| --- | ---: | ---: | ---: | --- |
+| [Cycles repeat](../../blender/discoveries/marketplace-qualification.md#kitchen-sample-repeat) | 0.498889 | 0.227404 | 150.70 | Three samples passed. The earlier timeout remains unexplained |
+| [Textured EEVEE](../../blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast) | 0.570000 | 0.251219 | 118.02 | All 26 passed against Metal |
+| Textured EEVEE repeat | 0.493889 | 0.231037 | 101.43 | All 26 passed against Metal and the first host |
+
+The total planned hold was USD 0.709660. Both inventory views were empty after each run. Each dispatch tag and deletion matched the receipt. No retries ran. The regression suite ran 660 tests with two skips.
+
+After all eight upload slots expired, the sweep verified six Cycles slots and one per EEVEE run absent. Only the cached public blend remained under the project prefix. Vast showed provisional charges of USD 0.021, 0.031 and 0.005 respectively, totalling USD 0.057. Settlement can change these amounts. Do not use them to estimate another rental.

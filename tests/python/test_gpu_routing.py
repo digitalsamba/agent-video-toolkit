@@ -102,11 +102,19 @@ class Routing(unittest.TestCase):
         self.assertEqual(sequence["repeat_guide"], workflow["repeat_guide"])
         self.assertEqual(sequence["paired_test"], workflow["paired_test"])
         self.assertFalse(workflow["kitchen_test"]["range_attempted"])
+        self.assertEqual(workflow["kitchen_test"]["outcome"], "sample_passed")
+        self.assertEqual(workflow["kitchen_test"]["slowest_lease_rounded_up_s"], 14)
+        self.assertEqual(workflow["kitchen_test"]["range_preview_s_per_frame"], 15)
         self.assertFalse(workflow["eevee_test"]["production_verified"])
         eevee = preview(frames=26, engine="eevee")["vast"]
         self.assertFalse(eevee["eligible"])
         self.assertNotIn("sequence", eevee)
-        self.assertEqual(eevee["evidence"], workflow["eevee_test"]["evidence"])
+        evidence = workflow["eevee_test"]
+        self.assertEqual(eevee["evidence"], evidence["evidence"])
+        self.assertTrue(evidence["cross_host_verified"])
+        self.assertEqual((evidence["hosts"], evidence["frames_per_host"]), (2, 26))
+        self.assertEqual(evidence["verified_draws"], 52)
+        self.assertIn("separate textured EEVEE diagnostic", eevee["reason"])
         self.assertEqual(sequence["repeat_config"], workflow["repeat_config"])
         self.assertEqual(sequence["paired_test"]["distinct_hosts"], 2)
         for length in (24, 25, 48):

@@ -46,9 +46,9 @@ The two hosts matched within tolerance for [one second of supervised public Cycl
 
 The first draft assumed a cut at 394. The compiled shot list put the change from the laptop side view to the close-up at 443. The final job used 430 through 455, thirteen frames per camera. A local sandboxed launch found no Metal device. Running with GPU access on the M4 returned 26 RGB PNGs at 1920 by 1080 with Blender 5.3.0, Cycles, 64 samples and OpenImageDenoise. The frame calls took 465.844 seconds in total, averaging 17.917 seconds and ranging from 16.565 to 20.644 seconds. Frames 430, 443 and 455 ran first. All 26 camera and picture checks also passed in the pinned Linux image without a GPU. Simulated workers replayed the local images through the sample and range controllers. The range assembled into a silent 26-frame H.264 preview at 24 fps.
 
-**The live sample failed.** A verified RTX 4090 reported 24,564 MB of GPU memory and driver 570.195.03. A separate inventory key matched the machine and host to the pinned offer. The provider reported running and the first frame lease started after 73.7 seconds. Frame 430 timed out after 181 seconds with no accepted image declaration or issued PNG grant. Sampled GPU utilisation was zero. The controller marked the job failed and the worker closed after 306.55 seconds. Frames 443 and 455 never leased. No second Cycles host was rented. The 26-frame range remains untested on Vast.
+**The live sample failed.** A verified RTX 4090 reported 24,564 MB of GPU memory and driver 570.195.03. A separate inventory key matched the machine and host to the pinned offer. The provider reported running and the first frame lease started after 73.7 seconds. Frame 430 timed out after 181 seconds with no accepted image declaration or issued PNG grant. Sampled GPU utilisation was zero. The controller marked the job failed and the worker closed after 306.55 seconds. Frames 443 and 455 never leased. That plan ended without a second Cycles rental. The 26-frame range remains untested on Vast.
 
-The recorded transfer outcome cannot distinguish a bootstrap, device, render or network fault. The worker did not report its stage in this version. The [updated diagnostic](../../projects/gpu-providers/USAGE.md#diagnose-a-failed-vast-frame) has offline coverage only. Before another range, obtain a fresh sample on a different placement. Keep the image tolerances and require representative timing evidence.
+The recorded transfer outcome cannot distinguish a bootstrap, device, render or network fault. The worker did not report its stage in this version. The [updated diagnostic](../../projects/gpu-providers/USAGE.md#diagnose-a-failed-vast-frame) ran on the [later sample](#kitchen-sample-repeat). Only offline tests exercised the error messages.
 
 ## Live EEVEE diagnostic
 
@@ -58,7 +58,7 @@ The first local control returned grey background pixels at 13 instead of black. 
 
 On Vast the two 128 by 128 draws took 4.025 and 0.042 seconds inside the worker. A red emissive cube moved from left to right. The checker required two frame events in order, the run challenge, PNG digests, expected hardware strings and expected pixels within one code value outside a two-pixel antialiasing margin. An additional comparison against local Metal found zero differing RGB pixels across both complete images, including the edges. The reservation journal held the watchdog and cost records only. The two images came from the diagnostic transcript.
 
-This passes a basic headless EEVEE draw on one host. The scene uses flat emission. Test lighting, materials, shadows, motion and repeated delivery on a second host before recommending EEVEE production. The supervised Cycles command still rejects EEVEE jobs.
+This passes a basic headless EEVEE draw on one host. The scene uses flat emission. The [textured trials](#textured-eevee-on-vast) extended coverage to lighting, materials, shadows and motion. The supervised Cycles command still rejects EEVEE jobs.
 
 ## Textured EEVEE controls
 
@@ -67,3 +67,26 @@ This passes a basic headless EEVEE draw on one host. The scene uses flat emissio
 For an offline test of the comparison logic, the pixel sources were Metal renders and the device records were synthetic. An unchanged local repeat matched exactly. Disabling shadows gave a worst channel mean error of 20.20 and tile error of 175. Removing image textures gave 27.66 and 255. Both failed. Swapping the images at 441 and 442 while keeping the frame numbers in order gave 0.0763 or less and 4. Both numeric limits alone would accept that swap. The neighbouring pose check rejected it. This test assumes continuous motion. Do not apply it to animation holds.
 
 The pinned Linux image running offline on the laptop reported llvmpipe and the film worker refused to publish the first frame. A separate local transport rehearsal checked the saved blend digest, kept both temporary transfer URLs out of Blender's environment and returned all 26 image records through a simulated upload. The updated Cycles controller also replayed frames 430, 443 and 455 through a simulated worker. None of these local results qualifies a live rental.
+
+## Kitchen sample repeat
+
+2 January 2027, revision `810eff7f`. A fresh supervised sample on a different verified Vast RTX 4090 matched its live machine and host receipt. It reported 24,564 MB and driver 580.178.04. The first lease started after 58.86 seconds. Frames 430, 443 and 455 took 39.99 seconds together, with a slowest lease of 13.52 seconds. Closure took another 51.85 seconds. All three PNGs matched the frozen Metal references within tolerance. The worst channel mean error was 0.0121 and the largest tile error was 22 against limits of 1 and 24.
+
+The new worker completed normally. The failure messages remain tested by simulation only. This run cannot explain the earlier timeout or attribute the difference to a driver. Use 14 seconds per frame for a new preview of this exact scene. The full Cycles range still needs its own live test.
+
+## Textured EEVEE on Vast
+
+2 January 2027, revision `810eff7f`. Two distinct verified Vast RTX 4090 hosts passed the [public kitchen diagnostic](../../../examples/blender-studio/README.md#compare-a-textured-eevee-animation). Each fetched the same saved blend and checked its digest. Both reported Vulkan on the pinned Blender 5.3.0 build. The provider reported drivers 570.158.01 and 595.99.02 respectively. A separate inventory credential matched each live machine and host to its receipt.
+
+Each host delivered 26 distinct 960 by 540 PNGs at 16 samples. All frame numbers, digests and neighbouring poses passed, including the cut at 443. Each silent H.264 preview contained 26 frames at 24 fps. The sums of the reported frame calls were 6.074 and 6.326 seconds. For total worker time including startup, transfer and closure see the [full worker measurements](../../projects/gpu-providers/HANDOFF.md#supervised-kitchen-repeat).
+
+| Comparison over frames 430 to 455 | Worst channel mean | Maximum rounded tile mean |
+| --- | ---: | ---: |
+| First host against Metal | 0.031090 | 1 |
+| Second host against Metal | 0.031071 | 1 |
+| Second host against first | 0.000160 | 0 |
+| Acceptance limit | 1 | 24 |
+
+An independent array comparison of the decoded RGB pixels also checked adjacent poses. The largest unrounded tile differences were 0.6640625 against Metal and 0.015625 between hosts. In all three comparisons, every corresponding frame differed by at least one pixel.
+
+This qualifies the supervised public diagnostic for this shot. It used the film worker draw function and a separate transfer wrapper with one bounded reply for the whole animation. The test did not exercise per-frame delivery, cancellation or resume for EEVEE. Keep film routing on local or RunPod until the production path can verify those behaviours.

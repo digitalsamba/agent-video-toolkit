@@ -293,3 +293,9 @@ After [supervised cleanup](#supervised-vast-cycles-trial), inspect `last_frame_f
 | `OUTPUT_TIMEOUT` | The controller issued a PNG grant but did not complete collection in time |
 
 Worker reports are untrusted hints. They reuse the one-use metadata slot and contain only the frame number and a fixed stage. They cannot request a PNG upload or approve another start. Errors before the worker can reach the task, a missing reply grant or a stalled process can still give no stage. Verify deletion and charges separately. Never retry under a consumed approval.
+
+## Use the kitchen results
+
+For the [same public Cycles scene](../../blender/discoveries/marketplace-qualification.md#kitchen-sample-repeat), preview frames 430 to 455 with `--frame-seconds 14`. The timing check projects 364 seconds inside a 435 second render window. The estimate uses the slowest of three leases rounded up. The full range has no live result. For the [different host exercise](../../../examples/blender-studio/README.md#measure-a-harder-cycles-sequence) use the existing 15 second allowance, or 390 seconds in total. Host and driver changes can invalidate either estimate. Sample again before relying on comparable throughput or changing the scene or picture settings.
+
+For EEVEE films use local or RunPod. [Both Vast hosts passed the textured diagnostic](../../blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast) using a separate transfer wrapper. The supervised Vast command accepts Cycles only. Keep the 540p EEVEE measurements separate from the 1080p Cycles timing.
