@@ -94,6 +94,10 @@ class Routing(unittest.TestCase):
             result = unreal_cloud.main()
         api.assert_not_called()
         self.assertIn("graphics-report", result["graphics_check"]["offline"])
+        probe = result["vast"]["public_probe"]
+        self.assertEqual((probe["tested_hosts"], probe["verified_hosts"], probe["native_draws"]), (2, 1, 2))
+        self.assertFalse(probe["editor_verified"])
+        self.assertEqual(result["supported"], ["local", "runpod-secure"])
         for name in ("salad","vast"):
             self.assertFalse(result[name]["eligible"])
             self.assertTrue(result[name]["catalogue"]["ok"])

@@ -26,7 +26,7 @@ A successful exit requires the RTX 4090 in the compute and Vulkan reports, a dis
 
 Replay of [archived Salad results](salad-vulkan.md) rejected one complete CPU transcript and nine Vulkan enumeration failures. Another CPU transcript lacked its boot record and could not qualify. The positive test uses the [Secure reference image](runpod-vulkan.md) with synthetic log metadata. No new graphics rental took place.
 
-The report checks consistency of self-reported data. It cannot authenticate a host, qualify a private editor or establish billing limits. Neither marketplace becomes eligible from this check. On Vast the next evidence needed is a [public draw on the actual configuration](vast-cache.md#rights-and-graphics). On Salad change the graphics configuration before spending on another probe.
+The report checks consistency of self-reported data. It cannot authenticate a host, qualify a private editor or establish billing limits. Neither marketplace becomes eligible from this check. The [corrected Vast draw](vast-vulkan.md) passed on one machine. Repeat the same configuration on another before advancing. On Salad change the graphics configuration before spending on another probe.
 
 ## Datacenter window recheck
 

@@ -199,6 +199,12 @@ def graphics_report(path):
     matches = [i for i in adapters if rows[i]["adapter"] == device and rows[i].get("vendor") == 0x10DE
                and rows[i].get("kind") == "DiscreteGPU"]
     if len(matches) != 1:
+        errors = summary.get("errors")
+        if isinstance(errors, list) and any(isinstance(line, str) and "libXext.so.6: cannot open" in line
+                                            for line in errors):
+            return dict(result, reason="Vulkan loader missing libXext.so.6. Check Debian libxext6")
+        if any(row.get("nvidia_glx") is False for row in rows):
+            return dict(result, reason="Cannot load NVIDIA GLX. Check driver mounts and library dependencies")
         return dict(result, reason="Expected one discrete NVIDIA RTX 4090 Vulkan adapter")
     if (not result["compute_visible"] or not isinstance(summary.get("devices"), list)
             or device not in summary["devices"] or rows.index(summary) >= matches[0]):

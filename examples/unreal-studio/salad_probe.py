@@ -51,11 +51,14 @@ def diagnose():
              dzn=lib("libvulkan_dzn.so"), version=run("pacman","-Q","vulkan-dzn")[1].strip())
     for step, cmd in [] if translated else [
         ("index", ["apt-get","update","-qq"]),
-        ("loader", ["apt-get","install","-y","--no-install-recommends","libegl1","libvulkan1","vulkan-tools","mesa-vulkan-drivers"]),
+        ("loader", ["apt-get","install","-y","--no-install-recommends","libegl1","libxext6",
+                    "libvulkan1","vulkan-tools","mesa-vulkan-drivers"]),
     ]:
         if run(*cmd)[0]:
             emit(failure=step)
             return
+    if not translated:
+        emit(xext=lib("libXext.so.6"), egl=lib("libEGL.so.1"), nvidia_glx=lib("libGLX_nvidia.so.0"))
     code, out = run("vulkaninfo","--summary")
     emit(vulkaninfo=code, errors=[s[:160] for s in out.splitlines() if "ERROR" in s][:3], devices=re.findall(r"deviceName\s*=\s*([^\n]+)", out)[:8],
          icds=sorted(os.path.basename(p) for d in ("/usr/share","/etc","/usr/local/share")

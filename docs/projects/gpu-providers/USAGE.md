@@ -13,7 +13,7 @@ uv run tools/unreal_cloud.py providers
 * For a public Cycles film, confirm permission for every packed file and that frames can be drawn in any order. Add `--public --independent` to include Salad in recommendations. The comparison uses four CPUs, 16 GiB, available high priority 4090s and remaining replica quota. High priority completed the recovery trial. Direct Salad starts still default to medium. Preserve the suggested priority and worker count when quoting.
 * Keep the original command and replace only provider options using `recommendation.replace_provider_options`. Preview again without `--rent`. The ranking compares the slow GPU cost estimate for each proposed configuration, then duration. It excludes transfers, retries, local work and final assembly. It cannot predict queue delay, guarantee placement or set a bill ceiling. A null result means no recommended rental. Report the reasons and consider local work. Never raise the budget or change an explicit provider silently.
 * For a Vast request use `--provider vast` or `--cloud vast` without a plan for a catalogue preview. Compare the raw sample with the Blender hardware screen and the 15 minute scenario. The screen does not certify a complete film or an Unreal host. The standard command cannot rent Vast.
-* For Unreal, check both reasons even when stock is available. If the person wants an editor lease, quote a qualified Secure site separately. Keep Unreal binaries and private scenes off marketplace machines.
+* For Unreal, check both reasons even when stock is available. The [Vast graphics result](../../unreal/discoveries/vast-vulkan.md) covers a public triangle on one machine. If the person wants an editor lease, quote a qualified Secure site separately. Keep Unreal binaries and private scenes off marketplace machines.
 
 The comparison grants no spending permission. For a live start use the explicitly approved provider and original scope. Automatic rental still requires a reviewed saved plan and digest.
 
@@ -102,7 +102,7 @@ Use a new output directory. Verified frames appear under `scratch/collected/fram
 
 ## Supervised cancellation drill
 
-Use only with separate spending approval for each attempt, public data and the [supervised cleanup procedure](#supervised-vast-cycles-trial). The public example below previews a planned interruption. Set project funds separately to cover both attempts before preparing the original job. A copied job does not replenish the budget. The first live drill timed out before the cancellation point. See the [failure record](HANDOFF.md#first-live-cancellation-drill).
+Use only with separate spending approval for each attempt, public data and the [supervised cleanup procedure](#supervised-vast-cycles-trial). The public example below previews a planned interruption. Set project funds separately to cover both attempts before preparing the original job. A copied job does not replenish the budget. The [first attempt timed out](HANDOFF.md#first-live-cancellation-drill). A [revised live drill](HANDOFF.md#live-cancellation-and-distinct-replacement) delivered four frames before cancellation and eight more on a separate host.
 
 ```sh
 uv run tools/blender_render.py batch vast scratch/seq-job/job.json --run scratch/first-run \

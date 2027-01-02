@@ -9,11 +9,11 @@ Given a job, the toolkit shows which providers qualify, what each would cost thr
 | Workload | First route to evaluate | Evidence still needed |
 |---|---|---|
 | Finished public Cycles film with independent frames | Compare Salad with local and RunPod. Prefer Salad when it meets the deadline and wins on expected total cost | [Five workers completed 540 frames twice](../../cloud-render.md). Verify recovery under the current command |
-| Short public Cycles range | [Supervised Vast sequence](USAGE.md#short-vast-sequences) after timing an equivalent sample | [Twelve live frames passed](HANDOFF.md#live-short-sequence). Verify cancellation and replacement on a different host |
+| Short public Cycles range | [Supervised Vast sequence](USAGE.md#short-vast-sequences) after timing an equivalent sample | [Twelve live frames passed](HANDOFF.md#live-short-sequence). [Cancellation and replacement passed](HANDOFF.md#live-cancellation-and-distinct-replacement). Repeat an identical full range on another host before promotion |
 | Private Blender scene | Local or approved RunPod Secure | Keep private assets off marketplace workers |
 | EEVEE | Local or RunPod | Test Vast hardware graphics and an actual EEVEE frame. The current Salad path falls back to CPU |
 | Repeated Blender edits | Local or RunPod session | Test a warm Vast session with a public scene, several edits and reconnect |
-| Unreal | Local or RunPod Secure | Test Vast expiry, graphics, hosting rights and a private editor separately. Revisit Salad only with new graphics evidence |
+| Unreal | Local or RunPod Secure | [One Vast hardware draw test passed](../../unreal/discoveries/vast-vulkan.md). Repeat on a second machine and check expiry, hosting rights and a private editor separately. Revisit Salad only with new graphics evidence |
 
 A Blender compute pass says nothing about Unreal graphics. A benchmark harness cannot qualify a different launch command. A supervised pass covers only the specific workload, provider class, image and command tested.
 

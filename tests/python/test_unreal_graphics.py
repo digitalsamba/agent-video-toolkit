@@ -44,6 +44,18 @@ class Graphics(unittest.TestCase):
         self.assertFalse(result["graphics_verified"])
         self.assertIn("vulkaninfo", result["reason"])
 
+    def test_vast_driver_present_but_loader_missing_xext(self):
+        self.rows[2].update(devices=["llvmpipe"], icds=["nvidia_icd.json"],
+                            errors=["ERROR: libXext.so.6: cannot open shared object file"])
+        self.rows[3].update(backend="OpenGL", kind="Unknown")
+        result = self.check(self.rows)
+        self.assertTrue(result["compute_visible"])
+        self.assertFalse(result["graphics_verified"])
+        self.assertIn("libxext6", result["reason"])
+        self.rows[2].update(errors=[])
+        self.rows.insert(2, dict(xext=True, egl=True, nvidia_glx=False))
+        self.assertIn("NVIDIA GLX", self.check(self.rows)["reason"])
+
     def test_require_matching_native_draws(self):
         for index, changes in [(1, dict(smi="other")), (2, dict(devices=["llvmpipe"])),
                                (3, dict(kind="CPU")), (3, dict(vendor=65541)), (4, dict(hardware=False)),
@@ -106,6 +118,8 @@ class PublicPlan(unittest.TestCase):
         self.assertEqual(request["args"][:6], ["timeout", "-k", "5", "240", "python", "-c"])
         source = zlib.decompress(base64.b64decode("".join(request["args"][7:]), validate=True))
         compile(source, "<vast-public-probe>", "exec")
+        self.assertIn(b'"libxext6"', source)
+        self.assertIn(b'lib("libGLX_nvidia.so.0")', source)
         self.assertIn(b"for n in range(2)", source)
         self.assertIn(b"def draw(adapter):", source)
         self.assertNotIn(b"VAST_API_KEY", source)

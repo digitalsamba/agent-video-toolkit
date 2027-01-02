@@ -6,7 +6,7 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 Start with [the live comparison](USAGE.md#compare-live-catalogues). For public independent Cycles frames check high priority Salad stock and the Vast trial screen. Use [the latest routing checks](#agent-routing-and-frame-recovery) before assuming a provider can accept work.
 
-S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast retry](#supervised-vast-retry) returned three checked frames. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep ordinary Vast starts disabled. The separate [supervised Cycles trial](USAGE.md#supervised-vast-cycles-trial) needs its own approval.
+S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast sequence](#live-short-sequence) and [live replacement drill](#live-cancellation-and-distinct-replacement) delivered twelve checked frames each. Keep using the separate supervised command. The first [public Vulkan probe](../../unreal/discoveries/vast-vulkan.md) fell back to CPU. The corrected probe passed on a different host. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before enabling general launches. Keep ordinary Vast starts disabled. The separate [supervised Cycles trial](USAGE.md#supervised-vast-cycles-trial) needs its own approval.
 
 | State | Work | Evidence |
 |---|---|---|
@@ -19,8 +19,9 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
 | Warm, email and [controller loss](#independent-scheduled-recovery-on-2-january-2027) drills passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | [Lost reply drill](#lost-creation-reply-on-2-january-2027) passed with two databases. [Tagged lookup](#live-request-tag-verification) matched one real receipt. Off-host deletion, storage and expiry remain open |
 | Supervised benchmark passed | V1 | Standard launches remain blocked pending independent expiry and storage evidence |
-| First supervised run passed | V2 | [Three checked Cycles frames](#live-supervised-cycles-command) through the reusable command. No general film promotion |
-| Preparation only | V3, U1, U2 | Historical holds remain in place |
+| Supervised handoff passed | V2 | [Four frames before cancellation and eight on a replacement host](#live-cancellation-and-distinct-replacement). No general film promotion |
+| One hardware pass | U1 | [Vast returned two matching native draws](../../unreal/discoveries/vast-vulkan.md). Repeat the corrected configuration on a different host. Keep both marketplaces out of editor selection |
+| Preparation only | V3, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
 ## Repeat after each change
@@ -39,7 +40,7 @@ From the repository root with dependencies installed, run the following. Extend 
 export UV_CACHE_DIR=scratch/uv-cache
 PYTHONPATH=tests/python uv run --offline --frozen python -m unittest \
   test_vast_receipts test_vast_exposure test_blender_market test_blender_vast test_blender_preflight test_blender_submit test_cloud_render \
-  test_unreal_cloud test_unreal_salad test_unreal_recovery \
+  test_unreal test_unreal_cloud test_unreal_salad test_unreal_graphics test_unreal_recovery \
   test_blender_budget test_blender_audit test_blender_durable_recovery test_blender_recovery_host \
   test_gpu_plan test_gpu_routing test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
   test_blender_release test_blender_session test_unreal_dialogue_cloud test_unreal_pair \
@@ -304,3 +305,29 @@ At 05:01 UTC the expiry sweep verified all 24 temporary reply and output keys ab
 The earlier command could leave a consumed trial marked RENDERING with pending frames after verified worker closure. New code ends the job as FAILED when the sole non-retryable worker has a receipt and has closed. Uncertain creations still require reconciliation. A regression test covers the timeout. The drill now narrows the reported memory range to 24,000 through 25,000 MB and allows explicit exclusion of a failed listing, machine and host. The original rental reported 23,028 MB. This is a conservative matching choice and does not establish a cause.
 
 At 05:24 UTC the expiry sweep verified the one temporary reply slot absent. The two cached public inputs matched earlier manifests and there were no other project objects. The final inventory checks returned empty results and the provisional charge was USD 0.034 with no transfer or disk charge shown. After confirming closure, the new failure handler closed the local job as FAILED. Only one frame was attempted. The eleven unstarted frames remain undelivered. The regression suite ran 539 tests with one live editor test skipped.
+
+## Live cancellation and distinct replacement
+
+2 January 2027, revision `a658433e`. After the [first timeout](#first-live-cancellation-drill), a revised USD 0.83 plan covered the failed attempt and two more supervised rentals. The new requests excluded the failed listing, machine and host. One quote disappeared before reservation. It produced no upload or create. A fresh quote within the revised authority succeeded.
+
+| Attempt | USD per hour | USD held | Accepted frames | Time to worker closure |
+| --- | ---: | ---: | --- | ---: |
+| Initial timeout | 0.511111 | 0.227041 | None | 262 s |
+| Intentional cancellation | 0.432222 | 0.267365 | 49 through 52 | 123.5 s |
+| Distinct replacement | 0.446667 | 0.268667 | 53 through 60 | 204.3 s |
+
+The total hold was USD 0.763073. The first successful worker cancelled at 72.3 seconds after exactly four attempts and before a fifth lease. Both inventory views were empty and the audit history confirmed the deletion before the next start. The next worker used a different listing, host and machine. A separate account key matched each placement to its receipt. Both were RTX 4090s reporting 24,564 MiB. Drivers were 595.91.07 and 620.73.04 respectively.
+
+The [collector](USAGE.md#recover-completed-public-frames) produced the eight-frame job. Measured from the first worker closing, the first replacement frame arrived after 116.91 seconds and the last after 199.65 seconds, within the 600 second target. The two journals yielded exactly twelve unique frames with no gaps. The largest channel mean absolute error against the single-worker Salad run was 0.05538 on the 8-bit scale. All passed the 16 pixel tile threshold. The combined silent H.264 preview contained 12 frames at 1920 by 1080 and 24 fps.
+
+This covers a deliberate stop and a separately authorised handoff. The second machine completed only the missing suffix. Automatic retries, a full movie and unattended operation remain outside this test.
+
+## Graphics and cleanup closeout
+
+2 January 2027 at 05:59 UTC. The [first public Vulkan attempt and the corrected probe](../../unreal/discoveries/vast-vulkan.md) ran under separate explicit approval from the Blender work. The corrected configuration returned two native matching draws on one host. The next graphics qualification step is a repeat of that exact configuration on another machine under new authority. Neither editor placement nor another launch is authorised by these results.
+
+The final audit matched five distinct creation receipts with deletion records. Both account inventories were empty. Expiry checks verified 27 temporary slots absent across all five runs. The public Blender cache contained two previously identified scene inputs. The separate graphics prefix was empty.
+
+The three Blender attempts showed USD 0.034, 0.010 and 0.026. The successful Vulkan rental showed USD 0.014. The first Vulkan charge was still missing. The USD 0.084 posted subtotal excludes that missing charge and is provisional. Neither reservation amount is a settled bill.
+
+Opus reviewed the drill, return transport, graphics checks and limits of the findings. The regression suite ran 540 tests with 539 passes and one skip for a live disposable editor. The focused routing and graphics checks passed after the host counts were added. The live catalogue command kept both marketplaces ineligible for editor starts.

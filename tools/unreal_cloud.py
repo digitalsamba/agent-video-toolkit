@@ -1334,8 +1334,11 @@ def main():
                                reason="Hardware Vulkan failed. Require two accelerated draws on a changed configuration",
                                evidence="docs/unreal/discoveries/salad-vulkan.md"),
                     vast=dict(catalogue=catalogue("vast", live=True), eligible=False,
-                              reason="No verified Vulkan draw, private editor placement or bounded lease",
-                              evidence="docs/unreal/discoveries/vast-cache.md"))
+                              public_probe=dict(tested_hosts=2, verified_hosts=1, native_draws=2, editor_verified=False,
+                                                initial_result="CPU fallback before libxext6 was added",
+                                                tested_utc="2027-01-02", driver="570.158.01"),
+                              reason="Vulkan passed on one host. Repeat on another host and verify private placement and lease limits",
+                              evidence="docs/unreal/discoveries/vast-vulkan.md"))
     if args.op in ("start", "quote"):
         check_flags(args, args.op == "start")
         if args.op == "quote" and args.gpu_plan:
