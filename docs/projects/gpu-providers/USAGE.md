@@ -19,7 +19,7 @@ The comparison grants no spending permission. For a live start use the explicitl
 
 ## Supervised Vast Cycles trial
 
-Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. It does not qualify Unreal, EEVEE, a full film or unattended operation.
+The [first live command run](HANDOFF.md#live-supervised-cycles-command) returned all three example frames and agreed with Salad. Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. It does not qualify Unreal, EEVEE, a full film or unattended operation.
 
 Use one checkout and one controller for the account. Configure the two distinct Vast keys in the [private marketplace configuration](../cloud-rendering/OPERATIONS.md) and private R2 staging. Disable automatic top-up, check available credit and settle any open rental before starting. The owner must allow strangers to read every bundled file. Keep the provider console open for manual cleanup. Do not copy private preview files into chat.
 

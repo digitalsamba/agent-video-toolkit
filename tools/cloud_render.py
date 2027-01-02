@@ -156,8 +156,15 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
                   recommendation=None, estimates="GPU time including startup. Transfer and retries are extra")
     vast = check("vast", live=True)
     result["vast"] = dict(catalogue=vast, eligible=False,
-                          reason="Supervised Cycles probe only. No qualified film launcher or graphics route",
-                          evidence="docs/projects/gpu-providers/HANDOFF.md#supervised-vast-retry")
+                          reason="Vast supports a separate supervised trial for one to three public Cycles frames only",
+                          evidence="docs/projects/gpu-providers/HANDOFF.md#live-supervised-cycles-command")
+    if (info["engine"] == "cycles" and public and independent and 1 <= frames <= 3
+            and machines in (None, 1) and vast["ok"]):
+        result["vast"]["trial"] = dict(
+            guide="docs/projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial",
+            preview="uv run tools/blender_render.py batch vast JOB --run DIR",
+            requires="Prepare the exact remaining frames as a new job. Review the separate quote. No hard bill limit.",
+        )
     if provider == "vast":
         return result
 

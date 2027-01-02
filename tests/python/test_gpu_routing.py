@@ -50,6 +50,21 @@ class Routing(unittest.TestCase):
                     film.draw(None, None, provider=name, rent=name=="auto", budget=1, gpu_plan="unused")
             pack.assert_not_called()
 
+    def test_vast_trial_is_a_separate_preview(self):
+        def preview(**kwargs):
+            return self.preview(provider="vast", info=dict(last=kwargs.pop("frames", 3),
+                                                            engine=kwargs.pop("engine", "cycles")), **kwargs)
+        doc = preview()
+        self.assertIsNone(doc["recommendation"])
+        self.assertFalse(doc["vast"]["eligible"])
+        self.assertIn("batch vast", doc["vast"]["trial"]["preview"])
+        self.assertNotIn("--approve-start", doc["vast"]["trial"]["preview"])
+        for args in (dict(public=False), dict(independent=False), dict(engine="eevee"),
+                     dict(frames=4), dict(machines=2)):
+            self.assertNotIn("trial", preview(**args)["vast"])
+        self.check.side_effect = lambda *a, **kw: dict(ok=False)
+        self.assertNotIn("trial", preview()["vast"])
+
     def test_no_fallback_or_start(self):
         self.assertIsNone(self.preview(provider="vast")["recommendation"])
         self.check.assert_called_once_with("vast", live=True)

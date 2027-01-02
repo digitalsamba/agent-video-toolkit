@@ -19,7 +19,8 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
 | Warm, email and [controller loss](#independent-scheduled-recovery-on-2-january-2027) drills passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | [Lost reply drill](#lost-creation-reply-on-2-january-2027) passed with two databases. [Tagged lookup](#live-request-tag-verification) matched one real receipt. Off-host deletion, storage and expiry remain open |
 | Supervised benchmark passed | V1 | Standard launches remain blocked pending independent expiry and storage evidence |
-| Preparation only | V2, V3, U1, U2 | Historical holds remain in place |
+| First supervised run passed | V2 | [Three checked Cycles frames](#live-supervised-cycles-command) through the reusable command. No general film promotion |
+| Preparation only | V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
 ## Repeat after each change
@@ -250,10 +251,22 @@ Opus raised concerns about frame independence, preserving command settings and d
 
 ### Reusable supervised Vast trial
 
-2 January 2027, following `a0904087`. The [trial command](USAGE.md#supervised-vast-cycles-trial) separates a single supervised public Cycles attempt from general film and batch starts. This uses the marketplace channel, validated frame store, local journal and watchdog. The original paid experiment used a different bootstrap. The new path has no live rendering result yet.
+2 January 2027, following `a0904087`. The [trial command](USAGE.md#supervised-vast-cycles-trial) separates a single supervised public Cycles attempt from general film and batch starts. This uses the marketplace channel, validated frame store, local journal and watchdog. The original paid experiment used a different bootstrap. The first [live command result](#live-supervised-cycles-command) follows below.
 
 Packaging the earlier Disk Panic film blend without the original shot settings failed local camera and settings validation on frame 49. Preparing the public spec directly with the new example configuration passed all three frame checks. The live preview verified the two account views and found a USD 0.444444 per hour offer. One refresh found no affordable match. A later preview under the USD 0.30 plan gave a USD 0.227041 reservation. This is a changing catalogue sample. No upload or rental occurred.
 
 Opus identified races between run directories, uncertain receipts and final inventory checks. A checkout lock now covers trial admission through cleanup. A separate per-job marker blocks a second attempt from another directory. Check for an occupied account before committing the submission marker. A lost Vast reply retains the hold and requires manual review. Neither controller nor watchdog may delete based on a label alone. Use one checkout and resolve every attempt before starting a new job. The independent subprocess test also passed with the dispatch lock held.
 
-All 480 regression tests passed. The supervised command completed against simulated provider and storage services, exported numbered PNGs, refused changed approvals and retained an unresolved creation. The final Opus review reported no blocking code findings. The next verification is one separately approved supervised trial, visual review, expiry sweep and charge reconciliation. Keep general Vast starts and unattended operation disabled.
+All 480 regression tests passed. The supervised command completed against simulated provider and storage services, exported numbered PNGs, refused changed approvals and retained an unresolved creation. The final Opus review reported no blocking code findings. The following trial used a separate approval. Keep general Vast starts and unattended operation disabled.
+
+### Live supervised Cycles command
+
+2 January 2027, revision `b81f583e`. One extra supervised [Vast trial](USAGE.md#supervised-vast-cycles-trial) was authorised for the public Disk Panic spec. The live preview and dispatch matched the same listing. The request reserved USD 0.227041 against a USD 0.30 plan, with a USD 0.90 hourly ceiling and 600 second controller deadline. The live rate was USD 0.444444 per hour.
+
+At 04:23 UTC the controller recorded one reservation, one submitted create and a receipt. The first frame completed about 73 seconds after reservation and all three were back after about 100 seconds. The command finished in 152.6 seconds including teardown. The journal closed with zero active workers. Both account views returned empty inventories. The recovery audit matched the request tag, contract and later deletion. No replacement was requested.
+
+The three exported 1920 by 1080 PNGs passed file and digest checks. Against the previous single-worker high priority Salad render, the largest channel mean absolute errors on an 8-bit scale were 0.0553 for frame 49, 0.0539 for 181 and 0.0541 for 334. All met the S1 image thresholds including the 16 pixel tile check. Visual inspection showed the expected desk, face and side views. This comparison checks image agreement. It cannot establish relative throughput across different scenes or full films.
+
+The film comparison now points agents to the separate preview for one to three public independent Cycles frames on a single worker. It never sets Vast eligible for ordinary film starts. Opus reviewed this distinction. A second host, cancellation and replacement recovery remain unverified for this command. No graphics, editor or unattended approval follows from this run.
+
+At 04:36 UTC the expiry sweep confirmed all six revoked reply and output keys absent. No temporary objects remained under the project prefix. The private R2 cache retained one public scene input. Both Vast inventories remained empty. Posted GPU charges rose from USD 0.014 to USD 0.019 and then USD 0.031, with zero disk and transfer charges shown. Treat this as provisional until settlement. The controller reservation remains recorded. The regression suite passed 481 tests.
