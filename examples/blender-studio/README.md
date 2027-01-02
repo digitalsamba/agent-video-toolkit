@@ -258,3 +258,33 @@ uv run examples/blender-studio/eevee_probe.py --verify "$k/eevee.log" --challeng
 ```
 
 Only the expected RTX 4090 renderer, NVIDIA vendor and OpenGL or Vulkan backend can pass. A Metal control can return two correct draws and still exit 2 at verification. Software rendering should stop at the first device check. Verify the actual host, placement and deletion separately. This diagnostic tests simple emissive geometry. It provides no production evidence for textured scenes, lighting or animation throughput.
+
+## Compare a textured EEVEE animation
+
+Prepare the [public kitchen blend](#measure-a-harder-cycles-sequence) once. Use that exact file for every comparison and record its SHA256. The [animation checker](eevee_kitchen.py) uses the film worker to render frames 430 through 455 at 960 by 540 with 16 EEVEE samples. It expects two linked packed image textures, eight lights with shadows enabled and a cut at 443. Use a fresh directory for each run. Keep the 26 images, logs and challenges private.
+
+Create a local reference on Metal. The scene must be the trusted public kitchen example. The command needs Blender 5.3.0 on PATH.
+
+```bash
+job=scratch/kitchen-qualification/job
+trial=$(mktemp -d)
+challenge=$(uv run python -c 'import secrets; print(secrets.token_hex(16))')
+uv run examples/blender-studio/eevee_kitchen.py --scene "$job/scene.blend" \
+  --challenge "$challenge" > "$trial/command.json"
+uv run python -c 'import json,subprocess,sys; subprocess.run(json.load(open(sys.argv[1])),check=True)' \
+  "$trial/command.json" > "$trial/metal.log"
+uv run examples/blender-studio/eevee_kitchen.py --verify "$trial/metal.log" \
+  --challenge "$challenge" --out "$trial/metal"
+```
+
+Check the pictures and save the returned fingerprint before comparing a remote transcript. The reference reports `graphics_verified=false` because it is a Metal control. A remote attempt needs separate spending and public transfer authority. Use a different challenge, the same saved blend and the same Blender build. This helper has no provider client and cannot start a rental.
+
+```bash
+uv run examples/blender-studio/eevee_kitchen.py --verify "$REMOTE_LOG" \
+  --challenge "$REMOTE_CHALLENGE" --out "$trial/remote" \
+  --reference "$trial/metal" "$METAL_FINGERPRINT"
+```
+
+For a second host add another `--reference "$trial/remote" "$FIRST_FINGERPRINT"` and use a new output directory. The checker requires a reported NVIDIA GeForce RTX 4090, NVIDIA vendor and OpenGL or Vulkan. Check the actual host, machine, dispatch receipt and deletion independently. Image checks cannot authenticate an untrusted host.
+
+Every frame must have the right number and digest. The maximum absolute channel mean is 1 on an 8-bit scale and the maximum rounded mean over each 16 pixel tile is 24. Each pose must be closer in mean RGB absolute difference to the corresponding reference than to either adjacent reference. All 26 poses must differ in this specific animation. See the [control results](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-controls).
