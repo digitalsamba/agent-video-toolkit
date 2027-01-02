@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Social cut-downs: reframe a finished 16:9 video for Shorts, Reels, TikTok and feeds.
+"""Social cut-downs: trim, caption or reframe a finished video for social feeds.
 
 Takes any MP4 (a Remotion render, a NotebookLM export, a redub) and writes a
-vertical (9:16), square (1:1) or portrait (4:5) copy, optionally cut down to
+landscape (16:9), vertical (9:16), square (1:1) or portrait (4:5) copy, optionally cut down to
 one or more time ranges. FFmpeg renders every mode; optional OpenCV tracks subjects locally. No API keys or project needed.
 
 Reframe modes:
@@ -67,6 +67,7 @@ from pathlib import Path
 from win_encoding import ensure_utf8_output
 
 FORMATS = {
+    "16:9": (1920, 1080),
     "9:16": (1080, 1920),
     "1:1": (1080, 1080),
     "4:5": (1080, 1350),
@@ -331,6 +332,8 @@ def reframe_filter(src: Source, width: int, height: int, mode: str,
     if (cw, ch) != (fw, fh):
         fg += f",crop={cw}:{ch}:{focus_x(fw - cw, focus, path, length)}:{(fh - ch) // 2}"
 
+    if (width, height) == FORMATS["16:9"] and (cw, ch) == (width, height):
+        return f"[in]{fg},setsar=1[out]"
     if mode == "pad":
         return (f"[in]{fg},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={pad_color},"
                 f"setsar=1[out]")
@@ -456,10 +459,11 @@ def output_path(args, fmt: str, multiple: bool) -> Path:
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Reframe a 16:9 video to 9:16 / 1:1 / 4:5 for social, optionally cut down",
+        description="Trim, caption or reframe video for social feeds (16:9, 9:16, 1:1 or 4:5)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  uv run tools/cutdown.py --input talk.mp4 -f 16:9 --segment 2:04-2:47 --subtitles talk.srt --logo mark.png
   uv run tools/cutdown.py --input out/video.mp4 --platform shorts
   uv run tools/cutdown.py --input out/video.mp4 --format 9:16 --format 1:1 --start 1:05 --end 1:50
   uv run tools/cutdown.py --input out/video.mp4 --mode crop --segment 0:04-0:11 --segment 0:42-0:58@0.25
@@ -477,7 +481,7 @@ Platforms (default format, short-form length limit):
                         help="Output file (single format only; default <input>-9x16.mp4 beside the input)")
     parser.add_argument("--output-dir", help="Directory for auto-named outputs (default: the input's)")
     parser.add_argument("--format", "-f", action="append", choices=sorted(FORMATS),
-                        help="Output aspect ratio; repeat for several (default 9:16, or the platform's)")
+                        help="Output aspect ratio (16:9 gives 1920x1080). Repeat for several. Default 9:16 or the platform default.")
     parser.add_argument("--platform", choices=sorted(PLATFORMS),
                         help="Sets the default format and warns past the platform's short-form limit")
     parser.add_argument("--mode", choices=("blur", "crop", "pad", "track"), default="blur",
@@ -663,6 +667,11 @@ def main(argv=None) -> int:
             return 1
 
     warnings: list[str] = []
+    if "16:9" in args.format:
+        width, height = FORMATS["16:9"]
+        fit = min if args.mode in ("blur", "pad") else max
+        if fit(width / src.width, height / src.height) * args.zoom > 1:
+            warnings.append(f"16:9 enlarges the {src.width}x{src.height} source for {width}x{height} output")
     if src.width < src.height:
         warnings.append(f"source is already portrait ({src.width}x{src.height})")
     if args.logo and args.logo_height + 2 * args.logo_inset > min(FORMATS[f][1] for f in args.format):

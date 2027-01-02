@@ -2,9 +2,15 @@
 
 Social cut-downs, transcript highlights, redubbing and NotebookLM branding. Run every tool from the toolkit root with `uv run`. Each tool also has `--help`, and the registry lists its options.
 
-## Social Cut-downs (16:9 → 9:16 / 1:1 / 4:5)
+## Social cut-downs
+
+Use `--format 16:9` to cut a landscape talk, burn in subtitles and add a corner mark.
+The output is always 1920×1080. At default zoom a 16:9 source fills the frame without
+a blurred background. The command warns when enlarging the picture. For other source
+shapes, choose how to fit them with `--mode`.
 
 ```bash
+uv run tools/cutdown.py -i talk.mp4 -f 16:9 --segment 2:04-2:47 --subtitles talk.srt --logo mark.png
 uv run tools/cutdown.py --input out/video.mp4 --platform shorts                 # whole video, 9:16
 uv run tools/cutdown.py --input out/video.mp4 -f 9:16 -f 1:1 --start 1:05 --end 1:50
 uv run tools/cutdown.py --input out/video.mp4 --segment 1:05-1:50 --subtitles out/video.srt   # burned in
