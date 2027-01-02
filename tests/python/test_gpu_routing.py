@@ -143,6 +143,10 @@ class Routing(unittest.TestCase):
             result = unreal_cloud.main()
         api.assert_not_called()
         self.assertIn("graphics-report", result["graphics_check"]["offline"])
+        salad = result["salad"]["latest_probe"]
+        self.assertEqual(salad["outcome"], "allocation_timeout")
+        self.assertFalse(salad["running_observed"])
+        self.assertFalse(salad["graphics_verified"])
         probe = result["vast"]["public_probe"]
         self.assertEqual((probe["tested_hosts"], probe["verified_hosts"], probe["native_draws"]), (3, 2, 4))
         self.assertEqual(probe["verified_drivers"], ["570.158.01", "595.99.02"])

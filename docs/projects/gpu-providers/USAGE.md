@@ -11,7 +11,7 @@ uv run tools/unreal_cloud.py providers
 
 For Blender, check `salad.high_priority_workers` for the smaller of stock, remaining quota and the ten-worker film limit. Check `vast.blender_screen` for the hardware sample. The local R2 client and distinct recovery key checks cannot establish access to a bucket or a shared Vast account. Inspect each catalogue's `ok`, `missing` and `error` fields separately. Credentials stay local. Report the missing setting names only.
 
-For Unreal, read the eligibility reasons separately from the live stock. Follow `secure.quote` only if Secure is in scope. Use the [blank editor check](../../../examples/unreal-studio/README.md#check-a-fresh-blank-editor) after an approved blank launch. Keep private projects off both marketplaces.
+For Unreal, read the eligibility reasons separately from the live stock. Check `salad.latest_probe` for the last attempt. Two advertised slots led to [no running replica](../../unreal/discoveries/salad-vulkan.md#live-allocation-timeout) in the January probe. Follow `secure.quote` only if Secure is in scope. Use the [blank editor check](../../../examples/unreal-studio/README.md#check-a-fresh-blank-editor) after an approved blank launch. Keep private projects off both marketplaces.
 
 ## Compare live catalogues
 

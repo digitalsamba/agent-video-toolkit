@@ -1350,7 +1350,10 @@ def main():
                     graphics_check=dict(offline="uv run tools/unreal_benchmark.py graphics-report PROBE_LOG",
                                         guide="docs/unreal/discoveries/provider-preview.md#check-public-graphics-logs"),
                     salad=dict(catalogue=catalogue("salad", live=True), eligible=False,
-                               reason="Hardware Vulkan failed. Require two accelerated draws on a changed configuration",
+                               reason="Earlier hardware Vulkan checks failed. The revised probe timed out awaiting allocation.",
+                               latest_probe=dict(tested_utc="2027-01-02", outcome="allocation_timeout",
+                                                 running_observed=False, graphics_verified=False,
+                                                 evidence="docs/unreal/discoveries/salad-vulkan.md#live-allocation-timeout"),
                                evidence="docs/unreal/discoveries/salad-vulkan.md"),
                     vast=dict(catalogue=catalogue("vast", live=True), eligible=False,
                               editor_window_checks=[
