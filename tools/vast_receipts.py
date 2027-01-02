@@ -120,21 +120,44 @@ def before_dispatch(api, account, launch_key, label, start, end):
     return Intent(account, launch_key, label, start, end, tuple(events), agent)
 
 
-def candidate(api, intent, *, now=time.time):
-    """Return a review candidate only. No state changes, including on an absent receipt."""
-    # A quiet interval reduces races but cannot prove complete provider retention.
-    check(isinstance(intent.user_agent, str) and _AGENT.fullmatch(intent.user_agent)
-          and now() >= intent.end + 60)
-    events = history(api, intent.account)
+def _match_creation(events, intent):
+    check(isinstance(intent.user_agent, str) and _AGENT.fullmatch(intent.user_agent))
     check(len(events) == len(intent.baseline) + 1 and tuple(events[1:]) == intent.baseline)
     event = events[0]
     check(event.created and event.account == intent.account and event.key == intent.launch_key
           and intent.start <= event.at < intent.end
           and event.user_agent == intent.user_agent
           and all(e.contract != event.contract and e.user_agent != intent.user_agent for e in intent.baseline))
+    return event
+
+
+def candidate(api, intent, *, now=time.time):
+    """Return a review candidate only. No state changes, including on an absent receipt."""
+    # A quiet interval reduces races but cannot prove complete provider retention.
+    check(now() >= intent.end + 60)
+    events = history(api, intent.account)
+    event = _match_creation(events, intent)
     expected = [{"id": str(event.contract), "name": intent.label}]
     check(api.audit_inventory() == expected and history(api, intent.account) == events and api.audit_inventory() == expected)
     return event
+
+
+def review_closed_trial(primary, recovery, intent, receipt, *, now=time.time):
+    """Corroborate a single completed tagged trial. Never infer settlement or authorise cleanup."""
+    check(now() >= intent.end + 60)
+    keys = [api.headers.get("Authorization") for api in (primary, recovery)]
+    check(all(isinstance(key, str) and re.fullmatch(r"Bearer \S+", key) for key in keys)
+          and keys[0] != keys[1])
+    events = history(recovery, intent.account)
+    check(events and events == history(primary, intent.account))
+    event = _match_creation(events[1:], intent)
+    deletion = events[0]
+    check(str(event.contract) == receipt and not deletion.created and deletion.contract == event.contract
+          and deletion.seq > event.seq and deletion.at >= event.at)
+    check(recovery.audit_inventory() == primary.audit_inventory() == [])
+    check(history(recovery, intent.account) == events == history(primary, intent.account))
+    return dict(exact_tag=True, matching_receipt=True, later_delete=True, inventories_empty=True,
+                automatic_adoption=False, settlement_verified=False)
 
 
 def summary(events, journal=None):

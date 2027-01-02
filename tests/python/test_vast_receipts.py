@@ -122,6 +122,50 @@ class Receipts(unittest.TestCase):
         with self.assertRaises(vr.CatalogError):
             vr.candidate(self.api, old, now=lambda: 260)
 
+    def test_tagged_closeout_requires_both_views_and_preserves_privacy(self):
+        primary = Mock(headers={"Authorization": "Bearer primary"})
+        self.api.headers = {"Authorization": "Bearer recovery"}
+        deleted = entry(11, api_route="api.instance_DELETE", args={"instance_id": 41}, created_at=210)
+        good = page(deleted, self.tagged)
+        primary._call.return_value = self.api._call.return_value = good
+        primary.audit_inventory.return_value = self.api.audit_inventory.return_value = []
+
+        def review():
+            return vr.review_closed_trial(primary, self.api, self.intent, "41")
+
+        self.assertEqual(review(), dict(exact_tag=True, matching_receipt=True, later_delete=True,
+                                       inventories_empty=True, automatic_adoption=False, settlement_verified=False))
+        with self.assertRaises(vr.CatalogError):
+            vr.review_closed_trial(primary, self.api, self.intent, "41", now=lambda: 259)
+        for changing in (primary, self.api):
+            changing._call.side_effect = [good, page(entry(12), deleted, self.tagged)]
+            with self.assertRaises(vr.CatalogError):
+                review()
+            changing._call.side_effect = None
+        for bad in (page(deleted, entry()), page(self.tagged), page(dict(deleted, created_at=98), self.tagged),
+                    page(dict(deleted, args={"instance_id": 43}), self.tagged),
+                    page(deleted, self.tagged, entry(9))):
+            self.api._call.return_value = bad
+            with self.assertRaises(vr.CatalogError):
+                review()
+            primary._call.return_value = bad
+            with self.assertRaises(vr.CatalogError):
+                review()
+            primary._call.return_value = good
+        self.api._call.return_value = good
+        with self.assertRaises(vr.CatalogError):
+            vr.review_closed_trial(primary, self.api, self.intent, "42")
+        primary.audit_inventory.return_value = [dict(id="41", name=self.label)]
+        with self.assertRaises(vr.CatalogError):
+            review()
+        primary.audit_inventory.return_value = []
+        primary.headers = self.api.headers
+        with self.assertRaises(vr.CatalogError):
+            review()
+        for api in (primary, self.api):
+            api.destroy.assert_not_called()
+            self.assertTrue(all(call.args[0] == "GET" for call in api._call.call_args_list))
+
     def test_summary_excludes_known_ids_and_reports_ambiguity(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "journal.db"
         db = sqlite3.connect(path)
