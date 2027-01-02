@@ -90,3 +90,25 @@ class Graphics(unittest.TestCase):
         self.rows[5].update(sha256=hashlib.sha256(raw).hexdigest(), png=base64.b64encode(raw).decode())
         self.assertIn("different", self.check(self.rows)["reason"])
         self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+
+
+class PublicPlan(unittest.TestCase):
+    def test_vast_payload_is_fixed_and_public(self):
+        import zlib
+        path = Path(__file__).resolve().parents[2] / "examples/unreal-studio/vast_probe.py"
+        plan = json.loads(subprocess.check_output([sys.executable, str(path)]))
+        request = plan["public_probe"]
+        self.assertFalse(plan["provisioning_enabled"])
+        self.assertFalse(plan["graphics_verified"])
+        self.assertFalse(plan["unreal_verified"])
+        self.assertIn("graphics", request["env"])
+        self.assertRegex(request["image"], r"^docker.io/library/python@sha256:[a-f0-9]{64}$")
+        self.assertEqual(request["args"][:6], ["timeout", "-k", "5", "240", "python", "-c"])
+        source = zlib.decompress(base64.b64decode("".join(request["args"][7:]), validate=True))
+        compile(source, "<vast-public-probe>", "exec")
+        self.assertIn(b"for n in range(2)", source)
+        self.assertIn(b"def draw(adapter):", source)
+        self.assertNotIn(b"VAST_API_KEY", source)
+        self.assertNotIn(b"UnrealEditor", source)
+        encoded = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(encoded).hexdigest(), plan["sha256"])

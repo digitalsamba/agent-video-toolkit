@@ -31,3 +31,9 @@ The report checks consistency of self-reported data. It cannot authenticate a ho
 ## Datacenter window recheck
 
 At 04:53 UTC on 2 January 2027 the [read-only 160 GB screen](vast-cache.md#why-a-cheap-offer-failed) sampled nine RTX 4090 offers. The wider search with at least 23,000 MB GPU memory sampled 81 offers. These samples may overlap. The shortest positive windows were approximately 4,961,927 and 122,780 seconds respectively. Neither explicit 900 to 3,600 second query returned a listing. Keep the existing Unreal placement rule. The supervised public Blender exception covers a different workload.
+
+## Public probe preparation
+
+2 January 2027 at 05:13 UTC. The public diagnostic needs no editor cache. Repeating the window search with 30 GB instead of 160 GB found eight verified datacenter 4090 offers and 84 offers in the broader memory class. Neither 900 through 3,600 second query returned a candidate. The shortest positive windows were approximately 4,960,719 and 121,572 seconds respectively.
+
+Run `uv run examples/unreal-studio/vast_probe.py` offline to inspect the proposed 30 GB public payload. It uses the pinned Python image, native Debian Vulkan loader and two offscreen draws from the [Salad diagnostic](salad-vulkan.md). The package requests graphics capability using the Docker flag string specified by the [Vast create API](https://docs.vast.ai/api-reference/instances/create-instance). It does not create an instance, include project assets, install an editor or prove driver compatibility. The 240 second process timeout cannot stop provider billing. Keep the existing independent shutdown requirement unless the owner explicitly approves an exception for the public test. Use the [transcript check](#check-public-graphics-logs) for returned evidence.
