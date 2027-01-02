@@ -24,6 +24,16 @@ off; any other `Captions` prop in that block restyles them (`fontSize`, `bottom`
   while every other line was 100%. The captions still spell the number as the script does, its
   words spread over the time of the digits.
   `--script` must be narration only, markdown headings in it would become caption words.
+- **Chinese and Japanese scripts align character by character.** These scripts put no spaces
+  between words, so whitespace splitting would hand the aligner one giant token per sentence and
+  every comparison would fail (a matching project would report "script and audio disagree" with
+  a handful of matched words). `captions.py` gives each CJK character its own token, the
+  same convention `pacing.py` uses to count words, while Latin and digit runs such as `3D` or
+  `CAD` stay whole words, so a mixed script like 「匯入 3D 規格書」 aligns throughout. If a transcript groups
+  characters, each gets an equal share of the word’s time. The burned
+  `<Captions>` component breaks pages at CJK sentence and phrase marks (。？！，、；：) the same
+  way it breaks at `.!?` and `,;:`, so a Chinese line reads as whole clauses.
+  Supply a script to keep the original spacing in burned captions, SRT and VTT.
 - **Engines:** `scribe` (ElevenLabs, default when `ELEVENLABS_API_KEY` is set) or `whisper`
   (`uv sync --extra whisper`). Both just provide timing when a script is present.
 - **A phrase with no words** (a few seconds of music, a sound effect) gets an empty `.txt`. The

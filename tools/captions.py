@@ -109,6 +109,64 @@ def transcribe_whisper(model, audio: Path, language: str | None) -> list[dict]:
 
 # ─── Script alignment ───────────────────────────────────────
 
+# Chinese and Japanese put no spaces between words, so whitespace splitting hands align() one
+# giant token per sentence and every comparison fails. Each CJK character is its own token,
+# the same convention pacing.py uses to count words; Latin and digit runs stay whole words.
+CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+def word_parts(word: str) -> list[str]:
+    """Keep punctuation with its neighbour, so page breaks survive alignment."""
+    if not CJK_CHAR.search(word):
+        return [word]
+    word = unicodedata.normalize("NFC", word)
+    parts = []
+    prefix = ""
+    for run in re.split(f"({CJK_CHAR.pattern})", word):
+        if not run:
+            continue
+        if not CJK_CHAR.fullmatch(run):
+            closing = "。，、！？；：…)]」』】）》”’"
+            if not norm(run):
+                closing += ",.!?;:"
+            while run and parts and run[0] in closing:
+                parts[-1] += run[0]
+                run = run[1:]
+        if not norm(run):
+            prefix += run
+            continue
+        core = run.rstrip("「『【（《“‘([")
+        parts.append(prefix + core)
+        prefix = run[len(core):]
+    if prefix:
+        if not parts:
+            return [word]
+        parts[-1] += prefix
+    return parts
+
+
+def script_tokens(text: str) -> list[str]:
+    return [part for word in spoken_text(text).split() for part in word_parts(word)]
+
+
+def align_script(text: str, heard: list[dict]) -> tuple[list[dict], float]:
+    """Split grouped transcript words evenly within their recorded time span."""
+    groups = [word_parts(word) for word in spoken_text(text).split()]
+    tokens = [part for group in groups for part in group]
+    if not CJK_CHAR.search(text):
+        return align(tokens, heard)
+    expanded = []
+    for item in heard:
+        parts = word_parts(item["w"])
+        step = (item["e"] - item["s"]) / len(parts)
+        for i, part in enumerate(parts):
+            expanded.append({"w": part, "s": item["s"] + i * step, "e": item["s"] + (i + 1) * step})
+    words, ratio = align(tokens, expanded)
+    for entry, index in zip(words, (i for group in groups for i in range(len(group)))):
+        entry["joined"] = index > 0
+    return words, ratio
+
+
 def align(script_words: list[str], heard: list[dict]) -> tuple[list[dict], float]:
     """Map script words onto heard-word timings; interpolate unmatched runs.
 
@@ -148,7 +206,7 @@ def align(script_words: list[str], heard: list[dict]) -> tuple[list[dict], float
 
 
 def to_remotion(words: list[dict], *, offset_ms: Fraction | int = 0, clip_end_ms: int | None = None) -> list[dict]:
-    """@remotion/captions Caption[]: one token per word, leading space after the first."""
+    """@remotion/captions Caption[]: preserve spacing within scripted words."""
     out = []
     for k, w in enumerate(words):
         start = round(w["s"] * 1000 + offset_ms)
@@ -159,7 +217,7 @@ def to_remotion(words: list[dict], *, offset_ms: Fraction | int = 0, clip_end_ms
         if clip_end_ms is not None:
             end = min(end, clip_end_ms)
         out.append({
-            "text": w["w"] if k == 0 else f" {w['w']}",
+            "text": w["w"] if k == 0 or w.get("joined") else f" {w['w']}",
             "startMs": start,
             "endMs": end,
             "timestampMs": (start + end) // 2,
@@ -205,7 +263,7 @@ def join_captions(clips: list[tuple[list[dict], Fraction]], gap_ms: int) -> list
 
 # ─── Subtitle export ────────────────────────────────────────
 
-SENTENCE_END = re.compile(r'[.?!。！？]["\'”’\)\]]*$')
+SENTENCE_END = re.compile(r'[.?!。！？]["\'”’」』】）》\)\]]*$')
 CUE_PAUSE_MS = 600   # silence that ends a cue in either style
 CUE_GAP_MS = 40      # left free before the next cue when one is stretched toward it
 
@@ -239,6 +297,7 @@ def _bind_rules(language: str | None) -> tuple[frozenset, object]:
 
 def _bad_break(left: str, right: str, bind_words: frozenset, before_noun) -> bool:
     """True when ending a line on `left` splits it from the `right` it belongs to."""
+    left, right = left.strip(), right.strip()
     if left[-1:] in ',;:.!?':   # punctuation already ends the phrase
         return False
     word = left.strip('"\'()[]').lower()
@@ -256,7 +315,7 @@ def _wrap_lines(texts: list[str], max_line: int, max_lines: int,
     break after punctuation settles what is left. One word always fits: nothing can be
     done about a word longer than the line.
     """
-    text = ' '.join(texts)
+    text = ''.join(texts).lstrip()
     if len(text) <= max_line or len(texts) < 2:
         return [text]
     # Each break takes one space with it, so this is the most the lines can hold. Checked
@@ -268,7 +327,7 @@ def _wrap_lines(texts: list[str], max_line: int, max_lines: int,
         for cuts in itertools.combinations(range(1, len(texts)), count - 1):
             lines, bad, after_punctuation, start = [], 0, 0, 0
             for cut in (*cuts, len(texts)):
-                lines.append(' '.join(texts[start:cut]))
+                lines.append(''.join(texts[start:cut]).lstrip())
                 if cut < len(texts):
                     bad += _bad_break(texts[cut - 1], texts[cut], bind_words, before_noun)
                     after_punctuation += texts[cut - 1][-1:] in ',;:'
@@ -294,7 +353,7 @@ def _split_run(words: list[dict], max_line: int, max_lines: int,
     best, best_score = None, None
     for index in range(1, len(words)):
         left, right = texts[:index], texts[index:]
-        if len(' '.join(left)) > budget:
+        if len(''.join(left).lstrip()) > budget:
             break
         if not _wrap_lines(left, max_line, max_lines, bind_words, before_noun):
             continue
@@ -302,7 +361,7 @@ def _split_run(words: list[dict], max_line: int, max_lines: int,
         # A break after punctuation is worth about this many characters of imbalance, so a
         # comma wins a close call but never justifies a 15-against-82 split.
         punctuation = 25 if left[-1][-1:] in ',;:' else 0
-        score = (bad, abs(len(' '.join(left)) - len(' '.join(right))) - punctuation)
+        score = (bad, abs(len(''.join(left).lstrip()) - len(''.join(right).lstrip())) - punctuation)
         if best_score is None or score < best_score:
             best, best_score = index, score
     if best is None:
@@ -392,7 +451,14 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         start = max(start, previous)
         end = max(end, start)
         previous = end
-        validated.append({**word, 'text': ' '.join(word['text'].split()), 'startMs': start, 'endMs': end})
+        # Remotion puts a leading space on a new word. Older Latin caption files
+        # omit it, so only honour a missing separator at a CJK boundary.
+        text = ' '.join(word['text'].split())
+        if validated:
+            adjacent = CJK_CHAR.search(text) or CJK_CHAR.search(validated[-1]['text'])
+            if not adjacent or word['text'][0].isspace():
+                text = ' ' + text
+        validated.append({**word, 'text': text, 'startMs': start, 'endMs': end})
 
     def timestamp(value):
         seconds, millis = divmod(round(value), 1000)
@@ -405,7 +471,7 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         groups = _reading_cues(validated, max_line, max_lines, bind_words, before_noun)
         times = _reading_times(groups, min_duration, hold, max_duration)
         wrapped = [_wrap_lines([word['text'] for word in group], max_line, max_lines, bind_words, before_noun)
-                   or [' '.join(word['text'] for word in group)] for group in groups]
+                   or [''.join(word['text'] for word in group).lstrip()] for group in groups]
     else:
         groups, pending = [], []
         for index, word in enumerate(validated):
@@ -417,7 +483,7 @@ def export_subtitles(words: object, *, format: str = 'srt', max_words: int = 7,
         if pending:
             groups.append(pending)
         times = [[group[0]['startMs'], max(group[0]['startMs'] + 1, group[-1]['endMs'])] for group in groups]
-        wrapped = [[' '.join(word['text'] for word in group)] for group in groups]
+        wrapped = [[''.join(word['text'] for word in group).lstrip()] for group in groups]
 
     blocks = []
     for (start, end), lines in zip(times, wrapped):
@@ -579,7 +645,8 @@ def main(argv=None) -> None:
             script_path = Path(args.script) if args.script else audio.with_suffix(".txt")
             if not script_path.is_file():
                 script_path = None
-        if script_path and not spoken_text(script_path.read_text(encoding="utf-8-sig")).split():
+        script = script_path.read_text(encoding="utf-8-sig") if script_path else ""
+        if script_path and not script_tokens(script):
             # a wordless phrase (music, a sound): its script says there is nothing to caption, and a
             # transcriber would only hear words in the noise
             try:
@@ -616,9 +683,7 @@ def main(argv=None) -> None:
         words = heard
         try:
             if script_path:
-                script_words = spoken_text(script_path.read_text(encoding="utf-8-sig")).split()
-                if script_words:
-                    words, match_ratio = align(script_words, heard)
+                words, match_ratio = align_script(script, heard)
             if args.joined:
                 clips.append((words, durations[index]))
                 paths = {}
