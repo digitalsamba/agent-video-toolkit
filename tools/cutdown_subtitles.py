@@ -10,6 +10,7 @@ leave out.
 from __future__ import annotations
 
 import html
+import math
 import platform
 import re
 from dataclasses import dataclass
@@ -110,7 +111,10 @@ def map_cues(cues: list[Cue], ranges: list[tuple[float, float]]) -> tuple[list[C
         for number, cue in enumerate(cues):
             a, b = max(cue.start, start), min(cue.end, end)
             whole = a == cue.start and b == cue.end
-            if b - a <= 0 or (b - a < SHORTEST_PIECE and not whole):
+            # Subtracting source timestamps can put an exact 300 ms just below the limit.
+            duration = b - a
+            too_short = duration < SHORTEST_PIECE and not math.isclose(duration, SHORTEST_PIECE)
+            if duration <= 0 or (too_short and not whole):
                 continue
             length = cue.end - cue.start
             mapped.append(Cue(a - start + offset, b - start + offset, cue.text,

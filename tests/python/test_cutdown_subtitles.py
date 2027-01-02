@@ -219,6 +219,14 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(cutdown.main([*argv, '--dry-run', '--json']), 0)
         return json.loads(stream.getvalue())
 
+    def test_a_cut_keeps_exactly_300_ms_of_a_cue_but_drops_299_ms(self):
+        for segment, count in [('2.2-3.9', 1), ('2.201-3.9', 0)]:
+            with self.subTest(segment=segment):
+                plan = self.plan(['-i', str(self.video), '--subtitles', str(self.srt), '--segment', segment])
+                subtitles = plan['outputs'][0]['subtitles']
+                self.assertEqual(subtitles['cues'], count)
+                self.assertEqual(subtitles['outside'], 2 - count)
+
     def test_the_plan_counts_the_cues_inside_the_cut(self):
         plan = self.plan(['-i', str(self.video), '--subtitles', str(self.srt), '--segment', '0-3'])
         self.assertEqual(plan['outputs'][0]['subtitles']['cues'], 1)
