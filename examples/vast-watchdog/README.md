@@ -52,6 +52,23 @@ After the drill set `crons = []` in the private configuration and run `wrangler 
 
 At one check per minute, 1,440 invocations per day and a few thousand row operations fit [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) if shared quotas remain available. Measure CPU on the hosted path. Free Workers have 10 ms CPU per invocation. Paid starts at USD 5 per account per month. A missed tick or provider outage can extend spending indefinitely.
 
+## Controller loss after a committed handoff
+
+The [scheduled fixture](loss.mjs) tests whether Cloudflare can finish cleanup after the controller exits. The controller writes an intent with no receipt, checks it, then commits a separate handoff. A trigger creates one synthetic instance in the same transaction as the handoff. The controller can exit at that point. The scheduled Worker reads the handoff, records the schedule time and attaches the receipt in one transaction. It then uses the normal watchdog deadline, identity and absence checks. The Worker accepts only fixture mode and passes no credentials to the watchdog.
+
+**Scope of the proof.** The dispatch transaction models an independent source that already has the provider reply. Vast and D1 cannot share that transaction. If a real creation succeeds and the reply never reaches a durable receiver, the matching label alone cannot authorise deletion. Keep that case open. The drill assumes trusted D1 writers. Database administrators can simulate a scheduled claim. The record distinguishes the normal scheduled path from a direct receipt update and provides timing evidence.
+
+The Node tests kill a separate controller process before dispatch, mid-transaction and after commit. Only the committed case can attach the receipt and finish. The Miniflare test runs the scheduled claim and advances a test clock through deletion and both absence checks. Only the hosted run measures scheduled delivery.
+
+### Run the hosted fixture once
+
+1. Use a fresh Worker name and D1 database on the intended account. In an ignored private configuration set `main = "loss.mjs"`, `MODE = "fixture"`, no public or preview URLs, one D1 binding and no secrets. Start with an empty schedule. Install [schema.sql](schema.sql), [loss-schema.sql](loss-schema.sql) and [loss-schedule.sql](loss-schedule.sql) in order before enabling the one-minute schedule. The last file enforces a scheduled claim and protects the recorded observations. Keep existing databases and historical evidence separate.
+2. Follow the [readiness check](#wait-for-scheduled-checks). Require a fresh pair of on-time observations and an empty slot. Run [loss-intent.sql](loss-intent.sql) once. Verify one pending fixture lease with a null receipt and no fixture or handoff. Immediately execute [loss-dispatch.sql](loss-dispatch.sql) once and exit the controller. An uncertain reply consumes the attempt. Never repeat dispatch.
+3. From a separate observer run only [loss-report.sql](loss-report.sql). It omits identifiers. Require `loss_passed=1`, zero remaining fixtures and the final state `instance_absent`. The two-minute deadline starts at intent. Receipt recovery and the first watching check must occur within 75 seconds of arming. Allow 15 seconds from scheduled time to recovery. The first deletion attempt must be within 75 seconds after the deadline, followed by acknowledgement and two complete empty checks at least 60 seconds apart. A failed inventory resets the absence interval.
+4. An early tick between intent and dispatch can record a pending state. Treat that timing run as inconclusive even if cleanup later succeeds. Missing evidence, identity conflicts and failed checks require review. Once the synthetic fixture is gone and the report is saved, remove the test trigger and verify zero schedules and both URL flags disabled. Keep the consumed slot for inspection.
+
+This fixture has no Healthchecks binding. It tests neither notification delivery nor a real machine, disk, transfer charge or provider deadline.
+
 ## Before any real use
 
 * Require a separate reviewed trial, a provider deadline, disposable disk only, bounded storage and traffic, an independent receipt source, tested alert delivery and a recovery operator. Validate the [Vast API](https://docs.vast.ai/api-reference/instances/destroy-instance) schema and a dedicated least-privilege credential in observe mode first. No credentials in SQL, logs or source.

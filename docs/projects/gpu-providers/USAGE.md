@@ -92,7 +92,9 @@ The monitor requires a running worker with the expected receipt and an acceptabl
 
 ## V1 controller loss rehearsal
 
-See the [Cloudflare watchdog](../../../examples/vast-watchdog/README.md) for a separate synthetic scheduled cleanup drill. It cannot certify provider expiry or settle charges.
+Use the [Cloudflare handoff drill](../../../examples/vast-watchdog/README.md#controller-loss-after-a-committed-handoff) to test scheduled recovery after the controller exits. It uses a synthetic receipt committed independently of the watchdog. It cannot certify provider expiry, prove the identity of an unreceipted instance or settle charges.
+
+For local crash tests and the read-only failure cases run `node --test examples/vast-watchdog/test.mjs` with Node 24. The following Python exercise covers a different case. It models a provider that enforces an expiry even when the laptop never received a creation reply.
 
 ```sh
 uv run --offline --frozen tools/gpu_canary.py --loss-drill scratch/v1-loss.sqlite

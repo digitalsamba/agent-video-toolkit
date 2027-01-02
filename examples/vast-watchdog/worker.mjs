@@ -10,7 +10,9 @@ export function vast(key, send = fetch) {
       method, redirect: 'manual', signal: AbortSignal.timeout(8000),
       headers: { Authorization: 'Bearer ' + key },
     })
-    if (!response.ok) throw Error()
+    if (!response.ok || (method === 'GET' &&
+        (response.status !== 200 || response.headers.has('Link') || response.headers.has('Content-Range'))))
+      throw Error()
     const body = await response.json()
     if (body.success !== true) throw Error()
     return body
@@ -91,7 +93,7 @@ export async function tick(env, now = Math.floor(Date.now()/1000), send = fetch)
     }
     matches = rows.filter(item => item.label === label || item.id === receipt)
   } catch {
-    return save('inventory_error')
+    return save('inventory_error', ',absent=NULL')
   }
   if (receipt === null) return save(matches.length ? 'missing_receipt' : now >= deadline ? 'unresolved' : 'ready')
   if (!matches.length) {

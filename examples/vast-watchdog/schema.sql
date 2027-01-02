@@ -57,7 +57,7 @@ BEGIN
   INSERT INTO first_check VALUES(NEW.slot, NEW.checked, NEW.state);
 END;
 CREATE TRIGGER seed_fixture AFTER INSERT ON lease
-WHEN NEW.mode='fixture'
+WHEN NEW.mode='fixture' AND NEW.receipt IS NOT NULL
 BEGIN
   SELECT CASE WHEN NOT EXISTS (
     SELECT 1 FROM pulse WHERE seen BETWEEN unixepoch()-30 AND unixepoch()

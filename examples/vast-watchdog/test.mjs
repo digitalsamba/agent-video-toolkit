@@ -1,15 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import worker, { tick } from './worker.mjs'
 
 const sql = name => readFileSync(new URL(name + '.sql', import.meta.url), 'utf8')
-function setup(mode = 'destroy', pending = false) {
+function setup(mode = 'destroy', pending = false, lossDrill = false) {
   const db = new DatabaseSync(':memory:')
   db.exec(sql('schema'))
   db.exec('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60),(unixepoch(),unixepoch())')
-  db.exec(sql('drill').replace(',123);',pending ? ',NULL);' : ',123);').replace("1,'fixture'", "1,'" + mode + "'"))
+  if (lossDrill) {
+    db.exec(sql('loss-schema'))
+    db.exec(sql('loss-schedule'))
+    db.exec(sql('loss-intent'))
+  } else db.exec(sql('drill').replace(',123);',pending ? ',NULL);' : ',123);').replace("1,'fixture'", "1,'" + mode + "'"))
+  return connection(db,mode)
+}
+function connection(db,mode) {
   const read = () => db.prepare('SELECT * FROM lease').get()
   const { deadline: t, label, receipt: id } = read()
   const env = {MODE:mode, VAST_API_KEY:'fake', DB:{
@@ -297,4 +307,137 @@ test('a duplicate idle tick neither pages nor refreshes the external monitor',as
   let calls = 0
   await monitor(event,alertEnv,async()=> 'duplicate_pulse',()=>{calls++})
   assert.equal(calls,0)
+})
+
+import loss from './loss.mjs'
+
+function disconnected() {
+  const {db,env,read,t,run} = setup('fixture',true,true)
+  const check = () => loss.scheduled({cron:'* * * * *', scheduledTime:Date.now()},env)
+  return {db,env,read,t,run,check}
+}
+
+test('independent handoff survives loss of the controller before receipt attachment',async()=>{
+  const {db,read,check} = disconnected()
+  assert.equal(db.prepare('SELECT count(*) n FROM fixture').get().n,0)
+  db.exec(sql('loss-dispatch'))
+  assert.equal(read().receipt,null)
+  assert.throws(()=>db.exec('UPDATE lease SET receipt=123'),/Missing scheduled/)
+  await check()
+  assert.equal(read().receipt,123)
+  assert.equal(read().state,'watching')
+  await check()
+  assert.equal(db.prepare('SELECT count(*) n FROM recovered').get().n,1)
+  for(const statement of [sql('loss-dispatch'),'DELETE FROM handoff','UPDATE handoff SET receipt=9',
+      'INSERT OR REPLACE INTO handoff SELECT * FROM handoff'])
+    assert.throws(()=>db.exec(statement))
+})
+test('unreceipted matching name cannot initiate recovery',async()=>{
+  const {db,read,check} = disconnected()
+  db.exec('INSERT INTO fixture SELECT 123,label FROM lease')
+  await assert.rejects(check(),/missing_receipt/)
+  assert.equal(read().receipt,null)
+  assert.throws(()=>db.exec('UPDATE lease SET receipt=123'),/Missing (matching|scheduled)/)
+  assert.equal(db.prepare('SELECT count(*) n FROM fixture').get().n,1)
+})
+test('wrong handoff identity, stale times and live configuration fail closed',async()=>{
+  const {db,env,read,check} = disconnected()
+  for (const [from,to] of [['SELECT slot,label', "SELECT slot,'other'"],['armed,deadline,123','armed+1,deadline,123'],
+      ['deadline,123','deadline+1,123'],['123','0'],['unixepoch()','unixepoch()-61']])
+    assert.throws(()=>db.exec(sql('loss-dispatch').replace(from,to)), /Mismatched|CHECK constraint/)
+  db.exec(sql('loss-dispatch'))
+  env.MODE='destroy'
+  await assert.rejects(check(),/Fixture only/)
+  assert.equal(read().receipt,null)
+})
+
+test('loss report requires recovery before deletion and two later empty inventories',async()=>{
+  const {db,read,check,env}=disconnected()
+  db.exec(sql('loss-dispatch'))
+  const report=()=>db.prepare(sql('loss-report')).get().loss_passed
+  assert.equal(report(),0)
+  await check()
+  const t=read().deadline
+  await tick(env,t)
+  await tick(env,t+60)
+  assert.equal(report(),0)
+  await tick(env,t+120)
+  assert.equal(report(),1)
+  for (const table of ['recovered','first_check','scheduled_claim']) {
+    for(const stmt of ['DELETE FROM '+table,'UPDATE '+table+' SET slot=1',
+        'INSERT OR REPLACE INTO '+table+' SELECT * FROM '+table])
+      assert.throws(()=>db.exec(stmt))
+  }
+  assert.equal(report(),1)
+})
+test('partial HTTP inventory and external pagination cannot justify deletion',async()=>{
+  for (const options of [{status:206},{headers:{Link:'<https://example.com/>; rel="next"'}}]) {
+    const {run,t,item,send,actions}=setup()
+    const body=await page([item]).text()
+    const state=await run(t,(url,opts)=>opts.method==='GET'?new Response(body,options):send(url,opts))
+    assert.deepEqual(actions,[])
+    assert.equal(state,'inventory_error')
+  }
+})
+test('a failed inventory resets the consecutive absence checks',async()=>{
+  const {run,t}=setup()
+  assert.equal(await run(t),'acknowledged')
+  assert.equal(await run(t+60),'checking_absence')
+  assert.equal(await run(t+120,()=>new Response('',{status:429})),'inventory_error')
+  assert.equal(await run(t+180),'checking_absence')
+  assert.equal(await run(t+240),'instance_absent')
+})
+
+test('process loss before dispatch, after dispatch and inside a rolled-back transaction',()=>{
+  return Promise.all(['intent','committed','uncommitted'].map(async phase=>{
+    const folder=mkdtempSync(join(tmpdir(),'loss-test-'))
+    const path=join(folder,'controller.sqlite')
+    let db
+    try {
+      const controller=spawnSync(process.execPath,['--input-type=module','-e',`
+        import { DatabaseSync } from 'node:sqlite'
+        import { readFileSync } from 'node:fs'
+        const db = new DatabaseSync(process.argv[1])
+        const run = name=>db.exec(readFileSync(name+'.sql','utf8'))
+        for(const name of ['schema','loss-schema','loss-schedule']) run(name)
+        db.exec('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60),(unixepoch(),unixepoch())')
+        run('loss-intent')
+        if(process.argv[2]==='uncommitted') db.exec('BEGIN IMMEDIATE')
+        if(process.argv[2]!=='intent') run('loss-dispatch')
+        process.kill(process.pid,'SIGKILL')
+      `,path,phase],{cwd:new URL('.',import.meta.url),env:{},timeout:5000})
+      assert.equal(controller.signal,'SIGKILL')
+      db=new DatabaseSync(path)
+      const {env,read,t,run}=connection(db,'fixture')
+      assert.equal(read().receipt,null)
+      await loss.scheduled({cron:'* * * * *',scheduledTime:Date.now()},env)
+      if(phase==='committed') {
+        assert.equal(read().state,'watching')
+        for(const delay of [0,60,120]) await run(t+delay)
+        assert.equal(db.prepare(sql('loss-report')).get().loss_passed,1)
+      } else {
+        assert.equal(await run(t),'unresolved')
+        assert.equal(db.prepare('SELECT count(*) n FROM scheduled_claim').get().n,0)
+        assert.equal(db.prepare(sql('loss-report')).get().loss_passed,0)
+      }
+    } finally {
+      db?.close()
+      rmSync(folder,{recursive:true,force:true})
+    }
+  }))
+})
+test('a tick between intent and dispatch leaves timing inconclusive but still cleans up',async()=>{
+  const {db,check,t,run,read}=disconnected()
+  await check()
+  assert.equal(read().state,'ready')
+  db.exec(sql('loss-dispatch'))
+  await check()
+  await run(t-60)
+  assert.equal(read().state,'watching')
+  for(const delta of [0,60,120]) await run(t+delta)
+  const report=db.prepare(sql('loss-report')).get()
+  assert.equal(report.first_state,'ready')
+  assert.equal(report.loss_passed,0)
+  assert.equal(report.remaining,0)
+  assert.equal(report.state,'instance_absent')
 })

@@ -3,14 +3,28 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
-for (const variant of ['fixture', 'destroy', 'alert']) {
-  const mode = variant === 'alert' ? 'fixture' : variant
+for (const variant of ['fixture', 'destroy', 'alert', 'loss']) {
+  const mode = variant === 'destroy' ? 'destroy' : 'fixture'
   const alert = variant === 'alert' ? {ALERTS:'healthchecks',
     HC_PING_URL:'https://hc-ping.com/00000000-0000-0000-0000-000000000000'} : {}
   let rows
   const calls = []
+  const modules = ['worker.mjs','heartbeat.mjs'].map(path=>({type:'ESModule',path}))
+  if (variant === 'loss') {
+    // The test entry alone advances the clock after the scheduled claim.
+    modules.unshift({type:'ESModule',path:'loss.mjs'})
+    modules.unshift({type:'ESModule',path:'test-clock.mjs',contents:`
+      import loss from './loss.mjs'
+      import { tick } from './worker.mjs'
+      export default {
+        async scheduled(event,env) {
+          if (event.cron === 'advance') return tick(env,event.scheduledTime/1000)
+          return loss.scheduled(event,env)
+        },
+      }`})
+  }
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: ['worker.mjs','heartbeat.mjs'].map(path=>({type:'ESModule',path})), compatibilityDate: '2026-12-01',
+    modules, compatibilityDate: '2026-12-01',
     bindings: { ...alert, MODE: mode, VAST_API_KEY: 'synthetic' }, d1Databases: ['DB'],
     outboundService: async req => {
       calls.push(req.method)
@@ -29,6 +43,13 @@ for (const variant of ['fixture', 'destroy', 'alert']) {
     for (const sql of fs.readFileSync('schema.sql','utf8').split(/\n(?=CREATE )/)) {
       if (sql.startsWith('CREATE')) await db.prepare(sql).run()
     }
+    if (variant === 'loss') {
+      for (const file of ['loss-schema.sql','loss-schedule.sql']) {
+        for (const sql of fs.readFileSync(file,'utf8').split(/\n(?=CREATE )/)) {
+          if (sql.startsWith('CREATE')) await db.prepare(sql).run()
+        }
+      }
+    }
     const worker = await mf.getWorker()
     if (mode === 'fixture') {
       await db.prepare('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60)').run()
@@ -36,6 +57,22 @@ for (const variant of ['fixture', 'destroy', 'alert']) {
       await worker.scheduled(event)
       await worker.scheduled(event)
       assert.equal((await db.prepare('SELECT ready FROM readiness').first()).ready, 1)
+    }
+    if (variant === 'loss') {
+      await db.prepare(fs.readFileSync('loss-intent.sql','utf8')).run()
+      await db.prepare(fs.readFileSync('loss-dispatch.sql','utf8')).run()
+      assert.equal((await db.prepare('SELECT receipt FROM lease').first()).receipt,null)
+      await worker.scheduled({cron:'* * * * *', scheduledTime: Date.now()})
+      assert.equal((await db.prepare('SELECT state FROM lease').first()).state,'watching')
+      const {deadline} = await db.prepare('SELECT deadline FROM lease').first()
+      const report = db.prepare(fs.readFileSync('loss-report.sql','utf8'))
+      for (const delta of [0,60,120]) {
+        await worker.scheduled({cron:'advance', scheduledTime:(deadline+delta)*1000})
+        assert.equal((await report.first()).loss_passed,Number(delta===120))
+      }
+      assert.deepEqual(calls,[])
+      console.log('loss handoff and cleanup passed')
+      continue
     }
     const drill = fs.readFileSync('drill.sql','utf8')
       .replaceAll("'fixture'", "'" + mode + "'")
