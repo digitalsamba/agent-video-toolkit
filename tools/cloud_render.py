@@ -169,6 +169,8 @@ def gpu_workflows():
                       prepare="uv run tools/blender_render.py batch prepare SPEC.json --engine cycles --config CONFIG.json --out JOB_DIR",
                       sample_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR",
                       sequence_preview="uv run tools/blender_render.py batch vast JOB_DIR/job.json --run RUN_DIR --frame-seconds SECONDS",
+                      sequence_evidence="docs/blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change",
+                      sequence_examples=["examples/gpu-planning/vast-sequence.json", "examples/gpu-planning/vast-cut.json"],
                       requires="Review the exact frames and limits in CONFIG.json. Use fresh directories and measured whole seconds per frame.",
                       guide=guide + "#supervised-vast-cycles-trial", sequence_guide=guide + "#short-vast-sequences"),
             private_or_eevee="Local or approved RunPod Secure",
@@ -238,10 +240,12 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             requires="Prepare the exact remaining frames as a new job. Review the separate quote. No hard bill limit.",
         )
     else:
+        workflow = gpu_workflows()["blender"]["vast"]
         result["vast"]["sequence"] = dict(
-            guide="docs/projects/gpu-providers/USAGE.md#short-vast-sequences",
-            evidence="docs/projects/gpu-providers/HANDOFF.md#live-short-sequence",
-            preview=gpu_workflows()["blender"]["vast"]["sequence_preview"],
+            guide=workflow["sequence_guide"],
+            evidence=workflow["sequence_evidence"],
+            examples=workflow["sequence_examples"],
+            preview=workflow["sequence_preview"],
             requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )
     if not blocked:

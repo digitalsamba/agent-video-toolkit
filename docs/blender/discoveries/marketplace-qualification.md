@@ -4,11 +4,21 @@
 
 ## Repeating a sequence
 
-The earlier preview could exclude a prior host only during cancellation and replacement. A full supervised repeat now accepts `--avoid-run DIR` referring to a previous pinned preview. All three identifiers must differ. Reusing the approval with another exclusion, dropping it or switching placement fails. The earlier unpinned 12-frame run used the same listing as a later pinned rental. Its original charge and audit event do not contain a host ID. Excluding that later placement is useful evidence but cannot independently establish the historical machine.
+The earlier preview could exclude a prior host only during cancellation and replacement. A full supervised repeat now accepts `--avoid-run DIR` referring to a previous pinned preview. All three identifiers must differ. Reusing the approval with another exclusion, dropping it or switching placement fails. The earlier unpinned 12-frame run used the same listing as a later pinned rental. Its original host is unknown. Its charge and audit event do not contain a host ID. Excluding that later placement is useful evidence but cannot independently establish the historical machine.
 
 Using the same public scene and real reference frames, an offline worker replay completed 49 through 60 and 63 through 82. The latter crosses the wide-to-alert cut at 73. Both assembled into H.264 previews. At 15 seconds per frame the longer range needs 300 seconds. A 255 second provisioning limit leaves 330 seconds after reserving 15 seconds for shutdown. A live quote for the repeat excluded the earlier listing and returned a USD 0.268667 hold. Quotes and replay timings cannot qualify a paid run.
 
 The [offline journal comparison](../../projects/gpu-providers/USAGE.md#short-vast-sequences) reproduced the earlier 12-frame result with a worst channel mean absolute error of 0.0554. It checks the digest of the complete single-worker high priority Salad reference before and after the comparison. The older full film comparison uses a different reference. A simulated changed reference and an image outside tile tolerance both failed.
+
+## Live repeat and shot change
+
+On 2 January 2027 the supervised repeat returned all twelve frames from 49 through 60. The worst channel mean absolute error against the single-worker Salad reference was 0.0554. Against the original Vast run the error was below 0.00013. None of the twelve PNGs were byte-identical to their Vast counterparts. Verify each file against its own journal digest and compare decoded pixels across renders.
+
+The live machine and host matched the new preview. Both differed from the later rental on the original listing. The [cancellation drill](../../projects/gpu-providers/HANDOFF.md#live-cancellation-and-distinct-replacement) provides a second check using placements recorded at the time with a separate account key. For frames 49 through 52 the new host differed from the one that actually returned those four frames. For 53 through 60 it matched the replacement. Both subsets agreed with the combined drill output within 0.00011 per channel on average. A full repeat with two independently recorded distinct hosts for all twelve frames remains unproven.
+
+The [20-frame example](../../../examples/gpu-planning/vast-cut.json) follows the second live run with one change. It reduces provisioning from 255 to 240 seconds to allow a full minute for closure. The controller excluded the repeat placement and the live machine and host both differed. Ten wide frames precede the laptop close-up at frame 73. The preview showed the expected cut. The worst channel mean error across all twenty frames was 0.0562 or less on the 8-bit scale. Both runs passed every 16 pixel tile check. The largest rounded tile mean was zero. Both silent 1920 by 1080 H.264 previews played at 24 fps.
+
+See [measured timings](../../projects/gpu-providers/HANDOFF.md#live-repeat-and-shot-change). Allow for about 52 seconds from the last frame to confirmed closure in these runs. The 15 seconds deducted by the sequence planner does not cover that entire interval. The transfer and cleanup hold is separate. A fresh local preparation matched the picture and execution settings and produced a different blend file digest. The two rentals used the same saved blend as the original run.
 
 ## EEVEE resume
 

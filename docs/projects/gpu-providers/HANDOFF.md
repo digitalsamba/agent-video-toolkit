@@ -347,3 +347,16 @@ The [corrected capture](../../unreal/discoveries/secure-smoke.md#corrected-captu
 The public Disk Panic Cycles comparison used 540 frames, 1920 by 1080, 64 samples and an illustrative USD 1. It recommended five high priority Salad RTX 4090 workers at USD 0.44 per worker hour, with a GPU estimate of USD 0.16 to 0.96. Replaying all recommended options gave the same direct preview. The slower RunPod estimate exceeded that budget. The Salad command checks stock, remaining quota, worker count and the carried rate before dispatch.
 
 For the Vast preview of frames 49 through 60, the first hourly price search found seven hardware matches and none within the transfer allowance. A filtered search found five within limits. The updated preview quoted USD 0.476111 per hour with USD 0.235073 held in the model. At 15 seconds per frame the projected 180 seconds fit the 225 second draw window. These are transient quotes. No rental or upload occurred. Failure tests cover price drift, missing listings, host changes, insufficient capacity and attempts to reuse a completed approval.
+
+## Live repeat and shot change
+
+2 January 2027. The controller used revision `16d75e15`. The examples retain the scene preparation revision `a0904087` from the saved job. Two sequential public Disk Panic runs used the saved scene and the [supervised sequence command](USAGE.md#short-vast-sequences). Each used one verified RTX 4090, a 600 second limit, no retries and 15 seconds per frame for planning. Both completed. Independent inventory checks matched each placement while live. Both account views were empty after each closure and the audit history confirmed the dispatch tag and deletion.
+
+| Frames | USD per hour | USD held | Before first lease | Rendering with transfers | Mean per frame | Slowest lease | After last frame | Controller total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 49 through 60 | 0.446667 | 0.268667 | 44.454 s | 143.369 s | 11.947 s | 12.622 s | 52.356 s | 240.9 s |
+| 63 through 82 | 0.493889 | 0.231037 | 72.837 s | 205.051 s | 10.253 s | 10.610 s | 51.872 s | 330.7 s |
+
+All 32 PNGs matched their journal digests and passed comparison against the retained single-worker Salad reference. The second range crossed a shot boundary at frame 73. The [placement and image checks](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) explain why these runs support supervised short sequences only. No private assets or editor were sent.
+
+At 07:48 UTC the expiry sweeps had verified 24 and 40 temporary slots absent with zero pending. Only the two expected public scene inputs remained in project storage. The provisional charges were USD 0.038 and USD 0.046 including disk, up from USD 0.026 and USD 0.039 at initial closure. The two holds totalled USD 0.499704. The revised preview flags plans that leave less than a minute for closure. The [20-frame configuration](../../../examples/gpu-planning/vast-cut.json) passed a local preparation with a 240 second provisioning limit, leaving a minute after 300 projected render seconds. The actual rental used 255 seconds as its provisioning limit.

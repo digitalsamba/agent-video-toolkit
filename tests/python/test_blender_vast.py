@@ -253,10 +253,19 @@ class Trial(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "tile"):
                     gpu_s1.check_sequence(ref, self.job, journal)
 
+    def test_tight_sequence_flags_closure_time_without_dispatch(self):
+        self.sequence(list(range(1, 16)))
+        preview = self.attempt(15)
+        self.assertEqual(preview["planned_closure_seconds"], 15)
+        self.assertIn("shorter range", preview["closure_warning"])
+        self.assertNotIn("PUT", self.calls)
+
     def test_sequence_approval_binds_time_and_range(self):
         self.sequence(list(range(1, 13)))
         preview = self.attempt(15)
         self.assertEqual(preview["sequence"]["render_window_seconds"], 225)
+        self.assertEqual(preview["planned_closure_seconds"], 60)
+        self.assertIsNone(preview["closure_warning"])
         token = preview["approval"]
         with self.assertRaises(trial.Refused):
             self.attempt(14, token)

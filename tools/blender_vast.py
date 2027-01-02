@@ -310,7 +310,15 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                     _private_write(plan, record)
                     _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
                                                               bucket_name=config["bucket_name"]))
-                    return dict(preview=True, sequence=sequence, cancel_after=cancel_after,
+                    # Informational only. The approval already binds the job and sequence timing.
+                    timing = {}
+                    if sequence:
+                        remaining = opts["max_seconds"] - opts["provision_seconds"] - sequence["projected_render_seconds"]
+                        timing = dict(planned_closure_seconds=remaining,
+                                      closure_warning=("Less than a minute for closure. Recent supervised runs took about "
+                                                       "52 seconds after the last frame. Consider a shorter range."
+                                                       if remaining < 60 else None))
+                    return dict(preview=True, sequence=sequence, cancel_after=cancel_after, **timing,
                                 distinct_replacement=bool(prior), excluded_prior_host=bool(avoid),
                                 provider="vast", job=doc["id"], frames=doc["frames"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],

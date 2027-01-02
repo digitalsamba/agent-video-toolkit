@@ -91,7 +91,18 @@ class Routing(unittest.TestCase):
         for args in (dict(public=False), dict(independent=False), dict(engine="eevee"),
                      dict(frames=4), dict(machines=2)):
             self.assertNotIn("trial", preview(**args)["vast"])
-        self.assertIn("--frame-seconds", preview(frames=12)["vast"]["sequence"]["preview"])
+        sequence = preview(frames=12)["vast"]["sequence"]
+        self.assertIn("--frame-seconds", sequence["preview"])
+        root = Path(__file__).resolve().parents[2]
+        page, anchor = sequence["evidence"].split("#")
+        self.assertIn("## " + anchor.replace("-", " "), (root / page).read_text().lower())
+        examples = [json.loads((root / path).read_text()) for path in sequence["examples"]]
+        self.assertEqual([doc["frames"] for doc in examples], [list(range(49, 61)), list(range(63, 83))])
+        for doc in examples:
+            opts = doc["execution"]
+            self.assertEqual(opts["providers"], ["vast"])
+            self.assertEqual(opts["sensitivity"], "public")
+            self.assertLessEqual(len(doc["frames"]) * 15 + opts["provision_seconds"] + 60, opts["max_seconds"])
         for args in (dict(frames=49), dict(frames=12, public=False), dict(frames=12, independent=False)):
             self.assertNotIn("sequence", preview(**args)["vast"])
         with patch.object(film, "missing", return_value=[1, 2, 4, 5]):

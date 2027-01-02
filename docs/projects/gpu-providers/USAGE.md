@@ -61,7 +61,7 @@ uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
 
 ## Short Vast sequences
 
-The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. Longer ranges remain untested. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
+The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. The [live repeat and shot change](../../blender/discoveries/marketplace-qualification.md#live-repeat-and-shot-change) passed for 12 and 20 frames. Ranges of 21 through 48 frames remain untested. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
 
 ```sh
 uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
@@ -69,9 +69,11 @@ uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.js
 uv run tools/blender_render.py batch vast scratch/seq-job/job.json --run scratch/seq-run --frame-seconds 15
 ```
 
+For the [20-frame example](../../../examples/gpu-planning/vast-cut.json), substitute that configuration and use fresh job and run directories. Frames 63 through 82 cross a cut. At 15 seconds each they need 300 seconds. The live test allowed 255 seconds for provisioning. The example reduces this to 240 seconds so a 600 second plan leaves 60 seconds for closure. A slow start can therefore time out earlier. The example allows USD 0.30 per worker within a USD 0.60 project plan. Review both limits for your project. The samples share the public Disk Panic scene. Replace the frame numbers, image and revision as appropriate for other inputs.
+
 Choose 4 to 48 consecutive opaque 8-bit frames at full scale, up to 2,073,600 pixels each. Set `batch_size` to 1 and omit a separate deadline. Use a conservative whole number of seconds per frame including polling and transfers, measured on comparable material. The example allows 15 seconds per frame based on the earlier sample. With 360 seconds for provisioning and 15 for shutdown, 225 of 600 seconds remain. Twelve frames need an estimated 180 seconds. Slower frames can still time out.
 
-Review the projected time and hold. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
+Review the projected time and hold. The preview reports `planned_closure_seconds` after subtracting the full provisioning allowance and estimated render time from the worker limit. A `closure_warning` appears below 60 seconds. This is planning guidance. Actual cleanup can take longer. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
 
 For a [full repeat on another host](../../blender/discoveries/marketplace-qualification.md#repeating-a-sequence), prepare a fresh job and use a new run directory. Add `--avoid-run PREVIOUS_RUN` to the preview and keep it on the separately approved start. The earlier preview must contain a listing, machine and host. Check `excluded_prior_host` and independently confirm the actual placement while the rental is live. This option excludes one placement. It neither cancels the new run nor limits it to missing frames.
 
@@ -81,7 +83,7 @@ After completion, check the timing from the controller journal using the job UUI
 uv run tools/blender_render.py batch report "$JOB_UUID" --journal scratch/seq-run/state.sqlite --text
 ```
 
-For a single closed Vast or Salad worker with no retries and non-overlapping leases, the JSON report includes `serial_timing`. The mean includes transfers and gaps between frames. The slowest lease excludes gaps. Treat `slowest_lease_rounded_up_s` as a starting point for comparable work and add headroom for harder shots. On this run the mean was 13.548 seconds and the slowest lease was 14.654 seconds. A new job still needs a fresh review.
+For a single closed Vast or Salad worker with no retries and non-overlapping leases, the JSON report includes `serial_timing`. The mean includes transfers and gaps between frames. The slowest lease excludes gaps. Treat `slowest_lease_rounded_up_s` as a starting point for comparable work and add headroom for harder shots. On the original 12-frame run the mean was 13.548 seconds and the slowest lease was 14.654 seconds. The [new measurements](HANDOFF.md#live-repeat-and-shot-change) include about 52 seconds after the last frame. Budget for closure separately when estimating wall time. A new job still needs a fresh review.
 
 For the Disk Panic qualification fixture, set `SALAD_HIGH_FRAMES` to the retained 540-frame high priority single-worker reference. This offline comparison verifies its digest and reads a single closed job journal. It compares all requested frames with the S1 tolerances of one channel mean and 24 per reduced 16 pixel tile. It cannot certify hardware identity or provider cleanup.
 
