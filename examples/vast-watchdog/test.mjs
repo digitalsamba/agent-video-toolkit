@@ -256,3 +256,45 @@ test('late delivery preserves only events created before expiry',async()=>{
       offset < 0 ? 'candidate_only' : 'reject')
   }
 })
+
+import { monitor, ping } from './heartbeat.mjs'
+
+const alertURL = 'https://hc-ping.com/11111111-2222-3333-4444-555555555555'
+const alertEnv = {HC_PING_URL:alertURL}
+const event = {cron:'* * * * *', scheduledTime:now*1000}
+
+test('heartbeats carry no payload and errors signal failure',async()=>{
+  for (const [result,age,healthy] of [['watching',10,true],['pulse',2,true],
+    ['instance_absent',1,true],['pulse',46,false],['missing_receipt',1,false],
+    [undefined,0,false],['exception',0,false]]) {
+    const calls = []
+    const run = async()=>{ if (result==='exception') throw Error('private'); return result }
+    const task = monitor(event,alertEnv,run,async (url,opts)=>{
+      calls.push([url,opts.method,opts.redirect,opts.body])
+      return new Response('OK')
+    },()=>event.scheduledTime+age*1000)
+    if (healthy) await task
+    else await assert.rejects(task,/Watchdog/)
+    assert.deepEqual(calls,[[alertURL+(healthy?'':'/fail'),'POST','manual',undefined]])
+  }
+})
+test('untrusted destinations, redirects and secret-bearing errors are blocked',async()=>{
+  for(const url of ['',alertURL+'/log',alertURL+'?x=1',alertURL.replace('hc-ping.com','example.org')])
+    await assert.rejects(ping(url,true,()=>assert.fail()),/Invalid Healthchecks secret/)
+  for(const send of [()=>Response.redirect('https://example.com/'),()=>{throw Error(alertURL)}])
+    await assert.rejects(ping(alertURL,true,send),{message:'Healthchecks delivery failed'})
+})
+test('failed external delivery never prevents or undoes local cleanup',async()=>{
+  const {run,read,t}=setup('fixture')
+  await assert.rejects(monitor(event,alertEnv,()=>run(t),()=>new Response('',{status:500}),()=>now*1000))
+  assert.equal(read().state,'acknowledged')
+})
+test('a 200 response can still mean the external monitor ignored the ping',async()=>{
+  for (const body of ['OK (not found)','OK (rate limited)',''])
+    await assert.rejects(ping(alertURL,true,()=>new Response(body)),/delivery failed/)
+})
+test('a duplicate idle tick neither pages nor refreshes the external monitor',async()=>{
+  let calls = 0
+  await monitor(event,alertEnv,async()=> 'duplicate_pulse',()=>{calls++})
+  assert.equal(calls,0)
+})

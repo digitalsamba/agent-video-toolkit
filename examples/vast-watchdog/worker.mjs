@@ -1,3 +1,5 @@
+import { monitor } from './heartbeat.mjs'
+
 // Scheduled only. No HTTP entry point, provisioning API or volume operations.
 const validId = id => Number.isSafeInteger(id) && id > 0
 
@@ -111,19 +113,36 @@ export async function tick(env, now = Math.floor(Date.now()/1000), send = fetch)
   return save('acknowledged', ',acknowledged=' + now)
 }
 
+async function check(event, env) {
+  const state = await tick(env)
+  // A scheduled invocation is the only source of readiness. Never gate cleanup on it.
+  if (!state && env.MODE === 'fixture' && event.cron === '* * * * *') {
+    const scheduled = Math.floor(event.scheduledTime / 1000)
+    if (!validId(scheduled)) throw Error('Missing scheduled time')
+    const pulse = await env.DB.prepare(
+      'INSERT OR IGNORE INTO pulse(scheduled,seen) SELECT ?,unixepoch() ' +
+      'WHERE NOT EXISTS(SELECT 1 FROM lease) AND NOT EXISTS(SELECT 1 FROM fixture)'
+    ).bind(scheduled).run()
+    if (pulse.meta.changes === 1) return 'pulse'
+    const lease = await env.DB.prepare('SELECT state FROM lease WHERE slot=1').first()
+    if (lease?.state === 'instance_absent') return lease.state
+    if (!lease && await env.DB.prepare('SELECT 1 FROM pulse WHERE scheduled=?').bind(scheduled).first())
+      return 'duplicate_pulse'
+  }
+  if (state && !['ready','watching','acknowledged','checking_absence','instance_absent'].includes(state))
+    throw Error('Watchdog needs attention: ' + state)
+  if (env.ALERTS === 'healthchecks' && ['acknowledged','checking_absence'].includes(state)) {
+    const row = await env.DB.prepare('SELECT checked,deadline FROM lease WHERE slot=1').first()
+    if (!row || row.checked > row.deadline + 240) throw Error('Cleanup still unresolved')
+  }
+  return state
+}
+
 export default {
   async scheduled(event, env) {
-    const state = await tick(env)
-    // A scheduled invocation is the only source of readiness. Never gate cleanup on it.
-    if (!state && env.MODE === 'fixture' && event.cron === '* * * * *') {
-      const scheduled = Math.floor(event.scheduledTime / 1000)
-      if (!validId(scheduled)) throw Error('Missing scheduled time')
-      await env.DB.prepare(
-        'INSERT OR IGNORE INTO pulse(scheduled,seen) SELECT ?,unixepoch() ' +
-        'WHERE NOT EXISTS(SELECT 1 FROM lease) AND NOT EXISTS(SELECT 1 FROM fixture)'
-      ).bind(scheduled).run()
+    if (env.ALERTS === 'healthchecks') {
+      return monitor(event, env, () => check(event, env))
     }
-    if (state && !['ready','watching','acknowledged','checking_absence','instance_absent'].includes(state))
-      throw Error('Watchdog needs attention: ' + state)
+    await check(event, env)
   },
 }

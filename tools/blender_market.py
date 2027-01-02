@@ -323,8 +323,12 @@ class Vast(Marketplace):
             journal.event(row["job"], "VAST_ABSENCE_REVIEWED_HOLD_RETAINED")
 
     def quotes(self, now):
+        return self.quotes_from_rows(now, _vast(self.session, *self.args, details=True))
+
+    @staticmethod
+    def quotes_from_rows(now, rows):
         result = []
-        for row in _vast(self.session, *self.args, details=True):
+        for row in rows:
             try:
                 if not (
                     row["gpu_name"] == "RTX 4090"

@@ -2,3 +2,4 @@
 .dev.vars*
 wrangler.private.toml
 warm.private.toml
+alert.private.toml

@@ -64,3 +64,34 @@ At one check per minute, 1,440 invocations per day and a few thousand row operat
 The read-only [Vast notification catalogue](https://docs.vast.ai/api-reference/notifications/list-notification-types) listed `client:instance_created` as released on 1 January 2027. [Delivery documentation](https://docs.vast.ai/guides/reference/notification-webhooks) allows missing or truncated data. It does not establish that a creation event carries an immutable instance ID and the original label. The webhook test event has no structured data.
 
 [The offline inspector](creation-event.mjs) verifies synthetic signatures over the timestamp and original bytes, checks account, event identity and timing, and treats the example fields as hypothetical. A match is a candidate only. No listener is deployed. No event can supply the Worker with a receipt. A future integration needs evidence for the actual event fields, a separate authenticated receiver, durable event deduplication, conflict handling and tests for missing delivery. Keep unresolved leases open and never retry creation based on silence.
+
+## Independent email alarm
+
+This is an opt-in fixture drill. [Healthchecks.io](https://healthchecks.io/docs/) monitors missing pings outside Cloudflare. A failure signal can report an error while the Worker still runs. Silence covers a stopped cron, a crash or network loss. An email cannot stop a rental. Do not rely on an untested first ping.
+
+1. Use a new Healthchecks check with a simple one-minute period and one-minute grace. Enable a verified email integration and keep the check unpaused with no filters. Use the UUID ping URL for this check alone. Do not paste it in chat, logs, source control or command arguments.
+2. Use a fresh Worker and database as above, initially with an empty cron array and `ALERTS = "healthchecks"` alongside fixture mode. In Cloudflare, select the Worker, Settings, Variables and Secrets, Add, then type Secret. Store the full ping URL as `HC_PING_URL` and deploy. See [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+3. Check that the secret is installed. Deploy only the one-minute trigger with the dedicated private configuration. Do not seed a rental. Wait for two fresh pulses and two matching accepted deliveries. Confirm the check is Up in Healthchecks. Empty POSTs carry no instance or account details. The UUID is a secret in the request URL. Keep request tracing and URL logging off.
+4. Verify there is no lease in this drill database. Disable its trigger. Observe the last accepted ping, wait for the missing-ping email and confirm the recipient received it. Allow for schedule propagation. Measure delay from the last accepted ping. Never silence the only monitor protecting a real resource.
+5. For a recovery test restore the schedule and confirm the Up notification. At sign-off disable the test schedule and pause its Healthchecks check once pings cease. Keep the delivery evidence private. Pausing an alert on the test database does not qualify any production route.
+
+Use these aggregate checks with the private alert configuration. The first two drills predate this table.
+
+```sh
+wrangler d1 execute DB -c alert.private.toml --remote --command "SELECT healthy,count(*) AS n,unixepoch()-max(accepted) AS age_s FROM alert_delivery GROUP BY healthy"
+wrangler d1 execute DB -c alert.private.toml --remote --command "SELECT count(*) AS leases FROM lease"
+```
+
+[Healthchecks ping responses](https://healthchecks.io/docs/http_api/) can return 200 when a check is unknown or rate limited. Only an exact OK body after trimming whitespace counts. D1 records successful HTTP delivery, which cannot establish inbox delivery. A failed monitor request cannot veto the cleanup attempt.
+
+## Exposure if the controller and watchdog both fail
+
+From the repository root run `uv run tools/vast_exposure.py --live-catalog` to compare current 30 GB Blender offers. This read-only screen uses the existing marketplace shape filters. It reports the lowest hourly rate and the lowest estimated running cost to a listed end date among priced rows. The scenarios exclude bandwidth and post-stop disk. Separate examples price a GB in each direction and 24 hours of stopped disk at the quoted storage component. Actual usage and retention are unknown. Rates are rounded up to a millionth of a dollar for display.
+
+The [rental FAQ](https://docs.vast.ai/guides/reference/faq/instances) describes possible extensions. [Vast pricing](https://docs.vast.ai/guides/instances/pricing) includes metered traffic and continued disk charges after stopping. Even a short offer cannot establish maximum liability. The tool always reports an unknown maximum and leaves starts disabled. Never deduct these scenarios from or release prior holds.
+
+### Evidence needed to reconsider
+
+* Obtain a redacted signed example or a provider specification for the renter creation event. Require the authoritative ID, original label, account, event time and an unambiguous binding to one reserved request. The [creation API](https://docs.vast.ai/api-reference/instances/create-instance) returns a contract ID on success. A lost response requires another source. [Historical charges](https://docs.vast.ai/api-reference/billing/show-charges) support later reconciliation only.
+* Confirm a provider-enforced, non-extendable deadline covering stalled boot and disconnection. Require a hard limit on residual disk and network liability or an all-inclusive provider cap. A quote, account balance, notification or request timeout cannot stand in for one.
+* Independently verify the missed-ping and recovery emails, then require separate trial authority. No monitoring setting grants permission to rent.

@@ -65,3 +65,8 @@ BEGIN
   ) THEN RAISE(ABORT,'Stale fixture check') END;
   INSERT INTO fixture VALUES(NEW.receipt,NEW.label);
 END;
+CREATE TABLE alert_delivery (
+  scheduled INTEGER PRIMARY KEY,
+  accepted INTEGER NOT NULL,
+  healthy INTEGER NOT NULL CHECK(healthy IN (0,1))
+) STRICT;
