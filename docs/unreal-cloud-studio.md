@@ -6,7 +6,7 @@ watch the result and approve any spending. No unattended Unreal job is registere
 
 For Blender, [finished Cycles films](cloud-render.md) can use up to ten Salad machines. The older supervised batch command uses one. Neither qualifies a machine for Unreal graphics. See the [provider roadmap](projects/gpu-providers/ROADMAP.md).
 
-Use [a saved offer and archive preview](unreal/discoveries/provider-preview.md) to review the payload offline before a live quote.
+For cloud planning, run `uv run tools/unreal_cloud.py providers` to check both marketplaces before choosing a host. See [the graphics checks](unreal/discoveries/provider-preview.md#live-catalogues). Use [a saved offer and archive preview](unreal/discoveries/provider-preview.md) to review the payload offline before a live quote.
 
 ## What it can do today
 

@@ -1,0 +1,131 @@
+"""Normal studio entry points. No provider access, upload or launch in these tests."""
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import cloud_render as film
+import unreal_cloud
+import test_cloud_render
+
+
+def catalogue(provider, **options):
+    if provider == "vast":
+        return dict(ok=True, sample=50)
+    return dict(ok=True, tiers={t: dict(usd_h=.44, available=5) for t in ("medium", "high")},
+                replicas_used=0, replica_quota=10)
+
+
+class Routing(unittest.TestCase):
+    def setUp(self):
+        self.check = self.enterContext(patch("blender_preflight.check", side_effect=catalogue))
+        self.enterContext(patch("blender_market.connect", side_effect=AssertionError("unexpected transfer")))
+
+    def preview(self, **kw):
+        result, text, pod, salad = test_cloud_render.Limits().draw(**dict(dict(provider="auto", budget=1, public=True, independent=True), **kw))
+        self.assertIsNone(result)
+        pod.assert_not_called()
+        salad.assert_not_called()
+        return json.JSONDecoder().raw_decode(text.strip())[0]
+
+    def test_public_and_private(self):
+        doc = self.preview(info=dict(size=[1920,1080],last=540))
+        self.assertEqual(doc["recommendation"]["provider"], "salad")
+        self.assertIn("high", doc["recommendation"]["replace_provider_options"])
+        self.assertFalse(doc["vast"]["eligible"])
+        self.check.assert_called_with("salad", live=True, cpu=4)
+        for args in [dict(public=False),dict(independent=False),dict(info=dict(engine="eevee")),dict(priority="medium")]:
+            self.assertEqual(self.preview(**args)["recommendation"]["provider"], "runpod")
+        self.assertIsNone(self.preview(machines=6)["recommendation"])
+        self.assertIsNone(self.preview(budget=.001)["recommendation"])
+
+    def test_spec_and_saved_plan_boundaries(self):
+        doc = self.preview(info=dict(size=[1920,1080],last=540), key="spec")
+        self.assertEqual(doc["recommendation"]["replace_provider_options"][0], "--cloud")
+        with patch.object(film, "pack") as pack:
+            for name in ("vast", "auto"):
+                with self.assertRaises(film.Stop):
+                    film.draw(None, None, provider=name, rent=name=="auto", budget=1, gpu_plan="unused")
+            pack.assert_not_called()
+
+    def test_no_fallback_or_start(self):
+        self.assertIsNone(self.preview(provider="vast")["recommendation"])
+        self.check.assert_called_once_with("vast", live=True)
+        for name in ("auto","vast"):
+            with patch.object(film, "pack") as pack:
+                with self.assertRaises(film.Stop):
+                    film.draw(None, None, provider=name, rent=True, budget=1)
+                pack.assert_not_called()
+
+    def test_missing_credentials_do_not_hide_other_providers(self):
+        self.check.side_effect = lambda name, **kw: dict(ok=False, missing=["key"])
+        self.assertEqual(self.preview()["recommendation"]["provider"], "runpod")
+        self.check.side_effect = catalogue
+        with patch.object(film, "runpod_rate", side_effect=ValueError("private")):
+            result = film.compare_film(dict(engine="cycles",size=[1920,1080],samples=64),
+                                       540,1,True,None,"high","auto",True)
+        self.assertNotIn("private", json.dumps(result))
+        self.assertEqual(result["recommendation"]["provider"], "salad")
+
+    def test_unreal_stock_cannot_pass_graphics(self):
+        with patch.object(sys, "argv", ["unreal_cloud.py","providers"]), patch.object(unreal_cloud.provider,"api") as api:
+            result = unreal_cloud.main()
+        api.assert_not_called()
+        for name in ("salad","vast"):
+            self.assertFalse(result[name]["eligible"])
+            self.assertTrue(result[name]["catalogue"]["ok"])
+            self.assertIn("Vulkan", result[name]["reason"])
+
+
+class Sharing(unittest.TestCase):
+    def test_failed_worker_recovery_without_identical_helper_prefixes(self):
+        frames = list(range(1,541))
+        orders = film.split(frames,5)
+        for failed in range(5):
+            lost = set(orders[failed][:108])
+            first = []
+            for n, order in enumerate(orders):
+                if n != failed:
+                    first.extend([k for k in order if k in lost][:27])
+            self.assertEqual(sorted(first), sorted(lost))
+
+    def test_sparse_and_uneven(self):
+        for size in range(1,32):
+            frames = list(range(1,3*size,3))
+            for n in range(1,11):
+                orders = film.split(frames,n)
+                primary = []
+                for i, order in enumerate(orders):
+                    self.assertEqual(sorted(order), frames)
+                    primary.extend(order[:(i+1)*size//n-i*size//n])
+                self.assertEqual(primary, frames)
+
+    def test_controller_completion_updates_reduce_duplicate_work(self):
+        # Four active helpers, one missing worker. Simulate delayed done.json
+        # updates every eight frame times, including the initial primary ranges.
+        frames = list(range(540))
+        def simulate(orders):
+            done, published = set(), set()
+            count = 0
+            workers = [iter(o) for o in orders[1:]]
+            for tick in range(540):
+                if tick % 8 == 0:
+                    published = done.copy()
+                for worker in workers:
+                    frame = next((f for f in worker if f not in published), None)
+                    if frame is not None:
+                        count += 1
+                        done.add(frame)
+                if len(done) == len(frames):
+                    return tick + 1, count - len(done)
+            self.fail("Incomplete recovery")
+
+        shares = [frames[i:i+108] for i in range(0,540,108)]
+        old = [own + [f for k in range(1,5) for f in reversed(shares[(i+k)%5])]
+               for i, own in enumerate(shares)]
+        elapsed, repeats = simulate(film.split(frames,5))
+        before, duplicates = simulate(old)
+        self.assertLess(elapsed, before)
+        self.assertLess(repeats, duplicates)

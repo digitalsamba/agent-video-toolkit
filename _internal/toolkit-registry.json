@@ -1338,7 +1338,7 @@
     "unreal_cloud": {
       "path": "tools/unreal_cloud.py",
       "description": "Quote a Runpod editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
-      "usage": "uv run tools/unreal_cloud.py quote",
+      "usage": "uv run tools/unreal_cloud.py providers",
       "options": {
         "--gpu-plan": "Preview a saved editor offer and worker archive offline",
         "--approve-plan": "Bind a start to the reviewed preview"
@@ -1380,11 +1380,12 @@
     "cloud_render": {
       "path": "tools/cloud_render.py",
       "description": "Draw a Blender film on a rented graphics card and bring back the MP4: Eevee or Cycles on one private RunPod card, public Cycles scenes on several SaladCloud machines. Says the cost first and rents only with --rent",
-      "usage": "uv run tools/cloud_render.py scene.blend --budget-usd 1",
+      "usage": "uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1",
       "status": "experimental",
       "options": {
         "--rent": "Really rent, within --budget-usd",
-        "--provider": "runpod (default), salad or auto with a saved plan",
+        "--provider": "runpod (default), salad, vast (preview only) or auto for live comparison or a saved plan",
+        "--independent": "With --public, consider Salad for independent Cycles frames in live comparison",
         "--gpu-plan": "Compare saved offers offline",
         "--approve-plan": "Bind a rental to a reviewed preview",
         "--recover-salad": "Recover pending film groups and storage without renting",

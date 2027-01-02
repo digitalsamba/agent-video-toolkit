@@ -4,6 +4,8 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 ## Next session
 
+Start with [the live comparison](USAGE.md#compare-live-catalogues). For public independent Cycles frames check high priority Salad stock and the Vast trial screen. Use [the latest routing checks](#agent-routing-and-frame-recovery) before assuming a provider can accept work.
+
 S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast retry](#supervised-vast-retry) returned three checked frames. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
 
 | State | Work | Evidence |
@@ -38,7 +40,7 @@ PYTHONPATH=tests/python uv run --offline --frozen python -m unittest \
   test_vast_receipts test_vast_exposure test_blender_market test_blender_preflight test_blender_submit test_cloud_render \
   test_unreal_cloud test_unreal_salad test_unreal_recovery \
   test_blender_budget test_blender_audit test_blender_durable_recovery test_blender_recovery_host \
-  test_gpu_plan test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
+  test_gpu_plan test_gpu_routing test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
   test_blender_release test_blender_session test_unreal_dialogue_cloud test_unreal_pair \
   test_unreal_reference test_unreal_warm
 uv run --offline --frozen tools/copy_lint.py docs/projects/gpu-providers/*.md
@@ -235,3 +237,13 @@ The hosted drill used three private Workers and two isolated databases. The synt
 Opus identified the need to distinguish visibility from creation. The revised tests reject a still-hidden entry, changed inventory, deletion inconsistencies, stale evidence and observations outside the disconnection interval. Opus reviewed the revised reader. Verification passed 65 Node tests and 465 Python tests.
 
 The disconnected component was the controller process. The laptop stayed online. No live Vast credential or actual trial evidence went to Cloudflare. This proves independent sampling of a simulated provider. A live outage drill still needs an independently secured source with a restricted transport, durable intent and independently verified missed-check alerts. Keep unattended adoption, deletion from inferred ownership and release of billing holds disabled.
+
+### Agent routing and frame recovery
+
+2 January 2027, following `de2958ef`. Earlier agent guidance directed film requests straight to RunPod. Automatic comparison required an operator to prepare a plan even to inspect live availability. The Blender film and spec commands now compare live catalogues on an explicit auto preview. Direct starts retain their defaults. The separate Unreal providers command reports graphics exclusions. The local and saved approval paths remain available.
+
+The Disk Panic example blend used EEVEE. The actual S1 blend and a freshly compiled Cycles spec tested the 540 frame path. At 03:55 UTC seven of 50 Vast listings passed the Blender hardware screen. The later spec preview found five. The four CPU Salad request returned zero slots in each tier. At USD 1 the slow Cycles estimate for Secure exceeded the budget. A separate USD 2 spec preview returned a Secure recommendation with the correct spec flag. No assets left the laptop and no rental was made. These figures are examples of changing stock. Recheck before proposing work.
+
+The new Salad order assigns each helper a different part of a delayed worker's range before revisiting remaining frames. Each worker still covers every frame when alone. In a deterministic 540 frame simulation with one of five workers missing and completion updates every eight frame times, repeats fell from 324 to 12 and elapsed frame times from 216 to 138. This is a simulation. Verify real repeat counts, accepted frames, timing and cost in the next approved Salad run.
+
+Opus raised concerns about frame independence, preserving command settings and delayed completion updates. The revised comparison requires explicit independence and public sharing for a Salad recommendation. The tests exercise sparse input, failure recovery and delayed updates. A full run caught a shadowed Unreal status function. The corrected suite passed 473 tests. Final Opus review found no blocking issue. Live checks verified the low tier field and uppercase stock values.

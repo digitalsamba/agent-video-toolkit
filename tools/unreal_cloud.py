@@ -1225,6 +1225,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.set_defaults(gpu="4090")
     sub = parser.add_subparsers(dest="op", required=True)
+    sub.add_parser("providers", help="Check live Salad and Vast catalogues and Unreal graphics support without renting")
     p = sub.add_parser("start")
     from gpu_approval import check_flags, options
     preview = sub.add_parser("quote")
@@ -1322,6 +1323,17 @@ def main():
     for op in ("status", "stop", "inspect", "capture", "reconcile", "pods"):
         sub.add_parser(op)
     args = parser.parse_args()
+    if args.op == "providers":
+        from blender_preflight import check as catalogue
+        return dict(workload="unreal", preview_only=True, supported=["local", "runpod-secure"],
+                    next_step="Use the local editor or unreal_cloud.py quote for Secure site availability",
+                    catalogues_only=True, gpu="RTX 4090",
+                    salad=dict(catalogue=catalogue("salad", live=True), eligible=False,
+                               reason="Hardware Vulkan failed. Require two accelerated draws on a changed configuration",
+                               evidence="docs/unreal/discoveries/salad-vulkan.md"),
+                    vast=dict(catalogue=catalogue("vast", live=True), eligible=False,
+                              reason="No verified Vulkan draw, private editor placement or bounded lease",
+                              evidence="docs/unreal/discoveries/vast-cache.md"))
     if args.op in ("start", "quote"):
         check_flags(args, args.op == "start")
         if args.op == "quote" and args.gpu_plan:

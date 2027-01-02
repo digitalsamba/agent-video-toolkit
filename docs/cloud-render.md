@@ -2,6 +2,8 @@
 
 Optional and experimental. For when a render is slow on your computer, or it has no graphics card. 
 
+For an open provider choice, [compare live catalogues](projects/gpu-providers/USAGE.md#compare-live-catalogues) before picking a card. Salad can render public independent Cycles frames. Vast shows trial pricing only. The setup below covers the RunPod path.
+
 **You need, once:**
 
 1. This toolkit, set up with `uv sync` ([getting started](getting-started.md)).

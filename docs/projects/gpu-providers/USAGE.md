@@ -1,4 +1,23 @@
-# Compare saved GPU offers
+# Compare GPU providers
+
+## Compare live catalogues
+
+For a cloud request with an open provider choice, run the matching command first. Replace the illustrative dollar with the job budget. These commands rent nothing and upload no scene. They contact live catalogues with configured credentials and pack Blender inputs locally. Use saved offers instead for offline review.
+
+```sh
+uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1
+uv run tools/blender_render.py render spec.json --engine cycles --cloud auto --budget-usd 1
+uv run tools/unreal_cloud.py providers
+```
+
+* For a public Cycles film, confirm permission for every packed file and that frames can be drawn in any order. Add `--public --independent` to include Salad in recommendations. The comparison uses four CPUs, 16 GiB, available high priority 4090s and remaining replica quota. High priority completed the recovery trial. Direct Salad starts still default to medium. Preserve the suggested priority and worker count when quoting.
+* Keep the original command and replace only provider options using `recommendation.replace_provider_options`. Preview again without `--rent`. The ranking compares the slow GPU cost estimate for each proposed configuration, then duration. It excludes transfers, retries, local work and final assembly. It cannot predict queue delay, guarantee placement or set a bill ceiling. A null result means no recommended rental. Report the reasons and consider local work. Never raise the budget or change an explicit provider silently.
+* For a Vast request use `--provider vast` or `--cloud vast` without a plan for a catalogue preview. Compare the raw sample with the Blender hardware screen and the 15 minute scenario. The screen does not certify a complete film or an Unreal host. The standard command cannot rent Vast.
+* For Unreal, check both reasons even when stock is available. If the person wants an editor lease, quote a qualified Secure site separately. Keep Unreal binaries and private scenes off marketplace machines.
+
+The comparison grants no spending permission. For a live start use the explicitly approved provider and original scope. Automatic rental still requires a reviewed saved plan and digest.
+
+## Compare saved GPU offers
 
 Use this experimental tool when you have measured timings and current quotes. It reads a local JSON file. It cannot discover stock, buy compute or certify the evidence you give it. Keep account information, asset lists, approvals and provider receipts in private storage.
 

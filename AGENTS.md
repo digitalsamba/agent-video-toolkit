@@ -13,6 +13,8 @@ with demo links.
 For every maintainer project, return reusable findings to the toolkit with the owner’s permission. Follow the
 [project review and merge workflow](CLAUDE.md#bring-project-lessons-back-to-the-toolkit).
 
+Before choosing cloud compute for Blender or Unreal, follow the [provider comparison](docs/projects/gpu-providers/USAGE.md#compare-live-catalogues). Check Salad and Vast explicitly when the provider is open. Report unavailable routes and keep named provider requests fixed.
+
 For Unreal work start with [the studio specification](docs/unreal-cloud-studio.md). Record reusable observations and failed attempts in docs/unreal/discoveries/ in the same change. Keep private assets and logs out of Git.
 
 ## Codex setup

@@ -711,7 +711,7 @@ def _from_cloud(args, spec: Path, out: Path, wanted: list[str], only: str | None
     span = [min(s["frames"][0] for s in shots), max(s["frames"][1] for s in shots)] if args.clips else None
     found = cloud_render.draw(out / "scene.blend", work, provider=args.cloud, budget=args.budget_usd,
                               rent=args.rent, machines=args.machines, public=args.public, priority=args.priority,
-                              frames=span, key=key, wait=args.wait,
+                              frames=span, key=key, wait=args.wait, independent=getattr(args, "independent", False),
                               gpu_plan=getattr(args, "gpu_plan", None), approve_plan=getattr(args, "approve_plan", None))
     if found is None:
         return None
@@ -1124,7 +1124,7 @@ def main():
     r.add_argument("--keep-frames", action="store_true", help="with --clips: keep the PNG sequences in out/frames/")
     r.add_argument("--with-sound", action="store_true",
                    help="with --clips: put each clip's sound in its file too (an ident that plays by itself)")
-    r.add_argument("--cloud", choices=["runpod", "salad", "auto"], help="draw the frames on a rented card (docs/cloud-render.md). "
+    r.add_argument("--cloud", choices=["runpod", "salad", "vast", "auto"], help="draw the frames on a rented card (docs/cloud-render.md). "
                    "Says the cost first, and rents only with --rent")
     import cloud_render
     cloud_render.add_options(r)
