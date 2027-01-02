@@ -8,6 +8,7 @@ const sql = name => readFileSync(new URL(name + '.sql', import.meta.url), 'utf8'
 function setup(mode = 'destroy', pending = false) {
   const db = new DatabaseSync(':memory:')
   db.exec(sql('schema'))
+  db.exec('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60),(unixepoch(),unixepoch())')
   db.exec(sql('drill').replace(',123);',pending ? ',NULL);' : ',123);').replace("1,'fixture'", "1,'" + mode + "'"))
   const read = () => db.prepare('SELECT * FROM lease').get()
   const { deadline: t, label, receipt: id } = read()
@@ -144,4 +145,114 @@ test('a crashed deletion can retry after the grace period',async()=>{
   const {run,t,db} = setup()
   db.prepare("UPDATE lease SET state='deleting', attempted=?").run(t)
   assert.equal(await run(t+120),'acknowledged')
+})
+test('cold, single, missed, late, future and stale checks cannot arm the drill',()=>{
+  for (const pair of [[],[0],[120,0],[60,0],[110,50],[55,-5]]) {
+    const db = new DatabaseSync(':memory:')
+    db.exec(sql('schema'))
+    for (const seconds of pair) {
+      const late = pair[0]===60 && seconds===0 ? 20 : 0
+      db.prepare('INSERT INTO pulse VALUES(unixepoch()-?,unixepoch()-?+?)').run(seconds,seconds,late)
+    }
+    assert.throws(()=>db.exec(sql('drill')), /fresh scheduled checks/)
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM lease').get().n,0)
+  }
+})
+test('a fresh pair can arm exactly once and expiry never gates cleanup',async()=>{
+  const {db,t,run} = setup('fixture')
+  assert.equal(db.prepare('SELECT ready FROM readiness').get().ready,0)
+  db.exec('DELETE FROM pulse')
+  assert.equal(await run(t),'acknowledged')
+})
+test('the first observation survives later confirmation ticks', async()=>{
+  const {db,t,run} = setup('fixture')
+  for (const delta of [-80,-20,40,100,160]) await run(t+delta)
+  const first = db.prepare('SELECT * FROM first_check').get()
+  assert.equal(first.checked,t-80)
+  assert.equal(first.state,'watching')
+})
+test('late first activation is visible even if deletion succeeds', async()=>{
+  const {db,t,run} = setup('fixture')
+  await run(t+300)
+  assert.equal(db.prepare('SELECT state FROM first_check').get().state,'deleting')
+})
+test('an aging pulse rolls back both rows',()=>{
+  const db = new DatabaseSync(':memory:')
+  db.exec(sql('schema'))
+  db.exec('INSERT INTO pulse VALUES(unixepoch()-96,unixepoch()-96),(unixepoch()-36,unixepoch()-36)')
+  assert.throws(()=>db.exec(sql('drill')), /fresh scheduled checks/)
+  for(const name of ['lease','fixture'])
+    assert.equal(db.prepare('SELECT count(*) AS n FROM '+name).get().n,0)
+})
+test('report requires an on-time first check, timely delete and two confirmations', async()=>{
+  for (const [first,delay,pass] of [[60,60,1],[76,60,0],[60,76,0],[120,0,0]]) {
+    const {db,t,run} = setup('fixture')
+    const report = () => db.prepare(sql('report')).get().drill_passed
+    await run(t-120+first)
+    await run(t+delay)
+    await run(t+delay+60)
+    assert.equal(report(),0)
+    await run(t+delay+120)
+    assert.equal(report(),pass)
+  }
+})
+test('late receipt can resolve only the matching resource', async()=>{
+  const {db,t,run,item,actions,send} = setup('destroy',true)
+  const transport = (url,opts) => opts.method==='GET'?page([{...item,id:123}]):send(url,opts)
+  assert.equal(await run(t,transport),'missing_receipt')
+  assert.deepEqual(actions,[])
+  db.exec('UPDATE lease SET receipt=123')
+  assert.equal(await run(t+60,transport),'acknowledged')
+  assert.equal(actions.length,1)
+})
+
+import { createHmac } from 'node:crypto'
+import { inspectCreation } from './creation-event.mjs'
+
+const now = 1800000000
+const expected = {secret:'fixture only', account:123, label:'v1-'+'a'.repeat(32),
+  armed:now-30, deadline:now+90}
+const details = {instance_id:1234,label:expected.label}
+function eventFixture(fields={}, stamp=now) {
+  const raw = Buffer.from(JSON.stringify({event_id:'example',user_id:123,
+    notif_type:'instance_created',timestamp:now-0.1,data:details,data_truncated:false,
+    message:'ignored ☘',...fields}))
+  const mac = createHmac('sha256',expected.secret).update(stamp+'.').update(raw).digest('hex')
+  return [new Headers({'X-Vast-Timestamp':String(stamp),'X-Vast-Signature-256':'sha256='+mac,
+    'X-Vast-Event-Id':'example'}),raw,expected,now]
+}
+test('signed synthetic creation can only flag a candidate, even on redelivery', async()=>{
+  const args = eventFixture()
+  for (let n=0;n<2;n++) assert.equal(await inspectCreation(...args),'candidate_only')
+})
+test('optional and truncated creation details provide no receipt',async()=>{
+  for (const fields of [{data:null},{data_truncated:true},{data:{}},
+    {data:{...details,instance_id:'1234'}},{data:{instance_id:1234}}])
+    assert.equal(await inspectCreation(...eventFixture(fields)),'incomplete')
+})
+test('mismatched identity, wrong event or expired request is rejected',async()=>{
+  for (const fields of [{user_id:42},{event_id:'other'},{notif_type:'webhook_test'},
+    {data:{...details,label:'other'}},{timestamp:now-31},{timestamp:now+100}])
+    assert.equal(await inspectCreation(...eventFixture(fields)),'reject')
+  for (const stamp of [now-301,now+301])
+    assert.equal(await inspectCreation(...eventFixture({},stamp)),'reject')
+})
+test('changing any signed bytes or using another secret invalidates the event',async()=>{
+  const args=eventFixture()
+  args[1][args[1].indexOf('ignored')] = 73
+  assert.equal(JSON.parse(args[1]).message,'Ignored ☘')
+  assert.equal(await inspectCreation(...args),'reject')
+  const altered=eventFixture()
+  altered[0].set('X-Vast-Timestamp',String(now-1))
+  assert.equal(await inspectCreation(...altered),'reject')
+  const [headers,raw]=eventFixture()
+  assert.equal(await inspectCreation(headers,raw,{...expected,secret:'other'},now),'reject')
+})
+test('late delivery preserves only events created before expiry',async()=>{
+  for (const offset of [-1,0]) {
+    const received = expected.deadline+5
+    const [headers,raw] = eventFixture({timestamp:expected.deadline+offset},received)
+    assert.equal(await inspectCreation(headers,raw,expected,received),
+      offset < 0 ? 'candidate_only' : 'reject')
+  }
 })

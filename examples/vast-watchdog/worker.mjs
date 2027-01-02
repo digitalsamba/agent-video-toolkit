@@ -67,9 +67,9 @@ export async function tick(env, now = Math.floor(Date.now()/1000), send = fetch)
   async function save(state, extra = '') {
     const result = await db.prepare(
       'UPDATE lease SET state=?,checked=?,revision=revision+1' + extra +
-      ' WHERE slot=1 AND revision=? AND receipt IS ? AND checked IS NOT DISTINCT FROM ?'
-    ).bind(state, now, row.revision, receipt, row.checked).run()
-    if (result.meta.changes !== 1) throw Error('Concurrent watchdog tick')
+      ' WHERE slot=1 AND revision=? AND receipt IS ? AND checked IS NOT DISTINCT FROM ? RETURNING revision'
+    ).bind(state, now, row.revision, receipt, row.checked).first()
+    if (result?.revision !== row.revision + 1) throw Error('Concurrent watchdog tick')
     row.revision++
     row.checked = now
     return state
@@ -112,8 +112,17 @@ export async function tick(env, now = Math.floor(Date.now()/1000), send = fetch)
 }
 
 export default {
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
     const state = await tick(env)
+    // A scheduled invocation is the only source of readiness. Never gate cleanup on it.
+    if (!state && env.MODE === 'fixture' && event.cron === '* * * * *') {
+      const scheduled = Math.floor(event.scheduledTime / 1000)
+      if (!validId(scheduled)) throw Error('Missing scheduled time')
+      await env.DB.prepare(
+        'INSERT OR IGNORE INTO pulse(scheduled,seen) SELECT ?,unixepoch() ' +
+        'WHERE NOT EXISTS(SELECT 1 FROM lease) AND NOT EXISTS(SELECT 1 FROM fixture)'
+      ).bind(scheduled).run()
+    }
     if (state && !['ready','watching','acknowledged','checking_absence','instance_absent'].includes(state))
       throw Error('Watchdog needs attention: ' + state)
   },

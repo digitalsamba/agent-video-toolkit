@@ -1,6 +1,6 @@
 # GPU provider handoff
 
-Updated 1 January 2027. P1 through P5 are implemented locally on `feat/gpu-provider-planning` from `c7a709c4`. Start with [usage and recovery](USAGE.md), [the roadmap](ROADMAP.md), [Blender closeout](../cloud-rendering/HANDOFF.md) and [Unreal studio](../../unreal-cloud-studio.md).
+Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provider-planning` from `c7a709c4`. Start with [usage and recovery](USAGE.md), [the roadmap](ROADMAP.md), [Blender closeout](../cloud-rendering/HANDOFF.md) and [Unreal studio](../../unreal-cloud-studio.md).
 
 ## Next session
 
@@ -15,7 +15,7 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P4 | The single probe simulation ran locally. Failure tests cover provider replies, ownership, receipt recovery, delayed bills and storage cleanup |
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
-| Hosted drill completed late | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
+| Warm synthetic drill passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
 | Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
@@ -96,4 +96,21 @@ All 16 watchdog tests passed. Wrangler validated the fixture bundle and imported
 
 The hosted Worker ran in fixture mode without a Vast key. The first observed check removed the synthetic instance 466 seconds after seeding, **346 seconds past the two-minute deadline**. D1 recorded absence at 526 and 586 seconds and zero remaining fixture rows. The schedule was new. This measures first activation and cannot predict steady-state delay. The laptop polled read-only status after seeding. No real provider deletion, laptop outage, disk cleanup or billing was tested.
 
-The Worker and consumed D1 slot remain deployed for inspection. After the drill the API returned an empty cron list and disabled public and preview URLs. Keep V1 blocked. For the next rehearsal verify a recent scheduled heartbeat before arming a fresh timed fixture. Require independent receipt recovery, alert delivery, bounded compute and storage and approval before any live trial.
+The Worker and consumed D1 slot remain deployed for inspection. After the drill the API returned an empty cron list and disabled public and preview URLs. Keep V1 blocked. The next rehearsal needs a recent scheduled heartbeat before arming a fresh timed fixture. Require independent receipt recovery, alert delivery, bounded compute and storage and approval before any live trial.
+
+### Cloudflare warm drill on 1 to 2 January 2027 UTC
+
+A separate private Worker and fresh D1 database waited through initial trigger propagation. Two scheduled checks arrived 60 seconds apart. The arming transaction required a check no older than 30 seconds. The [report](../../../examples/vast-watchdog/report.sql) passed for the two-minute synthetic lease.
+
+| Observation | Seconds from arming |
+|---|---:|
+| Watching | 54 and 114 |
+| Deadline | 120 |
+| Deletion attempt and acknowledgement tick | 174 |
+| Empty inventory | 234 and 294 |
+
+The delay was 54 seconds versus 346 in the cold drill. This single observation cannot bound future lateness. Times are recorded at tick start. No actual provider calls or charges were measured. The completed schedule was removed and both public and preview URLs were disabled. Preserve both D1 records. Use a fresh database and unused name for any repeat.
+
+The first version of the recording trigger changed the D1 write count. The local Cloudflare runtime caught a false concurrency failure that SQLite unit tests missed. The deployed Worker checks the returned revision instead. The operator and insertion trigger enforced 30 seconds even though the initial hosted readiness view allowed 45. The consolidated schema uses 30 throughout. Both runtime paths and 28 offline tests passed. Opus reviewed the gate and the offline notification inspector.
+
+The [receipt investigation](../../../examples/vast-watchdog/README.md#if-the-rental-reply-is-lost) found a creation event but no guarantee of the required fields. No webhook, external alert or live credential was installed. Next obtain evidence of the actual structured receipt fields and delivery timing, test an independent missed-check alert, and verify provider expiry and residual costs. Keep Vast starts disabled.

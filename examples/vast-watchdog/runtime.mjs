@@ -21,12 +21,17 @@ for (const mode of ['fixture', 'destroy']) {
     for (const sql of fs.readFileSync('schema.sql','utf8').split(/\n(?=CREATE )/)) {
       if (sql.startsWith('CREATE')) await db.prepare(sql).run()
     }
+    const worker = await mf.getWorker()
+    if (mode === 'fixture') {
+      await db.prepare('INSERT INTO pulse VALUES(unixepoch()-60,unixepoch()-60)').run()
+      await worker.scheduled({cron:'* * * * *', scheduledTime: Date.now()})
+      assert.equal((await db.prepare('SELECT ready FROM readiness').first()).ready, 1)
+    }
     const drill = fs.readFileSync('drill.sql','utf8')
       .replaceAll("'fixture'", "'" + mode + "'")
       .replace('unixepoch(),unixepoch()+120','unixepoch()-130,unixepoch()-10')
     for (const sql of drill.split(';')) if (sql.trim()) await db.prepare(sql).run()
-    rows = (await db.prepare('SELECT * FROM fixture').all()).results
-    const worker = await mf.getWorker()
+    rows = (await db.prepare('SELECT receipt AS id,label FROM lease').all()).results
     await worker.scheduled({cron:'* * * * *'})
     const result = await db.prepare('SELECT state FROM lease').first()
     assert.equal(result.state, 'acknowledged')
