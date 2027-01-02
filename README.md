@@ -180,6 +180,7 @@ software or a service we can't bundle. We haven't reviewed them; check each proj
 
 | Add-on | What it does | Needs |
 |--------|--------------|-------|
+| [Shager](https://github.com/shagerai/shager-mcp/tree/main/integrations/agent-video-toolkit) | `/shager` uploads a finished render and saves a draft post with a caption for each selected social account | Node 18 or later and a Shager account (hosted) |
 | [VOICEPEAK for voiceover.py](https://github.com/fialuxe/claude-code-video-toolkit-expand-ja-voicepeak/) | Offline Japanese TTS provider (patches `voiceover.py`) | VOICEPEAK (paid, local) |
 | [arkiv](https://github.com/vulture-s/arkiv) | Natural-language search (EN/中文/日本語) over your own footage archive, returning scenes with start/end timecodes to use as a template's `videoFile` | A local arkiv instance (source-available, PolyForm Perimeter) |
 | [Upload-Post publishing](https://github.com/Upload-Post/claude-code-video-toolkit-upload-post) | Publish a rendered video to TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest and Bluesky via a `/publish-social` command | An Upload-Post account and API key (hosted, free plan available) |
