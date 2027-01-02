@@ -3,7 +3,7 @@
 **To draw a finished film on a rented card, use [one command](cloud-render.md).** This page is about the live session: one
 scene held open, here or on a rented machine, while you try poses, lenses and light. It also describes the older batch system.
 
-Experimental. A cloud account is optional. Two commands here rent a GPU and cost money: `blender_session.py start --cloud runpod`
+Experimental. A cloud account is optional. Paid commands include `blender_session.py start --cloud runpod`
 with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-start` and the digest of a preview you approved.
 
 ## Which path for a slow render
@@ -15,6 +15,7 @@ with `--authorize-spend`, and `blender_render.py batch submit` with `--approve-s
 | Cycles frames that must resume after a stop | [Local batch](projects/cloud-rendering/QUICKSTART.md), `blender_render.py batch`. Cycles on four CPU threads, so it is slow | Checked frames, then a film with sound |
 | Private, and too slow here | [One RunPod Secure Pod over SSH](#runpod-rehearsal-and-limits), `blender_session.py start --cloud runpod` | PNG files copied back. You join them and add the sound |
 | Finished public Cycles film with independent frames | [Film command](cloud-render.md), `render --cloud salad --public`, up to ten machines | Checked movie |
+| Supervised Vast qualification | [Trial command](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial), `batch vast`. Only a separately approved supervised start can spend money | One to three public Cycles PNGs |
 | Older supervised batch, public Cycles with independent frames | [One supervised marketplace worker](projects/cloud-rendering/OPERATIONS.md#submit-one-supervised-public-worker), `batch submit`, on SaladCloud. Someone stays with it to the end. Vast previews remain available. The [supervised Vast trial](projects/gpu-providers/HANDOFF.md#supervised-vast-retry) returned three checked frames. The command still blocks Vast starts pending independent shutdown and storage safeguards. Unattended use is deferred | Checked frames, then a film |
 
 [SaladCloud for Blender renders](salad.md) has the price, the setup and what it cannot do. Marketplace hosts can read your files, so send no private scene there. For a few frames a rented GPU often loses to

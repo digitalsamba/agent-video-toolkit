@@ -17,6 +17,35 @@ uv run tools/unreal_cloud.py providers
 
 The comparison grants no spending permission. For a live start use the explicitly approved provider and original scope. Automatic rental still requires a reviewed saved plan and digest.
 
+## Supervised Vast Cycles trial
+
+Use `batch vast` only for an explicitly approved public Blender trial. The ordinary film, saved plan and `batch submit` paths cannot start Vast. This separate command is experimental. It does not qualify Unreal, EEVEE, a full film or unattended operation.
+
+Use one checkout and one controller for the account. Configure the two distinct Vast keys in the [private marketplace configuration](../cloud-rendering/OPERATIONS.md) and private R2 staging. Disable automatic top-up, check available credit and settle any open rental before starting. The owner must allow strangers to read every bundled file. Keep the provider console open for manual cleanup. Do not copy private preview files into chat.
+
+The [example configuration](../../../examples/gpu-planning/vast-trial.json) selects frames 49, 181 and 334, one RTX 4090, a 600 second controller deadline and a USD 0.30 planning limit. Use a new private directory. These first two commands spend nothing.
+
+```sh
+uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
+  --engine cycles --config examples/gpu-planning/vast-trial.json --out scratch/vast-job
+uv run tools/blender_render.py batch vast scratch/vast-job/job.json --run scratch/vast-run
+```
+
+For another public source, review the project, revision, frame numbers, file visibility and independence before preparing the job. Use one to three frames, a single worker, CUDA, no automatic retries and a maximum of 600 seconds. Use `batch package` for an authored blend only with matching camera and shot metadata. The preview runs local Blender preflight and checks the account, inventory and eligible offers. It writes a private plan and storage scope. Review the job, files, rate, hold and expiry. A refresh replaces the digest. A missing listing ends the attempt without switching hosts.
+
+The hold uses the hourly ceiling through the requested duration plus five minutes for cleanup, 30 GB inbound, 1 GB outbound at the quoted rates and USD 0.002 for requests. It covers one attempt in its own journal. Check the entire project budget separately. Real charges can exceed the hold, especially after a controller outage or delayed storage deletion.
+
+**Only after the owner approves that exact attempt, public transfer and potential overrun**, repeat the same preview command with both `--supervised` and `--approve-start DIGEST`. The digest expires in ten minutes. The command checks the listing and rates again. A new job or changed price requires a new review. A one-use marker in `scratch/vast-trials` is consumed before staging. Keep that directory intact. Success exports validated PNGs under `scratch/vast-run/frames/SHOT/`. Check their appearance separately.
+
+On interruption inspect the Vast console immediately and compare the saved receipt in `state.sqlite` with the exact instance. A local watchdog can act only while the host is running. A lost create reply may leave a billing instance. Do not retry or delete by label alone. Resolve ownership manually and verify compute and storage absence. Inspect charges separately.
+
+After all workers close, use the job UUID from the preview for this cleanup preview. Review the generated scope privately against the intended bucket. Repeat with `--approve-recovery DIGEST` using the cleanup digest to apply it. Check the result for pending sweeps. Shared input cache retention follows the [storage runbook](../cloud-rendering/OPERATIONS.md).
+
+```sh
+uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
+  --journal scratch/vast-run/state.sqlite --scope-file scratch/vast-run/scope.json --wait-seconds 660
+```
+
 ## Compare saved GPU offers
 
 Use this experimental tool when you have measured timings and current quotes. It reads a local JSON file. It cannot discover stock, buy compute or certify the evidence you give it. Keep account information, asset lists, approvals and provider receipts in private storage.

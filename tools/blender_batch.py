@@ -311,6 +311,12 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    vast = actions.add_parser("vast", help="preview a supervised public Cycles trial on one Vast GPU",
+                              allow_abbrev=False)
+    vast.add_argument("job")
+    vast.add_argument("--run", required=True, help="new private directory for this one attempt")
+    vast.add_argument("--approve-start", help="rent once with the approved live preview digest")
+    vast.add_argument("--supervised", action="store_true", help="accept supervision and possible billing overrun")
     submit = actions.add_parser("submit", help="preview one supervised public marketplace worker",
                                 allow_abbrev=False)
     submit.add_argument("job", help="prepared job file")
@@ -449,6 +455,14 @@ def main(args):
                 lengths = read(args.hold_lengths)
                 if not isinstance(lengths, list):
                     raise ValueError("Expected a JSON array of hold lengths")
+        if args.action == "vast":
+            from blender_vast import trial
+
+            if args.supervised != (args.approve_start is not None):
+                raise ValueError("Paid Vast trial requires --supervised and --approve-start together")
+            result = trial(args.job, args.run, args.approve_start)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "submit":
             from blender_submit import submit
 

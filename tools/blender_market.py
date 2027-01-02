@@ -395,6 +395,9 @@ class Vast(Marketplace):
     def check_start(self):
         raise ValueError("Vast starts are on hold pending supervised qualification")
 
+    def before_submission(self):
+        self.check_start()
+
     def _create(self, quote, name, image, command, env):
         self.check_start()
         flags = " ".join("-e " + k + "=" + v for k, v in env.items())
@@ -545,6 +548,9 @@ def _reconcile_owned(api, budget, row, sleep, require_receipt):
             "SELECT 1 FROM market_submissions WHERE worker=?", (name,)
         ).fetchone():
             raise CatalogError("Unconfirmed create without submission marker")
+        if row["provider"] == "vast":
+            # A user-supplied label alone cannot authorise adoption or destruction.
+            raise CatalogError("Unconfirmed Vast create. Inspect the account before recovery")
         for _ in range(15):
             try:
                 current = api.find(name)
@@ -708,6 +714,8 @@ def allocation(
                 try:
                     if checkpoint is not None:
                         _checkpoint(checkpoint, row)
+                    if isinstance(api, Vast):
+                        api.before_submission()
                     with db.transaction() as conn:
                         check_peer()
                         if checkpoint is not None:
@@ -765,7 +773,7 @@ def allocation(
                                 phase = "render"
                                 yield worker
                                 return
-                        sleep(6)
+                        sleep(14 if api.provider == "vast" else 6)
                     raise TimeoutError("Worker provisioning expired")
                 except BaseException as error:
                     if stop is not None:

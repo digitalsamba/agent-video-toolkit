@@ -1,0 +1,221 @@
+"""One supervised public Cycles trial. Live preview is read-only at both providers."""
+
+from contextlib import closing
+from datetime import datetime, timezone
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
+import math
+import secrets
+import time
+
+from blender_batch import preflight, read
+from blender_budget import Approval, Budget, worker_hold, units
+from blender_channel import BOOT, Channel, IMAGE, WORKER
+from blender_dispatch import report
+from blender_job import RenderJob, _canonical
+from blender_market import Vast, connect, _run_one
+from blender_preflight import check_recovery, _request, _vast
+from blender_provider import assess
+from blender_session import digest, lock
+from blender_state import Journal
+from blender_storage import PrivateStore, verify_tree
+
+
+CONTROL = Path(__file__).resolve().parents[1] / "scratch/vast-trials"
+
+
+class Refused(ValueError):
+    """Fixed messages only."""
+
+
+def require(condition, message):
+    if not condition:
+        raise Refused(message)
+
+
+def validate(job):
+    doc = job.to_dict()
+    opts = doc["execution"]
+    require(opts["providers"] == ["vast"] and opts["regions"] == ["ANY"]
+            and opts["sensitivity"] == "public" and opts["backends"] == ["CUDA"]
+            and opts.get("gpu") == "4090" and opts["max_workers"] == 1
+            and opts["max_retries"] == 0 and 1 <= len(doc["frames"]) <= 3
+            and 120 <= opts["provision_seconds"] < opts["max_seconds"] <= 600
+            and IMAGE.endswith("@sha256:" + doc["inputs"]["image_sha256"]),
+            "Use the supervised Vast configuration with one to three public Cycles frames")
+    return opts
+
+
+def quotes(api, now):
+    rows = _vast(api.session, *api.args, details=True)
+    # Verify both clocks and on-demand status on every refresh.
+    filtered = [r for r in rows if r.get("rentable") is True and r.get("rented") is False
+                and r.get("is_bid") is False and type(r.get("end_date")) in (float, int)
+                and math.isfinite(r["end_date"]) and r["end_date"] >= now.timestamp() + 1200]
+    offers = Vast.quotes_from_rows(now, filtered)
+    require(len({o.address for o in offers}) == len(offers), "Duplicate listing. Refresh the catalogue")
+    return offers
+
+
+def terms(offer, opts):
+    # Same traffic scenario as the supervised probe, plus five minutes for cleanup.
+    fixed = (30 * Decimal(str(offer["down_usd_gb"])) + Decimal(str(offer["up_usd_gb"]))
+             + Decimal(str(opts["max_hourly_usd"])) / 12 + Decimal("0.002"))
+    return dict(startup_s=120, load_s=0, transfer_s=0, idle_s=0, seconds_per_frame=1,
+                retry_fraction=0, fixed_usd=units(fixed, reserve=True) / 1e6, bounded_extras=False)
+
+
+class _TrialBudget(Budget):
+    def check_extras(self, offer, approval):
+        # The operator explicitly accepts a reservation model for this trial alone.
+        opts = validate(self.journal.load(approval.job_id))
+        require(approval.provider == "vast" and offer["extra_usd_h"] == 0
+                and offer["fixed_usd"] == terms(offer, opts)["fixed_usd"],
+                "Unexpected trial charge")
+
+
+def select(job, candidates, now, address=None):
+    opts = validate(job)
+    choices = []
+    for quote in candidates:
+        if address is not None and quote.address != address:
+            continue
+        limits = terms(quote.offer, opts)
+        hold = worker_hold(opts["max_hourly_usd"], 0, opts["max_seconds"], limits["fixed_usd"])
+        if hold <= units(opts["budget_usd"]) and not assess(job.to_dict(), {**quote.offer, **limits}, now):
+            choices.append((quote, limits, hold))
+    require(choices, "No matching Vast listing within the trial limits. Refresh the preview")
+    return min(choices, key=lambda x: (x[1]["fixed_usd"] + x[0].offer["gpu_usd_h"]
+                                       * opts["max_seconds"] / 3600, x[0].address))
+
+
+def account(api, opts):
+    info = _request(api.session, "Vast account", api.base + "/v0/users/current/", api.headers)
+    require(type(info.get("id")) is int and info["id"] > 0 and not info["autobill_amount"]
+            and not info["autobill_threshold"] and float(info["credit"]) >= opts["budget_usd"],
+            "Check Vast account, available credit and disabled auto top-up")
+    return info["id"]
+
+
+class _Trial(Vast):
+    """Separate capability from the default, disabled Vast client."""
+    def __init__(self, client, approved, clock):
+        super().__init__(client.session, client.args)
+        self.approved, self.clock = approved, clock
+        self.headers["User-Agent"] = "studio-v1/1 dispatch-" + approved["tag"]
+        self.sent = False
+
+    def check_start(self):
+        require(not self.sent and self.clock() < self.approved["expires"], "Trial expired or used")
+
+    def quotes(self, now):
+        return quotes(self, now)
+
+    def before_submission(self):
+        require(not self.audit_inventory(), "Account occupied before dispatch")
+        self.check_start()
+
+    def _call(self, method, path, **kwargs):
+        # Vast._create calls check_start again immediately before the PUT.
+        if method == "PUT":
+            self.check_start()
+            require(path == "/v0/asks/" + self.approved["address"] + "/"
+                    and kwargs["body"]["image"] == IMAGE, "Changed listing or worker image")
+            self.sent = True
+        return super()._call(method, path, **kwargs)
+
+
+def proof(job, folder, config, owner, quote, hold, tag, expires):
+    scripts = {name: digest(WORKER / name) for name in ("session_worker.py", "frame_upload.py", "market_worker.py")}
+    return dict(version="vast-supervised-1", job=job.json_text, directory=str(folder), account=owner,
+                bucket=config["bucket_name"], endpoint=config["endpoint_url"], image=IMAGE,
+                scripts=scripts, bootstrap=BOOT, tag=tag, expires=expires, address=quote.address,
+                hourly=quote.offer["gpu_usd_h"], down=quote.offer["down_usd_gb"],
+                up=quote.offer["up_usd_gb"], hold=hold)
+
+
+def _private_write(path, document):
+    temporary = path.with_suffix("." + secrets.token_hex(16))
+    temporary.touch(mode=0o600, exist_ok=False)
+    temporary.write_text(_canonical(document))
+    temporary.replace(path)
+
+
+def trial(job_file, run, approval=None, *, clock=time.time, sleep=time.sleep):
+    from file_transfer import get_r2_client
+    consumed = False
+    try:
+        job_path = Path(job_file).resolve(strict=True)
+        job = RenderJob(job_path.read_text())
+        opts = validate(job)
+        doc = job.to_dict()
+        verify_tree(job_path.parent, doc["inputs"]["files"])
+        folder = Path(run).resolve()
+        folder.mkdir(mode=0o700, exist_ok=True)
+        require(not folder.stat().st_mode & 0o077, "Use a private trial directory")
+        plan, journal = folder / "preview.json", folder / "state.sqlite"
+        CONTROL.mkdir(mode=0o700, parents=True, exist_ok=True)
+        require(not CONTROL.is_symlink() and not CONTROL.stat().st_mode & 0o077, "Use private trial storage")
+        used = CONTROL / doc["id"]
+        with (lock(CONTROL / "account.lock"), lock(folder / "trial.lock"),
+              lock(folder / "state.sqlite.market.lock")):
+            require(not used.exists(), "Job already attempted. Inspect the original trial")
+            require(not (folder / "frames").exists(), "Use a fresh trial directory without frames")
+            require(not journal.exists() and not journal.is_symlink(), "Trial already consumed. Inspect the journal")
+            saved = read(plan) if approval is not None else None
+            if approval is not None:
+                require(saved and approval == sha256(_canonical(saved).encode()).hexdigest()
+                        and clock() < saved["expires"], "Changed or expired approval")
+            preflight(job, job_path.parent, folder)
+            require(check_recovery("vast", live=True)["ok"], "Check both Vast keys and empty inventories")
+            client, config = get_r2_client()
+            require(client is not None, "Configure private R2 staging")
+            with closing(client), connect("vast") as api:
+                require(client.meta.endpoint_url == config["endpoint_url"] ==
+                        "https://" + config["account_id"] + ".r2.cloudflarestorage.com", "Unexpected R2 endpoint")
+                owner = account(api, opts)
+                now = datetime.fromtimestamp(clock(), timezone.utc)
+                chosen, limits, hold = select(job, quotes(api, now), now, saved["address"] if saved else None)
+                record = proof(job, folder, config, owner, chosen, hold,
+                               saved["tag"] if saved else secrets.token_hex(16),
+                               saved["expires"] if saved else int(clock()) + 600)
+                token = sha256(_canonical(record).encode()).hexdigest()
+                if approval is None:
+                    _private_write(plan, record)
+                    _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
+                                                              bucket_name=config["bucket_name"]))
+                    return dict(preview=True, provider="vast", job=doc["id"], frames=doc["frames"],
+                                picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],
+                                hourly_usd=record["hourly"], hold_usd=hold/1e6, budget_usd=opts["budget_usd"],
+                                max_seconds=opts["max_seconds"], maximum_liability_usd=None,
+                                transfer_allowance_gb=dict(inbound=30, outbound=1),
+                                notice="Public files. One supervised attempt. No provider deadline or hard bill limit.")
+                require(token == approval and clock() < record["expires"], "Listing or trial inputs changed. Preview again")
+                # Creating this file consumes the attempt before any upload, including on interruption.
+                used.touch(mode=0o600, exist_ok=False)
+                consumed = True
+                journal.touch(mode=0o600, exist_ok=False)
+                with closing(Journal(journal, clock)) as db:
+                    key = db.submit(job)
+                    db.db.execute("INSERT INTO market_starts(scope_hash,approval) VALUES(?,?)",
+                                  (sha256(record["tag"].encode()).hexdigest(), token))
+                    store = PrivateStore(client, record["bucket"], job, clock=clock, journal=db)
+                    channel = Channel(job, job_path.parent, folder, store, output_root=folder)
+                    end = datetime.fromtimestamp(record["expires"] + opts["max_seconds"], timezone.utc)
+                    consent = Approval(key, job.picture_hash, "vast", "ANY", opts["budget_usd"],
+                                       end.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                    _run_one(_Trial(api, record, clock), _TrialBudget(db), consent, job,
+                             chosen, limits, channel, sleep, None)
+                    if db.row(key)["state"] == "COMPLETED":
+                        channel.queue.outputs.sequence(db, folder / "frames")
+                    result = report(db, key)
+                    result.update(preview=False, pending_storage_buckets=len(db.outstanding_buckets(key)))
+                    return result
+    except (Exception, KeyboardInterrupt) as error:
+        if consumed:
+            raise Refused("Attempt consumed. Check Vast inventory now, then state.sqlite and R2. "
+                          "A lost reply can leave a billing instance. Do not retry.") from None
+        if isinstance(error, Refused):
+            raise
+        raise Refused("Vast trial stopped before dispatch. Check inputs, both accounts and R2 configuration") from None

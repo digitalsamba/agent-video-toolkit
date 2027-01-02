@@ -1,0 +1,166 @@
+"""Supervised trial through the real journal, mocked API and in-memory object store."""
+import argparse
+from contextlib import nullcontext, redirect_stdout
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import test_blender_market as market
+import blender_vast as trial
+import blender_batch
+from blender_state import Journal
+
+
+class Trial(unittest.TestCase):
+    def setUp(self):
+        fixture = self.case = market.MarketplaceTests("test_vast")
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        self.job = fixture.root / "job.json"
+        self.run = fixture.root / "trial"
+        self.enterContext(patch.object(trial, "CONTROL", fixture.root / "control"))
+        self.doc = fixture.job.to_dict()
+        self.doc["execution"].update(providers=["vast"], max_retries=0)
+        self.job.write_text(json.dumps(self.doc))
+        self.now = fixture.now.timestamp()
+        self.api = fixture.vast
+        self.api.session.request.side_effect = self.transport
+        self.calls = []
+        self.ready = self.enterContext(patch("blender_vast.check_recovery", return_value={"ok":True}))
+        self.enterContext(patch("blender_vast.connect", side_effect=lambda name: nullcontext(self.api)))
+        self.enterContext(patch("file_transfer.get_r2_client", return_value=fixture.fake_r2()))
+        self.enterContext(patch("blender_batch.preflight"))
+        self.enterContext(patch("blender_vast.preflight"))
+        guard = self.enterContext(patch("blender_watchdog.guard"))
+        guard.return_value.__enter__.return_value.poll.return_value = None
+        self.owner = 12345678
+
+    def transport(self, method, url, **kwargs):
+        self.calls.append(method)
+        if url.endswith("/users/current/"):
+            return market.Mock(status_code=200,json=lambda:dict(id=self.owner,credit=10,
+                               autobill_amount=0,autobill_threshold=0))
+        data = self.case.api(method, url, **kwargs)
+        if url.endswith("/bundles/"):
+            data.json()["offers"][0].update(rentable=True,rented=False,is_bid=False,end_date=self.now+3600)
+        if "/asks/" in url:
+            self.assertRegex(kwargs["headers"]["User-Agent"], r"^studio-v1/1 dispatch-[0-9a-f]{32}$")
+        return data
+
+    def invoke(self, approval=None):
+        return trial.trial(self.job, self.run, approval, clock=lambda:self.now, sleep=lambda _:None)
+
+    def test_preview_render_and_no_replay(self):
+        result = self.invoke()
+        self.assertNotIn(str(self.owner),json.dumps(result))
+        self.assertIsNone(result["maximum_liability_usd"])
+        for name in ("preview.json", "scope.json"):
+            self.assertFalse((self.run/name).stat().st_mode & 0o077)
+        self.assertNotIn("PUT",self.calls)
+        self.assertFalse(self.case.storage.items)
+        self.assertFalse((self.run/"state.sqlite").exists())
+        finished = self.invoke(result["approval"])
+        self.assertEqual(finished["valid"], 2)
+        self.assertEqual(finished["state"], "COMPLETED")
+        self.assertEqual(finished["active_workers"],0)
+        self.assertEqual(self.case.storage.frames,[1,2001])
+        self.assertEqual(sorted(f.name for f in (self.run/"frames").glob("*/*.png")),
+                         ["f_0001.png", "f_2001.png"])
+        self.assertEqual(self.calls.count("DELETE"),1)
+        with self.assertRaises(trial.Refused):
+            self.invoke(result["approval"])
+        self.run = self.case.root / "second"
+        with self.assertRaisesRegex(trial.Refused,"already attempted"):
+            self.invoke()
+        self.assertEqual(self.calls.count("PUT"),1)
+
+    def test_no_submission_after_inventory_changes(self):
+        token = self.invoke()["approval"]
+        with patch.object(trial._Trial, "audit_inventory", return_value=[{"id":"other"}]):
+            with self.assertRaisesRegex(trial.Refused, "Attempt consumed"):
+                self.invoke(token)
+        self.assertNotIn("PUT", self.calls)
+        db = Journal(self.run/"state.sqlite",readonly=True)
+        self.addCleanup(db.close)
+        worker = db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(worker["state"],"CLOSED")
+        self.assertEqual(worker["reserved"],0)
+        self.assertFalse(db.db.execute("SELECT 1 FROM market_submissions").fetchone())
+
+    def test_reject_changed_price_owner_expiry_or_approval(self):
+        token = self.invoke()["approval"]
+        with self.assertRaises(trial.Refused):
+            self.invoke("bad")
+        self.owner += 1
+        with self.assertRaises(trial.Refused):
+            self.invoke(token)
+        self.owner -= 1
+        self.case.rate += .01
+        with self.assertRaises(trial.Refused):
+            self.invoke(token)
+        self.now += 601
+        with self.assertRaises(trial.Refused):
+            self.invoke(token)
+        self.assertNotIn("PUT", self.calls)
+        self.assertFalse(self.case.storage.items)
+
+    def test_uncertain_reply_never_retried_or_deleted_by_label(self):
+        token = self.invoke()["approval"]
+        self.case.fail_create = True
+        with self.assertRaises(trial.Refused):
+            self.invoke(token)
+        with self.assertRaises(trial.Refused):
+            self.invoke(token)
+        self.assertEqual(self.calls.count("PUT"),1)
+        self.assertNotIn("DELETE",self.calls)
+        db = Journal(self.run/"state.sqlite",readonly=True)
+        self.addCleanup(db.close)
+        worker = db.db.execute("SELECT * FROM workers").fetchone()
+        self.assertEqual(worker["state"],"CLEANUP_REQUIRED")
+        self.assertIsNone(worker["handle"])
+        self.assertGreater(worker["reserved"],0)
+
+    def test_invalid_inputs_stop_before_network(self):
+        for key,value in (("sensitivity","private"),("providers",["salad"]),("max_retries",1),
+                          ("max_workers",2),("max_seconds",601)):
+            doc = json.loads(json.dumps(self.doc))
+            doc["execution"][key]=value
+            self.job.write_text(json.dumps(doc))
+            with self.assertRaises(trial.Refused):
+                self.invoke()
+        self.assertFalse(self.calls)
+        self.ready.assert_not_called()
+
+    def test_cli_requires_explicit_supervision(self):
+        parser=argparse.ArgumentParser()
+        blender_batch.add_parser(parser.add_subparsers())
+        for flags in (["--supervised"],["--approve-start","token"]):
+            args=parser.parse_args(["batch","vast",str(self.job),"--run",str(self.run),*flags])
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(blender_batch.main(args),2)
+        self.assertFalse(self.calls)
+
+    def test_explicit_supervised_cli_round_trip(self):
+        parser = argparse.ArgumentParser()
+        blender_batch.add_parser(parser.add_subparsers())
+        command = ["batch", "vast", str(self.job), "--run", str(self.run)]
+        run = trial.trial
+        with patch.object(trial, "trial") as call:
+            call.side_effect = lambda job, folder, token: run(
+                job, folder, token, clock=lambda:self.now, sleep=lambda _:None)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(blender_batch.main(parser.parse_args(command)), 0)
+            token = json.loads(out.getvalue())["approval"]
+            self.assertFalse(self.case.created)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                approved = command + ["--supervised","--approve-start",token]
+                self.assertEqual(blender_batch.main(parser.parse_args(approved)), 0)
+            self.assertEqual(json.loads(out.getvalue())["valid"], 2)
+            self.assertNotIn("private-key", out.getvalue())
+            self.assertEqual(len(self.case.created), 1)

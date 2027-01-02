@@ -1065,6 +1065,9 @@ watch(db, sys.argv[2], sys.stdin, lambda: print("ready", flush=True),
       connector=lambda provider: nullcontext(api), sleep=lambda _: None)
 assert api.destroy.call_args.args == (sys.argv[2], "42")
 """
+        # The supervised Vast command also holds the dispatch lock while the guard runs.
+        from blender_session import lock
+        self.enterContext(lock(self.root / "state.market.lock"))
         with subprocess.Popen(
             [sys.executable, "-c", code, str(self.root / "state"), row["id"], str(self.db.clock())],
             cwd=Path(__file__).resolve().parents[2] / "tools",

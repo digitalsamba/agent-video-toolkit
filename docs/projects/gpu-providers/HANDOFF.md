@@ -6,7 +6,7 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 Start with [the live comparison](USAGE.md#compare-live-catalogues). For public independent Cycles frames check high priority Salad stock and the Vast trial screen. Use [the latest routing checks](#agent-routing-and-frame-recovery) before assuming a provider can accept work.
 
-S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast retry](#supervised-vast-retry) returned three checked frames. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
+S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. The [supervised Vast retry](#supervised-vast-retry) returned three checked frames. See the [two-key comparison](#two-key-comparison-on-2-january-2027) for the account history. Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep ordinary Vast starts disabled. The separate [supervised Cycles trial](USAGE.md#supervised-vast-cycles-trial) needs its own approval.
 
 | State | Work | Evidence |
 |---|---|---|
@@ -37,7 +37,7 @@ From the repository root with dependencies installed, run the following. Extend 
 ```sh
 export UV_CACHE_DIR=scratch/uv-cache
 PYTHONPATH=tests/python uv run --offline --frozen python -m unittest \
-  test_vast_receipts test_vast_exposure test_blender_market test_blender_preflight test_blender_submit test_cloud_render \
+  test_vast_receipts test_vast_exposure test_blender_market test_blender_vast test_blender_preflight test_blender_submit test_cloud_render \
   test_unreal_cloud test_unreal_salad test_unreal_recovery \
   test_blender_budget test_blender_audit test_blender_durable_recovery test_blender_recovery_host \
   test_gpu_plan test_gpu_routing test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
@@ -247,3 +247,13 @@ The Disk Panic example blend used EEVEE. The actual S1 blend and a freshly compi
 The new Salad order assigns each helper a different part of a delayed worker's range before revisiting remaining frames. Each worker still covers every frame when alone. In a deterministic 540 frame simulation with one of five workers missing and completion updates every eight frame times, repeats fell from 324 to 12 and elapsed frame times from 216 to 138. This is a simulation. Verify real repeat counts, accepted frames, timing and cost in the next approved Salad run.
 
 Opus raised concerns about frame independence, preserving command settings and delayed completion updates. The revised comparison requires explicit independence and public sharing for a Salad recommendation. The tests exercise sparse input, failure recovery and delayed updates. A full run caught a shadowed Unreal status function. The corrected suite passed 473 tests. Final Opus review found no blocking issue. Live checks verified the low tier field and uppercase stock values.
+
+### Reusable supervised Vast trial
+
+2 January 2027, following `a0904087`. The [trial command](USAGE.md#supervised-vast-cycles-trial) separates a single supervised public Cycles attempt from general film and batch starts. This uses the marketplace channel, validated frame store, local journal and watchdog. The original paid experiment used a different bootstrap. The new path has no live rendering result yet.
+
+Packaging the earlier Disk Panic film blend without the original shot settings failed local camera and settings validation on frame 49. Preparing the public spec directly with the new example configuration passed all three frame checks. The live preview verified the two account views and found a USD 0.444444 per hour offer. One refresh found no affordable match. A later preview under the USD 0.30 plan gave a USD 0.227041 reservation. This is a changing catalogue sample. No upload or rental occurred.
+
+Opus identified races between run directories, uncertain receipts and final inventory checks. A checkout lock now covers trial admission through cleanup. A separate per-job marker blocks a second attempt from another directory. Check for an occupied account before committing the submission marker. A lost Vast reply retains the hold and requires manual review. Neither controller nor watchdog may delete based on a label alone. Use one checkout and resolve every attempt before starting a new job. The independent subprocess test also passed with the dispatch lock held.
+
+All 480 regression tests passed. The supervised command completed against simulated provider and storage services, exported numbered PNGs, refused changed approvals and retained an unresolved creation. The final Opus review reported no blocking code findings. The next verification is one separately approved supervised trial, visual review, expiry sweep and charge reconciliation. Keep general Vast starts and unattended operation disabled.
