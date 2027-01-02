@@ -382,11 +382,13 @@ def warn_copy(script: str, where: str) -> None:
 def read_script(script_path: str | None) -> str:
     """Read script from file or stdin."""
     if script_path:
-        with open(script_path) as f:
+        with open(script_path, encoding="utf-8-sig") as f:
             return f.read().strip()
     else:
         if sys.stdin.isatty():
             print("Reading script from stdin (Ctrl+D to end):", file=sys.stderr)
+        else:
+            sys.stdin.reconfigure(encoding="utf-8")
         return sys.stdin.read().strip()
 
 
@@ -819,7 +821,7 @@ def process_scene_directory(
     scenes = []
     for txt_file in txt_files:
         mp3_file = txt_file.with_suffix(".mp3")
-        script = txt_file.read_text().strip()
+        script = txt_file.read_text(encoding="utf-8-sig").strip()
         warn_copy(script, txt_file.name)
 
         if not script:

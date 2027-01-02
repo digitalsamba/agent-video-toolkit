@@ -235,8 +235,8 @@ def load_brand_colors(brand_name: str) -> str:
         log(f"Brand not found: {brand_path}", "warn")
         return ""
     try:
-        brand = json.loads(brand_path.read_text())
-    except (json.JSONDecodeError, OSError) as e:
+        brand = json.loads(brand_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
         log(f"Error reading brand: {e}", "warn")
         return ""
 

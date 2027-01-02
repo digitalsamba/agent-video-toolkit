@@ -185,7 +185,7 @@ def load_brand_voice_config(brand_name: str, voice: str | None = None) -> dict |
     voice_path = brand_dir / "voice.json"
     if not voice_path.exists():
         return None
-    with open(voice_path) as f:
+    with open(voice_path, encoding="utf-8") as f:
         config = json.load(f)
     voices = config.get("voices")
     if not isinstance(voices, dict) or not voices:
@@ -205,7 +205,7 @@ def list_brand_voices(brand_name: str) -> list[str]:
     voice_path = brand_dir / "voice.json" if brand_dir else None
     if not voice_path or not voice_path.exists():
         return []
-    with open(voice_path) as f:
+    with open(voice_path, encoding="utf-8") as f:
         voices = json.load(f).get("voices")
     return list(voices) if isinstance(voices, dict) else []
 

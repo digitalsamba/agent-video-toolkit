@@ -72,7 +72,7 @@ def main() -> int:
     stretched = 0
     for ph in phrases:
         txt = next((t / f"{ph}.txt" for t in takes if (t / f"{ph}.txt").exists()), None)
-        text = txt.read_text().strip() if txt else ""
+        text = txt.read_text(encoding="utf-8").strip() if txt else ""
         words = len(text.split())
         cands = []
         for t in takes:
@@ -95,7 +95,7 @@ def main() -> int:
         else:
             shutil.copy(src, out / f"{ph}.mp3")
         if txt:
-            (out / f"{ph}.txt").write_text(text + "\n")
+            (out / f"{ph}.txt").write_text(text + "\n", encoding="utf-8")
         final = duration(out / f"{ph}.mp3")
         report[ph] = {"chosen": best["take"], "tempo": round(tempo, 3), "dur": round(final, 2), "frames": round(final * 30),
                       "wpm": round(words / (best["spoken"] / tempo) * 60) if words else None, "sd": best["sd"], "candidates": cands}

@@ -66,7 +66,7 @@ def main() -> int:
         if not mp3.exists():
             continue
         sound = None
-        for w in json.loads(caps.read_text()):
+        for w in json.loads(caps.read_text(encoding="utf-8")):
             word = re.sub(r"[^a-z']", "", w["text"].lower())
             if word not in want:
                 continue

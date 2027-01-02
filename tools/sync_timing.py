@@ -893,7 +893,7 @@ Examples:
         )
         sys.exit(1)
 
-    config_text = config_path.read_text()
+    config_text = config_path.read_text(encoding="utf-8")
     template_type = detect_template_type(config_text, config_path)
 
     if not args.json:
@@ -941,7 +941,7 @@ Examples:
                 config_path, config_text, matches, args.padding,
             )
             if count > 0:
-                config_path.write_text(updated_text)
+                config_path.write_text(updated_text, encoding="utf-8")
                 output["applied"] = True
                 output["updates_applied"] = count
                 output["backup"] = str(config_path.with_suffix(".ts.bak"))
@@ -966,7 +966,7 @@ Examples:
             config_path, config_text, matches, args.padding,
         )
         if count > 0:
-            config_path.write_text(updated_text)
+            config_path.write_text(updated_text, encoding="utf-8")
             backup = config_path.with_suffix(".ts.bak")
             print(f"\nApplied {count} update(s) to {config_path}", file=sys.stderr)
             print(f"Backup saved to {backup}", file=sys.stderr)

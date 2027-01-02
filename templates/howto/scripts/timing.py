@@ -61,7 +61,7 @@ def lay(scenes: Path, layout: dict) -> dict | None:
                 return None
             words = [
                 {"text": w["text"], "startMs": w["startMs"], "endMs": w["endMs"]}
-                for w in json.loads(caps.read_text())
+                for w in json.loads(caps.read_text(encoding="utf-8"))
             ]
             n = frames(mp3)
             lines.append({"file": mp3.stem, "at": t, "frames": n, "words": words})

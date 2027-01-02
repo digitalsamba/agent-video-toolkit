@@ -770,7 +770,7 @@ def main():
 
             # Save transcript if requested
             if args.save_transcript:
-                with open(args.save_transcript, "w") as f:
+                with open(args.save_transcript, "w", encoding="utf-8") as f:
                     f.write(transcript_text)
                 if verbose:
                     print(f"Transcript saved to {args.save_transcript}", file=sys.stderr)
@@ -866,7 +866,7 @@ def main():
                 # Use provided transcript
                 if verbose:
                     print(f"Using transcript from {args.transcript}", file=sys.stderr)
-                with open(args.transcript) as f:
+                with open(args.transcript, encoding="utf-8-sig") as f:
                     transcript_text = f.read().strip()
                 transcription = {"text": transcript_text, "language_code": args.language}
             else:
@@ -884,7 +884,7 @@ def main():
 
                 # Save transcript if requested
                 if args.save_transcript:
-                    with open(args.save_transcript, "w") as f:
+                    with open(args.save_transcript, "w", encoding="utf-8") as f:
                         f.write(transcription["text"])
                     if verbose:
                         print(f"Transcript saved to {args.save_transcript}", file=sys.stderr)

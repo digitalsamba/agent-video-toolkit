@@ -180,8 +180,8 @@ def load_brand_music_hints(brand_name: str) -> dict:
         return {}
 
     try:
-        brand = json.loads(brand_path.read_text())
-    except (json.JSONDecodeError, OSError) as e:
+        brand = json.loads(brand_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
         log(f"Error reading brand: {e}", "warn")
         return {}
 
