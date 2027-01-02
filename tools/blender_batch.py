@@ -328,6 +328,10 @@ def add_parser(sub):
     vast.add_argument("job")
     vast.add_argument("--run", required=True, help="new private directory for this one attempt")
     vast.add_argument("--frame-seconds", type=int, help="measured seconds including transfers for 4 to 48 consecutive frames")
+    drill_mode = vast.add_mutually_exclusive_group()
+    drill_mode.add_argument("--cancel-after", type=int, help="end this supervised sequence after N accepted frames")
+    drill_mode.add_argument("--replace-run", help="require a different machine and host for the missing frames")
+    vast.add_argument("--avoid-run", help="exclude the listing, host and machine of a previous drill")
     vast.add_argument("--approve-start", help="rent once with the approved live preview digest")
     vast.add_argument("--supervised", action="store_true", help="accept supervision and possible billing overrun")
     submit = actions.add_parser("submit", help="preview one supervised public marketplace worker",
@@ -495,7 +499,8 @@ def main(args):
 
             if args.supervised != (args.approve_start is not None):
                 raise ValueError("Paid Vast trial requires --supervised and --approve-start together")
-            result = trial(args.job, args.run, args.approve_start, frame_seconds=args.frame_seconds)
+            result = trial(args.job, args.run, args.approve_start, frame_seconds=args.frame_seconds,
+                           cancel_after=args.cancel_after, replace_run=args.replace_run, avoid_run=args.avoid_run)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0 if result["preview"] or result["state"] == "COMPLETED" else 2
         if args.action == "submit":

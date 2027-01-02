@@ -89,7 +89,7 @@ def _salad(session, key, org, project, *, details=False, cpu=2):
     )
 
 
-def _vast(session, key, *, details=False):
+def _vast(session, key, *, details=False, drill=False):
     filters = dict(
         verified={"eq": True},
         rentable={"eq": True},
@@ -102,6 +102,9 @@ def _vast(session, key, *, details=False):
         limit=100 if details else 50,
         allocated_storage=30,
     )
+    if drill:
+        filters.update(inet_down_cost={"lte": 0.0024}, inet_up_cost={"lte": 0.02},
+                       disk_space={"gte": 30}, dph_total={"lte": 0.90})
     offers = _request(
         session,
         "Offer search",

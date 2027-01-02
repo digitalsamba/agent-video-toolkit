@@ -100,6 +100,26 @@ uv run tools/blender_render.py batch collect scratch/seq-job/job.json \
 
 Use a new output directory. Verified frames appear under `scratch/collected/frames/` with six-digit filenames, even for a partial export. The original journals retain their own completion states. This command cannot certify an assembled film.
 
+## Supervised cancellation drill
+
+Use only with separate spending approval for each attempt, public data and the [supervised cleanup procedure](#supervised-vast-cycles-trial). The public example below previews a planned interruption. Set project funds separately to cover both attempts before preparing the original job. A copied job does not replenish the budget. The first live drill timed out before the cancellation point. See the [failure record](HANDOFF.md#first-live-cancellation-drill).
+
+```sh
+uv run tools/blender_render.py batch vast scratch/seq-job/job.json --run scratch/first-run \
+  --frame-seconds 15 --cancel-after 4
+```
+
+The drill searches for low transfer costs before applying the catalogue limit. It selects a reported 24 GB RTX 4090 with positive host and machine identifiers. The preview binds the listing, host, machine and accepted frame count. Check that the actual rental matches the receipt and placement independently. The controller cancels after accepting the fourth frame before asking for a fifth. An intentional cancellation returns exit 2. Require `state=CANCELLED`, `valid=4` and `active_workers=0`. Verify inventory and deletion before any replacement. A timeout or unknown receipt does not count as a successful cancellation.
+
+Use [collection](#recover-completed-public-frames) with the first journal and `--prepare-missing`. Check the first four frames against the reference. For this fixture the remaining job must cover exactly frames 53 through 60. Preview a separate attempt.
+
+```sh
+uv run tools/blender_render.py batch vast "$REMAINING_JOB" --run scratch/second-run \
+  --frame-seconds 15 --replace-run scratch/first-run
+```
+
+The replacement needs a different listing, machine and host, unchanged account and staging, and the same picture identity. Use `--avoid-run DIR` on either drill command to exclude a previous failed placement as well. Repeat every preview option on the separately approved start. Check the second receipt, actual hardware and deletion independently. Collect the two journals together. Check the twelve unique frames in order and audit both storage scopes and charges. Never reuse a consumed job or infer permission to retry from a failure.
+
 ## Compare saved GPU offers
 
 Use this experimental tool when you have measured timings and current quotes. It reads a local JSON file. It cannot discover stock, buy compute or certify the evidence you give it. Keep account information, asset lists, approvals and provider receipts in private storage.

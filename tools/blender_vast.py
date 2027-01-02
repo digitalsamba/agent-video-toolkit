@@ -70,14 +70,21 @@ def sequence_plan(doc, seconds):
                 render_window_seconds=available)
 
 
-def quotes(api, now):
-    rows = _vast(api.session, *api.args, details=True)
+def quotes(api, now, placements=None):
+    rows = _vast(api.session, *api.args, details=True, drill=placements is not None)
     # Verify both clocks and on-demand status on every refresh.
     filtered = [r for r in rows if r.get("rentable") is True and r.get("rented") is False
                 and r.get("is_bid") is False and type(r.get("end_date")) in (float, int)
                 and math.isfinite(r["end_date"]) and r["end_date"] >= now.timestamp() + 1200]
     offers = Vast.quotes_from_rows(now, filtered)
     require(len({o.address for o in offers}) == len(offers), "Duplicate listing. Refresh the catalogue")
+    if placements is not None:
+        for row in filtered:
+            placement = {k: row.get(k) for k in ("machine_id", "host_id")}
+            if (all(type(v) is int and v > 0 for v in placement.values())
+                    and type(row.get("gpu_ram")) in (int, float) and 24000 <= row["gpu_ram"] <= 25000):
+                placements[str(row["id"])] = placement
+        offers = [q for q in offers if q.address in placements]
     return offers
 
 
@@ -135,7 +142,13 @@ class _Trial(Vast):
         require(not self.sent and self.clock() < self.approved["expires"], "Trial expired or used")
 
     def quotes(self, now):
-        return quotes(self, now)
+        if "placement" not in self.approved:
+            return quotes(self, now)
+        placements = {}
+        offers = quotes(self, now, placements)
+        require(placements.get(self.approved["address"]) == self.approved["placement"],
+                "Machine or host changed before dispatch")
+        return offers
 
     def before_submission(self):
         require(not self.audit_inventory(), "Account occupied before dispatch")
@@ -167,15 +180,58 @@ def _private_write(path, document):
     temporary.replace(path)
 
 
-def trial(job_file, run, approval=None, *, frame_seconds=None, clock=time.time, sleep=time.sleep):
+class _DrillChannel(Channel):
+    cancel_after = None
+
+    def render(self, lease, waiting, **kwargs):
+        result = super().render(lease, waiting, **kwargs)
+        if result == "accepted" and self.db.status(self.key)["counts"].get("COMPLETED") == self.cancel_after:
+            self.db.cancel_marketplace(self.key)
+        return result
+
+
+def _prior_run(path, job):
+    from blender_storage import collect_frames
+
+    folder = Path(path).resolve(strict=True)
+    prior = read(folder / "preview.json")
+    first = RenderJob(prior["job"])
+    key = first.to_dict()["id"]
+    journal = folder / "state.sqlite"
+    with closing(Journal(journal, readonly=True)) as db:
+        approval = sha256(_canonical(prior).encode()).hexdigest()
+        require(prior["directory"] == str(folder) and prior.get("cancel_after")
+                and db.row(key)["state"] == "CANCELLED"
+                and [row[0] for row in db.db.execute("SELECT approval FROM market_starts")] == [approval],
+                "Expected the original cancelled drill and unchanged preview")
+    partial = collect_frames(first, journal, [], None)
+    doc = job.to_dict()
+    require(job.picture_hash == first.picture_hash and doc["id"] != key
+            and doc["project"] == first.to_dict()["project"] and doc["frames"] == partial["missing"]
+            and len(partial["verified"]) == prior["cancel_after"], "Use only the original missing frames")
+    return prior
+
+
+def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None,
+          replace_run=None, avoid_run=None, clock=time.time, sleep=time.sleep):
     from file_transfer import get_r2_client
     consumed = False
+    closed_failure = False
     try:
         job_path = Path(job_file).resolve(strict=True)
         job = RenderJob(job_path.read_text())
         opts = validate(job)
         doc = job.to_dict()
         sequence = sequence_plan(doc, frame_seconds)
+        if cancel_after is not None:
+            require(type(cancel_after) is int and sequence and 0 < cancel_after < len(doc["frames"])
+                    and replace_run is None, "Cancel within a new sequence before its last frame")
+        prior = _prior_run(replace_run, job) if replace_run is not None else None
+        avoid = None
+        if avoid_run is not None:
+            require(prior or cancel_after, "Host exclusion requires a cancellation or replacement drill")
+            avoid = read(Path(avoid_run) / "preview.json")
+            require(avoid.get("placement") and avoid.get("address"), "Missing prior host evidence")
         verify_tree(job_path.parent, doc["inputs"]["files"])
         folder = Path(run).resolve()
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -202,19 +258,35 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, clock=time.time, 
                         "https://" + config["account_id"] + ".r2.cloudflarestorage.com", "Unexpected R2 endpoint")
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
-                chosen, limits, hold = select(job, quotes(api, now), now,
+                placements = {} if prior or cancel_after else None
+                candidates = quotes(api, now, placements)
+                if prior:
+                    require(prior["account"] == owner and prior["endpoint"] == config["endpoint_url"]
+                            and prior["bucket"] == config["bucket_name"], "Original account or staging changed")
+                for excluded in (prior, avoid):
+                    if excluded:
+                        candidates = [q for q in candidates if q.address != excluded["address"] and all(
+                            placements[q.address][k] != excluded["placement"][k] for k in ("machine_id", "host_id"))]
+                chosen, limits, hold = select(job, candidates, now,
                                                saved["address"] if saved else None, sequence=sequence)
                 record = proof(job, folder, config, owner, chosen, hold,
                                saved["tag"] if saved else secrets.token_hex(16),
                                saved["expires"] if saved else int(clock()) + 600)
                 if sequence:
                     record.update(version="vast-sequence-1", sequence=sequence)
+                if placements is not None:
+                    record.update(version="vast-drill-1", placement=placements[chosen.address],
+                                  cancel_after=cancel_after, replaces=sha256(_canonical(prior).encode()).hexdigest()
+                                  if prior else None)
+                if avoid:
+                    record.update(avoided=sha256(_canonical(avoid).encode()).hexdigest())
                 token = sha256(_canonical(record).encode()).hexdigest()
                 if approval is None:
                     _private_write(plan, record)
                     _private_write(folder / "scope.json", dict(job=doc["id"], account_id=config["account_id"],
                                                               bucket_name=config["bucket_name"]))
-                    return dict(preview=True, sequence=sequence, provider="vast", job=doc["id"], frames=doc["frames"],
+                    return dict(preview=True, sequence=sequence, cancel_after=cancel_after,
+                                distinct_replacement=bool(prior), provider="vast", job=doc["id"], frames=doc["frames"],
                                 picture_hash=job.picture_hash, approval=token, expires_unix=record["expires"],
                                 hourly_usd=record["hourly"], hold_usd=hold/1e6, budget_usd=opts["budget_usd"],
                                 max_seconds=opts["max_seconds"], maximum_liability_usd=None,
@@ -230,18 +302,28 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, clock=time.time, 
                     db.db.execute("INSERT INTO market_starts(scope_hash,approval) VALUES(?,?)",
                                   (sha256(record["tag"].encode()).hexdigest(), token))
                     store = PrivateStore(client, record["bucket"], job, clock=clock, journal=db)
-                    channel = Channel(job, job_path.parent, folder, store, output_root=folder)
+                    channel_cls = _DrillChannel if cancel_after else Channel
+                    channel = channel_cls(job, job_path.parent, folder, store, output_root=folder)
+                    if cancel_after:
+                        channel.cancel_after = cancel_after
                     end = datetime.fromtimestamp(record["expires"] + opts["max_seconds"], timezone.utc)
                     consent = Approval(key, job.picture_hash, "vast", "ANY", opts["budget_usd"],
                                        end.strftime("%Y-%m-%dT%H:%M:%SZ"))
-                    _run_one(_Trial(api, record, clock), _TrialBudget(db), consent, job,
-                             chosen, limits, channel, sleep, None)
+                    try:
+                        _run_one(_Trial(api, record, clock), _TrialBudget(db), consent, job,
+                                 chosen, limits, channel, sleep, None)
+                    except (Exception, KeyboardInterrupt):
+                        closed_failure = db.fail_closed_trial(key)
+                        raise
                     if db.row(key)["state"] == "COMPLETED":
                         channel.queue.outputs.sequence(db, folder / "frames")
                     result = report(db, key)
                     result.update(preview=False, pending_storage_buckets=len(db.outstanding_buckets(key)))
                     return result
     except (Exception, KeyboardInterrupt) as error:
+        if closed_failure:
+            raise Refused("Render failed after a recorded worker closure. Check inventory, "
+                          "report, transfers and charges before any new plan.") from None
         if consumed:
             raise Refused("Attempt consumed. Check Vast inventory now, then state.sqlite and R2. "
                           "A lost reply can leave a billing instance. Do not retry.") from None

@@ -333,3 +333,94 @@ class Trial(unittest.TestCase):
         with self.assertRaises(ValueError):
             collect_frames(original, first, also, self.case.root / "bad")
         self.assertFalse((self.case.root / "bad").exists())
+
+    def test_pinned_drill_requires_new_machine_and_host(self):
+        from uuid import uuid4
+        placement = dict(machine_id=10, host_id=20)
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                response.json()["offers"][0].update(placement)
+            return response
+
+        self.api.session.request.side_effect = transport
+        self.sequence(list(range(1, 13)))
+        def call(token=None, **kw):
+            return trial.trial(self.job, self.run, token, frame_seconds=15,
+                               clock=lambda: self.now, sleep=lambda _: None, **kw)
+
+        token = call(cancel_after=4)["approval"]
+        with self.assertRaises(trial.Refused):
+            call(token, cancel_after=5)
+        placement.update(machine_id=11)
+        with self.assertRaises(trial.Refused):
+            call(token, cancel_after=4)
+        placement.update(machine_id=10)
+        self.assertNotIn("PUT", self.calls)
+        result = call(token, cancel_after=4)
+        self.assertEqual((result["state"], result["valid"], result["active_workers"]), ("CANCELLED", 4, 0))
+        first = self.run
+        self.run = self.case.root / "new"
+        self.doc["id"] = str(uuid4())
+        self.sequence(list(range(6, 13)))
+        with self.assertRaisesRegex(trial.Refused, "missing frames"):
+            call(replace_run=first)
+        self.sequence(list(range(5, 13)))
+        for machine, host in [(10, 20), (10, 21), (11, 20)]:
+            placement.update(id=456, machine_id=machine, host_id=host)
+            with self.assertRaisesRegex(trial.Refused, "No matching"):
+                call(replace_run=first)
+        placement.update(machine_id=11, host_id=21)
+        avoided = self.case.root / "failed"
+        avoided.mkdir()
+        (avoided / "preview.json").write_text(json.dumps(dict(address="999", placement=placement)))
+        with self.assertRaisesRegex(trial.Refused, "No matching"):
+            call(replace_run=first, avoid_run=avoided)
+        quote = call(replace_run=first)
+        self.assertTrue(quote["distinct_replacement"])
+        self.assertNotIn("machine_id", json.dumps(quote))
+        result = call(quote["approval"], replace_run=first)
+        self.assertEqual(result["valid"], 8)
+        self.assertEqual(self.case.storage.frames, list(range(1, 13)))
+        self.assertEqual(self.calls.count("PUT"), 2)
+        self.assertEqual(self.calls.count("DELETE"), 2)
+
+    def test_timeout_does_not_leave_consumed_trial_rendering(self):
+        from contextlib import closing
+        self.sequence(list(range(1, 13)))
+        preview = self.attempt(15)
+        with patch.object(trial.Channel, "render", side_effect=TimeoutError()):
+            with self.assertRaisesRegex(trial.Refused, "recorded worker closure"):
+                self.attempt(15, preview["approval"])
+        with closing(Journal(self.run / "state.sqlite", readonly=True)) as db:
+            self.assertEqual(db.row(self.doc["id"])["state"], "FAILED")
+            self.assertEqual(db.db.execute("SELECT state FROM workers").fetchone()[0], "CLOSED")
+            self.assertEqual(db.status(self.doc["id"])["counts"], {"FAILED": 12})
+
+    def test_short_tail_is_an_ordinary_sample_on_a_distinct_host(self):
+        from uuid import uuid4
+        placement = dict(machine_id=10, host_id=20)
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                response.json()["offers"][0].update(placement)
+            return response
+
+        self.api.session.request.side_effect = transport
+        self.sequence([1, 2, 3, 4])
+        first = self.run
+        opts = dict(frame_seconds=15, cancel_after=3, clock=lambda: self.now, sleep=lambda _: None)
+        preview = trial.trial(self.job, first, **opts)
+        result = trial.trial(self.job, first, preview["approval"], **opts)
+        self.assertEqual(result["valid"], 3)
+        placement.update(id=456, machine_id=11, host_id=21)
+        self.doc["id"] = str(uuid4())
+        self.sequence([4])
+        opts = dict(replace_run=first, clock=lambda: self.now, sleep=lambda _: None)
+        second = self.case.root / "tail"
+        preview = trial.trial(self.job, second, **opts)
+        self.assertIsNone(preview["sequence"])
+        self.assertTrue(preview["distinct_replacement"])
+        result = trial.trial(self.job, second, preview["approval"], **opts)
+        self.assertEqual(result["valid"], 1)
+        self.assertEqual(self.case.storage.frames, [1, 2, 3, 4])
