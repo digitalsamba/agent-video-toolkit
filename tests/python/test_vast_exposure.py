@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from vast_exposure import screen
+from vast_exposure import loss_screen, screen
 
 
 class Exposure(unittest.TestCase):
@@ -29,6 +29,8 @@ class Exposure(unittest.TestCase):
         short = dict(self.row, id=321, dph_total=0.5, end_date=self.now+1800, duration=1800)
         data = screen([self.row, short], self.now)
         self.assertEqual(data["within_20_to_60_minutes"], 1)
+        mismatched = dict(short, duration=7200)
+        self.assertEqual(screen([mismatched], self.now)["within_20_to_60_minutes"], 0)
         self.assertEqual(data["cheapest_hourly"]["running_usd_h"], "0.400000")
         self.assertEqual(data["lowest_cost_to_listed_end"]["running_usd_h"], "0.500000")
         self.assertIsNone(data["maximum_liability_usd"])
@@ -45,3 +47,21 @@ class Exposure(unittest.TestCase):
     def test_duplicate_identity_rejected(self):
         with self.assertRaises(ValueError):
             screen([self.row, self.row], self.now)
+
+    def test_free_ancillaries_never_imply_a_hard_limit(self):
+        free = dict(self.row, rentable=True, rented=False, is_bid=False, storage_cost=0, storage_total_cost=0, inet_up_cost=0, inet_down_cost=0,
+                    duration=1800, end_date=self.now+1800)
+        data = loss_screen([free], self.now)
+        self.assertEqual(data["short_and_zero_extras"], 1)
+        self.assertFalse(data["provisioning_enabled"])
+        self.assertIsNone(data["maximum_liability_usd"])
+        for bad in (dict(storage_cost=1), dict(storage_total_cost=None), dict(inet_down_cost=0.01),
+                    dict(inet_up_cost=False), dict(duration=1199), dict(duration=9999), dict(end_date=self.now-10)):
+            data = loss_screen([{**free, **bad}], self.now)
+            self.assertEqual(data["short_and_zero_extras"], 0)
+
+    def test_loss_filters_recheck_availability_and_flag_full_pages(self):
+        for bad in (dict(rentable=False), dict(rented=True), dict(is_bid=True), dict(rented=0)):
+            row = {**self.row, 'rentable': True, 'rented': False, 'is_bid': False, **bad}
+            self.assertEqual(loss_screen([row], self.now)["priced"], 0)
+        self.assertTrue(loss_screen([self.row]*100, self.now)["possibly_truncated"])

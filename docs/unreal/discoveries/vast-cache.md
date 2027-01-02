@@ -65,3 +65,9 @@ The [create schema](https://docs.vast.ai/api-reference/instances/create-instance
 At 00:09 UTC the read-only 160 GB datacenter queries returned 77 verified offers with at least 23000 MB GPU RAM and seven RTX 4090 offers. Shortest positive windows were approximately 38.8 hours and 57.6 days respectively. Neither explicit 900 to 3600 second query returned an offer. The samples can overlap.
 
 The [separate Blender cost screen](../../../examples/vast-watchdog/README.md#exposure-if-the-controller-and-watchdog-both-fail) uses a 30 GB allocation and different hardware filters. Do not extrapolate its rates to an Unreal cache. The warm synthetic timer passed, but the live creation notification schema, provider cutoff, storage, transfer liability and graphics probe remain unresolved. No Vast resources were created.
+
+## Contract lookup and residual costs on 2 January 2027
+
+Two independent keys returned matching historical rental events from the [Vast audit API](https://docs.vast.ai/cli/reference/show-audit-logs). A contract ID can corroborate an instance independently of a laptop receipt. Visibility latency during a stalled boot and the immutable binding to the dispatch remain unverified. Keep private engine transfers disabled.
+
+At 01:00 UTC a wider [30 GB screening](../../../examples/vast-watchdog/README.md#provider-limits-to-confirm) returned 20 offers with zero quoted upload and download charges. All charged for disk. The free-disk search and 20 to 60 minute search were empty. No query reached its 100-row limit. This broader shape cannot qualify a 160 GB editor cache. [Negative balances](https://docs.vast.ai/guides/reference/billing) rule out using remaining credit as proof of the spending ceiling. Keep the independent deadline and storage requirements.

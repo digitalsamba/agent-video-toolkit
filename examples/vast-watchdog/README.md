@@ -95,3 +95,33 @@ The [rental FAQ](https://docs.vast.ai/guides/reference/faq/instances) describes 
 * Obtain a redacted signed example or a provider specification for the renter creation event. Require the authoritative ID, original label, account, event time and an unambiguous binding to one reserved request. The [creation API](https://docs.vast.ai/api-reference/instances/create-instance) returns a contract ID on success. A lost response requires another source. [Historical charges](https://docs.vast.ai/api-reference/billing/show-charges) support later reconciliation only.
 * Confirm a provider-enforced, non-extendable deadline covering stalled boot and disconnection. Require a hard limit on residual disk and network liability or an all-inclusive provider cap. A quote, account balance, notification or request timeout cannot stand in for one.
 * Independently verify the missed-ping and recovery emails, then require separate trial authority. No monitoring setting grants permission to rent.
+
+## Independent contract lookup
+
+Run the following from the toolkit root with the existing primary and recovery credentials. The optional journal is the original private Blender worker database. Keep the audit response private. It can contain unrelated account, key and network information.
+
+```sh
+uv run tools/vast_receipts.py --live-history
+uv run tools/vast_receipts.py --live-history --journal "$JOURNAL"
+uv run tools/vast_exposure.py --live-catalog --loss-screen
+```
+
+[The official audit command](https://docs.vast.ai/cli/reference/show-audit-logs) lists account activity. The read-only helper follows the v1 audit endpoint used by Vast CLI 1.15.1. It compares creation and deletion events from two distinct keys for the same account. Only aggregate counts go to stdout. Changes to the route list, unclear pagination, different snapshots and an unfamiliar account fail review. For a journal comparison at least one receipt must match. A match in a worker lifetime is a historical cross-check. It cannot determine which unreceipted request created an instance. An audit delete event records a request. Always check resource inventory separately.
+
+For a **future single public trial**, the tested Python helpers in [vast_receipts.py](../../tools/vast_receipts.py) define a stricter procedure. They are separate from the deployed Worker.
+
+1. Before dispatch use the recovery client to record an empty inventory and the account's rental event baseline. Pin the expected numeric account and launch key IDs independently, the fresh random V1 label and a dispatch window of at most 120 seconds. Reserve that key for the single attempt. Persist the intent independently of the laptop before attempting creation. The helper returns an in-memory object only.
+2. On loss of the reply never repeat the create. Once the dispatch window closes, allow at least 60 seconds for delayed records. This is a review delay with no provider latency guarantee. Use the recovery client to require exactly one new creation with matching account, launch key, time and previously unseen contract ID. Check both snapshots against an inventory containing only that ID and exact label.
+3. Treat the result as a candidate for review. The creation audit lacked an immutable request label in the observed history. No candidate can write a receipt or initiate deletion. Keep missing, delayed, conflicting or overlapping records unresolved. Do not send the full account log or general API credentials to the Worker.
+
+## Provider limits to confirm
+
+The wider screen queries verified, rentable single GPUs with at least 23000 MB VRAM, a 30 GB allocation and at least 20 minutes remaining. It runs separate searches for 20 to 60 minute listings, free disk and free traffic. Results can overlap. Treat 100 results as potentially truncated. The checks use both remaining time and the absolute offer end date. A match still leaves the maximum unknown.
+
+[Vast billing](https://docs.vast.ai/guides/reference/billing) allows a negative balance and continued storage billing after compute stops. A small prepaid credit balance or disabling automatic top-ups cannot establish an all-inclusive ceiling. Do not change payment settings to simulate a cap.
+
+### Draft question for provider support
+
+> We are evaluating one on-demand GPU with disposable local disk. Can the renter set a non-extendable deadline before boot and a hard total USD limit covering compute, disk after stop, upload, download and delayed charges if the controller disconnects? Which documented request and receipt fields enforce these limits, and when is disk billing guaranteed to end?
+>
+> If a create response is lost, can a separate read-only key retrieve a unique request identifier paired with the resulting contract ID? Which retention and delivery guarantees apply to creation audit entries, including a stalled boot? We need to distinguish a delayed event from a request that never created a contract.

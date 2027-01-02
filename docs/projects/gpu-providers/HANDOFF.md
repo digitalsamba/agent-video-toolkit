@@ -4,7 +4,7 @@ Updated 2 January 2027. P1 through P5 are implemented locally on `feat/gpu-provi
 
 ## Next session
 
-S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. No further rentals are approved. For V1, require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
+S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.md#s1-rehearsal-for-disk-panic) and [the new Vast screen](../../unreal/discoveries/vast-cache.md#v1-recheck-on-1-january-2027). The first [S1 trial](#s1-allocation-timeout-on-1-january-2027) missed the single-worker deadline. Keep the medium priority route out of automatic selection. The [high priority retry](#s1-high-priority-retry-on-1-january-2027) completed both films and recovered the interrupted share. Reconcile the itemised bill and investigate repeated work before promotion. No further rentals are approved. For V1, see the [two-key comparison](#two-key-comparison-on-2-january-2027). Require evidence of independent expiry and residual storage limits before proposing a live adapter. Keep Vast starts disabled.
 
 | State | Work | Evidence |
 |---|---|---|
@@ -34,7 +34,7 @@ From the repository root with dependencies installed, run the following. Extend 
 ```sh
 export UV_CACHE_DIR=scratch/uv-cache
 PYTHONPATH=tests/python uv run --offline --frozen python -m unittest \
-  test_blender_market test_blender_preflight test_blender_submit test_cloud_render \
+  test_vast_receipts test_vast_exposure test_blender_market test_blender_preflight test_blender_submit test_cloud_render \
   test_unreal_cloud test_unreal_salad test_unreal_recovery \
   test_blender_budget test_blender_audit test_blender_durable_recovery test_blender_recovery_host \
   test_gpu_plan test_gpu_canary test_gpu_trials test_gpu_approval test_blender_batch test_blender_plan \
@@ -132,3 +132,11 @@ Two accepted deliveries 60 seconds apart preceded the disable request. Four more
 After recovery the trigger list was empty and public and preview URLs were disabled. The operator confirmed pausing Healthchecks. Four additional pings received HTTP acknowledgements during final schedule propagation, including pings after the reported pause. Confirm the check remains paused if automatic resume is enabled. The last observed gap exceeded 90 seconds. Do not treat this inactive drill as continuous monitoring. Before any future use verify the encrypted binding, schedule, fresh acknowledgements, active check and notification route.
 
 This establishes email delivery for a missed heartbeat and recovery. No provider shutdown, real instance ownership, hard cost limit or storage cleanup was tested. Keep Vast starts disabled.
+
+### Two-key comparison on 2 January 2027
+
+The [independent contract lookup](../../../examples/vast-watchdog/README.md#independent-contract-lookup) found 36 audit rows visible to both configured keys on the same account. The 12 distinct creation contract IDs all had later delete events. Both inventories were empty. Eight IDs matched the primary Blender journal within its worker lifetimes. Four others matched the earlier receipt files in a separate read-only comparison. Eleven historical instance charge sources matched audit creation IDs. No receipt appeared in the outstanding request's window. Absence cannot establish zero spend or complete retention. Leave all prior holds unchanged.
+
+Synthetic tests cover a lost response, later changes, identity conflicts, renamed resources, duplicate pages and overlapping journal windows. This work corroborates historical ownership and produces a review candidate only. No off-laptop audit credential, automatic adoption or live V1 start was enabled.
+
+The [wider search](../../unreal/discoveries/vast-cache.md#contract-lookup-and-residual-costs-on-2-january-2027) did not establish any all-inclusive maximum. The [provider question](../../../examples/vast-watchdog/README.md#draft-question-for-provider-support) is an unsent draft. Do not resend earlier enquiries. Opus reviewed the code and suggested the independent account check, exclusion of known receipts from unresolved windows, separate handling of other launch keys and stricter market filters.
