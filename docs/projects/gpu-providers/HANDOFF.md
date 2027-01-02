@@ -15,7 +15,7 @@ S1 and V1 preparation is complete. Read [the rehearsal and trial limits](USAGE.m
 | Done | P4 | The single probe simulation ran locally. Failure tests cover provider replies, ownership, receipt recovery, delayed bills and storage cleanup |
 | Done | P5 | Tested a real Blender pack and a blank Unreal archive preview with synthetic offers. Only test doubles exercised paid command paths |
 | Awaiting settlement | S1 | Medium timed out in allocation. High completed one and five worker runs with live recovery |
-| Warm synthetic drill passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage, alerts and provider expiry remain open |
+| Warm and email drills passed | [V1 Cloudflare watchdog](../../../examples/vast-watchdog/README.md) | Synthetic D1 cleanup and mocked Vast requests. Independent receipt recovery, storage and provider expiry remain open |
 | Preparation only | V1, V2, V3, U1, U2 | Historical holds remain in place |
 | Per route | R1 | Requires trial evidence and review |
 
@@ -118,7 +118,17 @@ The [receipt investigation](../../../examples/vast-watchdog/README.md#if-the-ren
 ### V1 ownership, independent alerts and exposure on 2 January 2027
 
 * **Ownership.** The read-only account check found no existing webhooks. The released instance creation notification has no payload schema in the type catalogue. Eleven historical instance charge rows in the sampled period had both source and label. They cannot establish that the same information reaches a webhook in time. Keep lost receipts unresolved. No Vast settings or prior holds changed.
-* **Alerts.** A separate private fixture deployment has the [Healthchecks integration](../../../examples/vast-watchdog/README.md#independent-email-alarm). Its public URL, preview URL and schedule were disabled at deployment. Await the operator's secret and confirmation of email delivery. A local Cloudflare runtime intercepted synthetic success pings. Opus flagged ignored HTTP 200 responses. Tests reject unknown and rate-limited checks. No email delivery claim follows from a Worker log.
+* **Alerts.** A separate private fixture deployment has the [Healthchecks integration](../../../examples/vast-watchdog/README.md#independent-email-alarm). Its public URL, preview URL and schedule were disabled at deployment. See the [completed email drill](#external-email-drill-on-2-january-2027). A local Cloudflare runtime intercepted synthetic success pings. Opus flagged ignored HTTP 200 responses. Tests reject unknown and rate-limited checks. No email delivery claim follows from a Worker log.
 * **Exposure.** At 00:11 UTC [the read-only screen](../../../examples/vast-watchdog/README.md#exposure-if-the-controller-and-watchdog-both-fail) priced ten of 63 sampled Blender offers that met the shape filter. None had 20 to 60 minutes left. The cheapest hourly quote modelled USD 0.110139 for 15 minutes or USD 316.751153 to its listed end. The smallest running cost to listed expiry was USD 201.358975. These scenarios exclude network charges and later stopped disk. They are neither bills nor guaranteed maxima. See the [separate 160 GB screen](../../unreal/discoveries/vast-cache.md#2-january-2027-screening). Keep V1 blocked.
 
 Run `node --test examples/vast-watchdog/test.mjs`, the local runtime check in its README and `PYTHONPATH=tests/python uv run python -m unittest test_vast_exposure` alongside the baseline. The full targeted Python run passed 430 tests.
+
+### External email drill on 2 January 2027
+
+The operator confirmed both the DOWN and UP emails on a dedicated Healthchecks check. The private fixture had no rental or simulated lease. The Worker sent empty success pings. Disabling the Cloudflare trigger tested silence, without an explicit failure ping.
+
+Two accepted deliveries 60 seconds apart preceded the disable request. Four more arrived during propagation. The operator confirmed DOWN after a measured gap of over three minutes. The first accepted recovery ping came 548 seconds after the last pre-outage ping. A second followed 60 seconds later. The 548 seconds measure the gap between pings, including operator and trigger delays. They do not measure email latency.
+
+After recovery the trigger list was empty and public and preview URLs were disabled. The operator confirmed pausing Healthchecks. Four additional pings received HTTP acknowledgements during final schedule propagation, including pings after the reported pause. Confirm the check remains paused if automatic resume is enabled. The last observed gap exceeded 90 seconds. Do not treat this inactive drill as continuous monitoring. Before any future use verify the encrypted binding, schedule, fresh acknowledgements, active check and notification route.
+
+This establishes email delivery for a missed heartbeat and recovery. No provider shutdown, real instance ownership, hard cost limit or storage cleanup was tested. Keep Vast starts disabled.
