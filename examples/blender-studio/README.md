@@ -290,3 +290,15 @@ For a second host add another `--reference "$trial/remote" "$FIRST_FINGERPRINT"`
 Every frame must have the right number and digest. The maximum absolute channel mean is 1 on an 8-bit scale and the maximum rounded mean over each 16 pixel tile is 24. Each pose must be closer in mean RGB absolute difference to the corresponding reference than to either adjacent reference. All 26 poses must differ in this specific animation. See the [control results](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-controls).
 
 [Two verified Vast hosts passed this diagnostic](../../docs/blender/discoveries/marketplace-qualification.md#textured-eevee-on-vast). Use local or RunPod for EEVEE films. Use the [supervised EEVEE trial](../../docs/projects/gpu-providers/USAGE.md#supervised-vast-eevee) to test individual frame delivery.
+
+## Rehearse a warm kitchen session
+
+Start from the [public kitchen Cycles blend](#measure-a-harder-cycles-sequence). Use a new private reference directory. This local command opens one Blender process, draws frame 443 with the original camera, changes the focal length to 35, 43 and 65 mm in turn and draws the original view again. The preview profile uses 1280 by 720 pixels and 12 samples. Keep the scene digest, build and image digests together.
+
+```sh
+uv run examples/blender-studio/warm_kitchen.py --reference "$k/job/scene.blend" "$k/warm-reference"
+```
+
+[The edit drill](warm_kitchen.py) has no rental command. Its `run` function needs an already approved supervised channel, the local reference folder, a new output directory and the five frozen digests. It uses separate temporary reply and PNG grants for each edit. The client for the 43 mm edit exits after dispatch. A fresh client reads its pending token from disk before the controller issues the PNG grant. The controller and watchdog must stay alive. Check the five ordered process reports, visual changes and restoration against the local controls. A process ID and worker token are self-reported evidence. Check placement and cleanup independently.
+
+This tests a client disconnect while the controller remains online. It does not exercise a laptop outage, controller restart or general interactive editing. Keep ordinary iterative sessions on local Blender or RunPod.

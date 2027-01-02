@@ -6,6 +6,7 @@ import hashlib
 import http.client
 import json
 import os
+import secrets
 import shutil
 import ssl
 import subprocess
@@ -19,6 +20,16 @@ from contextlib import contextmanager
 
 import certifi
 from frame_upload import upload
+
+
+def warm_evidence(info, result, session, ordinal):
+    """Report only bounded process evidence for the supervised edit diagnostic."""
+    if (result.get("engine") != "CYCLES" or not isinstance(result.get("camera"), str) or len(result["camera"]) > 63
+            or result.get("resolution") != [1280, 720, 100] or result.get("samples") != 12
+            or type(info.get("pid")) is not int or info["pid"] <= 0 or result.get("pid") != info["pid"]):
+        raise ValueError("Unexpected warm worker result")
+    return dict(session=session, ordinal=ordinal, pid=info["pid"], camera=result["camera"],
+                render_s=result["render_s"], context=bool(result.get("gpu_contexts")))
 
 
 def run(*, single_deadline=None):
@@ -154,6 +165,8 @@ def run(*, single_deadline=None):
                     or info["blender"] != spec["version"]
                 ):
                     raise ValueError("Unexpected device or build")
+                session = secrets.token_hex(16)
+                ordinal = 0
                 previous = None
                 while True:
                     stage = None
@@ -163,19 +176,23 @@ def run(*, single_deadline=None):
                     process.stdin.write(json.dumps(task["request"]).encode() + b"\n")
                     process.stdin.flush()
                     result = receive()
+                    ordinal += 1
                     data = base64.b64decode(result["image"], validate=True)
                     meta = {
                         "frame": task["request"]["frame"],
                         "sha": hashlib.sha256(data).hexdigest(),
                         "size": len(data),
                     }
+                    if task.get("warm_probe"):
+                        stage = "device"
+                        meta["warm"] = warm_evidence(info, result, session, ordinal)
                     if task["request"].get("settings", {}).get("engine") == "BLENDER_EEVEE":
                         stage = "device"
                         if result.get("engine") != "BLENDER_EEVEE" or not isinstance(result.get("graphics"), dict):
                             raise ValueError("Missing EEVEE device declaration")
                         meta.update(engine=result["engine"], graphics=result["graphics"])
-                        if len(json.dumps(meta).encode()) > 512:
-                            raise ValueError("Oversized EEVEE device declaration")
+                    if len(json.dumps(meta).encode()) > 512:
+                        raise ValueError("Oversized device declaration")
                     stage = None
                     upload(
                         task["reply"],

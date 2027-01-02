@@ -317,3 +317,9 @@ For an authored EEVEE blend, use `batch package` with the original camera and sh
 For each completed frame check `eevee_reported_backends` in the batch report. The counts for Vulkan and OpenGL should sum to the valid frame count. A missing or unexpected NVIDIA RTX 4090 graphics report blocks the PNG upload. Treat device reports as worker claims. Independently match placement and deletion receipts and compare the PNGs against frozen references. Keep cancellation and replacement experimental until tested on live EEVEE workers.
 
 The [first integrated run](../../blender/discoveries/marketplace-qualification.md#integrated-eevee-batch) passed 26 kitchen frames at 960 by 540 with 16 samples. Its slowest lease was 9.413 seconds. The approved preview allowed 12 seconds per frame. Use a fresh sample before budgeting another scene or hardware configuration.
+
+## Rehearse EEVEE replacement
+
+Use the [cancellation procedure](#supervised-cancellation-drill) on a fresh public EEVEE job. The kitchen drill uses 430 through 455 and `--frame-seconds 12 --cancel-after 13`. Check for 13 valid frames through 442, no open workers and 13 reported graphics backends. Verify the first placement and deletion. Check the partial export against the frozen images before continuing. Only the close-up frames 443 through 455 belong in the new job. Use `--frame-seconds 12 --replace-run FIRST_RUN` for the separate preview. Confirm a different host and machine. Check the two closed journals together and require 26 unique matching frames.
+
+For a separate [warm Cycles rehearsal](../../../examples/blender-studio/README.md#rehearse-a-warm-kitchen-session), keep preview edits out of finished frame collections. Time a first draw, three distinct edits and restoration on one process.
