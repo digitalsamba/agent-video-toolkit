@@ -24,11 +24,40 @@ uv run tools/unreal_cloud.py providers
 ```
 
 * For a public Cycles film, confirm permission for every packed file and that frames can be drawn in any order. Add `--public --independent` to include Salad in recommendations. The comparison uses four CPUs, 16 GiB, available high priority 4090s and remaining replica quota. High priority completed the recovery trial. Direct Salad starts still default to medium. Preserve the suggested priority, worker count and `--salad-max-hourly-usd` when quoting. The ceiling applies to one worker. A higher price or insufficient capacity stops a direct start before upload. Repeat the comparison if the number of remaining frames falls below the requested worker count.
-* Keep the original command and replace only provider options using `recommendation.replace_provider_options`. Preview again without `--rent`. The ranking compares the slow GPU cost estimate for each proposed configuration, then duration. It excludes transfers, retries, local work and final assembly. It cannot predict queue delay, guarantee placement or set a bill ceiling. A null result means no recommended rental. Report the reasons and consider local work. Never raise the budget or change an explicit provider silently.
+* Read `route` and `next_step` first. Only for a rental recommendation, remove the local timing hint and replace provider options using `recommendation.replace_provider_options`. Preview again without `--rent`. The ranking compares the slow GPU cost estimate for each proposed configuration, then duration. It excludes transfers, retries, local work and final assembly. It cannot predict queue delay, guarantee placement or set a bill ceiling. A null result means no recommended rental. Report the reasons and consider local work. Never raise the budget or change an explicit provider silently.
 * For a Vast request use `--provider vast` or `--cloud vast` without a plan for a catalogue preview. Compare the raw sample with the Blender hardware screen and the 15 minute scenario. The screen does not certify a complete film or an Unreal host. The standard command cannot rent Vast.
 * For Unreal, check both reasons even when stock is available. The [Vast graphics result](../../unreal/discoveries/vast-vulkan.md) covers a public triangle on two machines. If the person wants an editor lease, quote a qualified Secure site separately. Keep Unreal binaries and private scenes off marketplace machines.
 
 The comparison grants no spending permission. For a live start use the explicitly approved provider and original scope. Automatic rental still requires a reviewed saved plan and digest.
+
+## Choose a Blender route
+
+Use an auto preview for an open choice. For a named provider keep that provider. Local rendering requires no cloud command. A preview never authorises spending. The same flags work with `blender_render.py render SPEC --cloud auto` and `cloud_render.py SCENE --provider auto`. The two hints below are mutually exclusive and only apply to live catalogue previews without saved plans.
+
+```sh
+# Film with a representative local time, in seconds per frame
+uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 0.30 \
+  --public --independent --local-frame-seconds 2.96
+
+# Separate supervised sample, if requested
+uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 0.30 \
+  --public --independent --frames 1-3 --supervised-trial
+```
+
+| Returned route | Agent action |
+| --- | --- |
+| `measure_local` | Time representative frames locally with the same resolution, samples, engine and device. Divide render time by frames drawn. Repeat the preview with that measurement. |
+| `local` | Render locally if possible. Check the reasons when no rental qualifies. A partially rendered film may require a separate local assembly step. |
+| `salad` | For independent public Cycles frames, preview the recommended high priority worker count and price ceiling. Confirm the potential time saving warrants cost and allocation risk. |
+| `runpod` | Preview the Secure quote. Keep private assets off both marketplaces. |
+| `vast_preview` | Read `vast.requested_frames`. Prepare only those frames for a [sample](#supervised-vast-cycles-trial) or a [timed range](#short-vast-sequences). For [EEVEE](#supervised-vast-eevee) check graphics separately. Verify the exact quote, limits and approval before any start. |
+| `blocked` | Report the blocker. Keep the requested scope. Do not start a different provider. |
+
+Only the Salad and RunPod routes return a rental recommendation. Remove `--local-frame-seconds` before the provider-specific preview and carry over every flag in `recommendation.replace_provider_options`. For a public supervised trial, Vast can preview one to three samples or four to 48 consecutive frames. It does not rent through the film command. A catalogue screen does not confirm a job-specific price or availability. Keep interactive edits on the [session workflow](#interactive-vast-cycles).
+
+**Timing policy.** Multiply the measured per-frame time by the remaining frame count. A rental must beat that projection at the slow end of the estimate, including startup and the longest worker share. Local wins ties. Even a small saving can put a rental up for review. Read `projected_seconds_saved` and check transfer, assembly, queue and cleanup costs before deciding. With no measurement, ask for one for up to 48 frames or when estimated serial GPU work fits within the leading rental’s startup allowance. For longer jobs the untimed comparison ranks rentals only. The default local command stays local.
+
+The [phone orbit](../../blender/discoveries/marketplace-qualification.md#public-product-shot) took about 213 seconds locally for 72 frames. Salad timed out before its first frame. Use a timing for the current scene. The example value is specific to this run.
 
 ## Wait for Salad stock
 

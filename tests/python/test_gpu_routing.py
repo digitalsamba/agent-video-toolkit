@@ -13,13 +13,14 @@ import test_cloud_render
 
 def catalogue(provider, **options):
     if provider == "vast":
-        return dict(ok=True, sample=50)
+        return dict(ok=True, sample=50, blender_screen={"eligible_shape": 3})
     return dict(ok=True, tiers={t: dict(usd_h=.44, available=5) for t in ("medium", "high")},
                 replicas_used=0, replica_quota=10)
 
 
 class Routing(unittest.TestCase):
     def setUp(self):
+        self.recovery = self.enterContext(patch("blender_preflight.check_recovery", return_value={"ok": True}))
         self.staging = self.enterContext(patch.object(film, "staging_configured", return_value=True))
         self.check = self.enterContext(patch("blender_preflight.check", side_effect=catalogue))
         self.enterContext(patch("blender_market.connect", side_effect=AssertionError("unexpected transfer")))
@@ -31,6 +32,113 @@ class Routing(unittest.TestCase):
         salad.assert_not_called()
         return json.JSONDecoder().raw_decode(text.strip())[0]
 
+    def test_phone_orbit_timing_and_remaining_frames(self):
+        opts = dict(info=dict(size=[1280, 720], last=72), machines=1)
+        plan = self.preview(**opts)
+        self.assertEqual(plan["route"], "measure_local")
+        self.assertIsNone(plan["recommendation"])
+        measured = self.preview(**opts, local_frame_seconds=2.96)
+        self.assertEqual(measured["route"], "local")
+        self.assertAlmostEqual(measured["local"]["render_seconds"], 213.12)
+        self.assertIsNone(measured["recommendation"])
+        with patch.object(film, "missing", return_value=[1, 36, 72]):
+            resumed = self.preview(**opts, local_frame_seconds=10)
+        self.assertEqual(resumed["local"]["render_seconds"], 30)
+        self.assertEqual(resumed["route"], "local")
+
+    def test_parallel_film_and_cheaper_but_slower_rental(self):
+        info = dict(size=[1920, 1080], last=540)
+        for seconds, route in [(1, "local"), (4, "salad")]:
+            result = self.preview(info=info, local_frame_seconds=seconds)
+            self.assertEqual(result["route"], route)
+            if route == "salad":
+                self.assertEqual(result["recommendation"]["machines"], 5)
+        # One Salad worker takes 870 seconds in the slow case, Secure 570 and local 700.
+        faster = self.preview(machines=1, local_frame_seconds=7)
+        self.assertEqual(faster["route"], "runpod")
+        self.assertEqual(faster["recommendation"]["provider"], "runpod")
+        self.assertEqual(self.preview(info=info, public=False, local_frame_seconds=1)["route"], "local")
+        self.assertEqual(self.preview(machines=6)["route"], "local")
+
+    def test_supervised_goal_has_no_film_fallback(self):
+        for engine in ("cycles", "eevee"):
+            for count in (3, 24):
+                result = self.preview(info=dict(last=count, engine=engine), supervised_trial=True)
+                self.assertEqual(result["route"], "vast_preview")
+                self.assertEqual(result["vast"]["requested_frames"], list(range(1, count + 1)))
+                self.assertIsNone(result["recommendation"])
+                self.assertNotIn("salad", result)
+        for change in (dict(public=False), dict(independent=False), dict(machines=2), dict(info=dict(last=49))):
+            opts = dict(info=dict(last=3), supervised_trial=True) | change
+            self.assertEqual(self.preview(**opts)["route"], "blocked")
+        self.recovery.return_value = {"ok": False}
+        self.assertEqual(self.preview(info=dict(last=3), supervised_trial=True)["route"], "blocked")
+        self.check.side_effect = lambda *a, **k: dict(ok=True, blender_screen={"eligible_shape": 0})
+        empty = self.preview(info=dict(last=3), provider="vast")
+        self.assertEqual(empty["route"], "blocked")
+        self.assertNotIn("trial", empty["vast"])
+
+    def test_hints_cannot_change_starts_or_plans(self):
+        for args in (dict(provider="salad"), dict(provider="runpod"), dict(provider="vast"),
+                     dict(gpu_plan="saved"), dict(approve_plan="digest"), dict(rent=True), dict(supervised_trial=True)):
+            with self.assertRaises(film.Stop):
+                film.draw(None, None, **(dict(provider="auto", local_frame_seconds=2, budget=1) | args))
+        for seconds in (0, -1, True, float("inf"), float("nan")):
+            with self.assertRaises(film.Stop):
+                film.draw(None, None, provider="auto", local_frame_seconds=seconds, budget=1)
+        self.check.assert_not_called()
+
+    def test_unmeasured_long_film_and_ties(self):
+        opts = dict(info=dict(size=[1920, 1080], last=540))
+        long = self.preview(**opts)
+        self.assertEqual(long["route"], "salad")
+        self.assertIn("Local time is unknown", long["next_step"])
+        for restriction in (dict(public=False), dict(independent=False)):
+            self.assertEqual(self.preview(**opts, **restriction, budget=2, local_frame_seconds=15)["route"], "runpod")
+        tied = self.preview(local_frame_seconds=5.7, machines=1)
+        self.assertEqual(tied["runpod"]["projected_seconds_saved"], 0)
+        self.assertEqual(tied["route"], "local")
+        for count, expected in ((48, "measure_local"), (49, "salad")):
+            plan = self.preview(info=dict(size=[1920, 1080], last=count, samples=128))
+            self.assertEqual(plan["route"], expected)
+
+    def test_uneven_split_uses_whole_frames(self):
+        plan = self.preview(info=dict(size=[1920, 1080], last=5), machines=2, local_frame_seconds=125)
+        self.assertEqual(plan["route"], "local")
+        self.assertAlmostEqual(plan["salad"]["estimate"]["projected_seconds_saved"], -2)
+
+    def test_missing_vast_prerequisites_never_offer_a_trial(self):
+        self.staging.return_value = False
+        self.assertEqual(self.preview(info=dict(last=2), supervised_trial=True)["route"], "blocked")
+        self.staging.return_value = True
+        self.recovery.side_effect = RuntimeError("private detail")
+        for trial in (False, True):
+            plan = self.preview(info=dict(last=2), supervised_trial=trial)
+            self.assertNotIn("trial", plan["vast"])
+            self.assertNotIn("private detail", json.dumps(plan))
+
+    def test_spec_routing_hints(self):
+        import blender_render
+        from types import SimpleNamespace
+        import tempfile
+        args = SimpleNamespace(cloud="auto", local_frame_seconds=3, supervised_trial=False,
+                               rent=False, res=None, engine="cycles", alpha=False, clips=False,
+                               machines=None, public=True, priority=None, wait=15, budget_usd=1)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(film, "draw", return_value=None) as draw:
+            out = Path(tmp)
+            for name in ("checks.json", "events.json", "scene.blend", "still_points.json"):
+                (out / name).write_text('{"shots": []}')
+            with patch.object(blender_render, "spec_key", return_value="key"), \
+                    patch.object(blender_render, "run_compiler", return_value=dict(shots=[])):
+                for value in (3, None):
+                    args.local_frame_seconds, args.supervised_trial = value, value is None
+                    blender_render._from_cloud(args, out / "spec.json", out, [], None)
+                    self.assertEqual(draw.call_args.kwargs["local_frame_seconds"], value)
+                    self.assertEqual(draw.call_args.kwargs["supervised_trial"], value is None)
+            args.cloud = "salad"
+            with patch("builtins.print"):
+                self.assertEqual(blender_render.render(args), 2)
+
     def test_scene_free_cli(self):
         import contextlib
         import io
@@ -40,6 +148,10 @@ class Routing(unittest.TestCase):
             self.assertEqual(film.main(), 0)
             report = json.loads(out.getvalue())
             self.assertTrue(report["preview_only"])
+            routes = report["workflows"]["blender"]["routing"]
+            page, anchor = routes["guide"].split("#")
+            self.assertIn("## " + anchor.replace("-", " "), (Path(__file__).resolve().parents[2] / page).read_text().lower())
+            self.assertIn("--supervised-trial", routes["trial"])
             self.assertFalse(report["vast_recovery_configured"])
             self.assertEqual(report["salad"]["high_priority_workers"], 5)
             self.assertEqual(report["workflows"]["unreal"]["supported"], ["local", "runpod-secure"])
@@ -54,7 +166,7 @@ class Routing(unittest.TestCase):
 
     def test_missing_storage_does_not_recommend_salad(self):
         self.staging.return_value = False
-        doc = self.preview()
+        doc = self.preview(local_frame_seconds=12)
         self.assertIn("R2", doc["salad"]["reason"])
         self.assertEqual(doc["recommendation"]["provider"], "runpod")
 
@@ -69,7 +181,7 @@ class Routing(unittest.TestCase):
         self.assertFalse(doc["vast"]["eligible"])
         self.check.assert_called_with("salad", live=True, cpu=4)
         for args in [dict(public=False),dict(independent=False),dict(info=dict(engine="eevee")),dict(priority="medium")]:
-            self.assertEqual(self.preview(**args)["recommendation"]["provider"], "runpod")
+            self.assertEqual(self.preview(local_frame_seconds=12, **args)["recommendation"]["provider"], "runpod")
         self.assertIsNone(self.preview(machines=6)["recommendation"])
         self.assertIsNone(self.preview(budget=.001)["recommendation"])
 
@@ -187,7 +299,7 @@ class Routing(unittest.TestCase):
 
     def test_missing_credentials_do_not_hide_other_providers(self):
         self.check.side_effect = lambda name, **kw: dict(ok=False, missing=["key"])
-        self.assertEqual(self.preview()["recommendation"]["provider"], "runpod")
+        self.assertEqual(self.preview(local_frame_seconds=12)["recommendation"]["provider"], "runpod")
         unavailable = self.preview(machines=2)
         self.assertIn("unavailable", unavailable["salad"]["reason"])
         self.assertIn("No recommended rental", unavailable["next_step"])

@@ -15,6 +15,8 @@ Given a job, the toolkit shows which providers qualify, what each would cost thr
 | Repeated Blender edits | Local or RunPod session, [supervised Vast](USAGE.md#interactive-vast-cycles) for public Cycles previews | [Five draws showed Blender GPU activity](../../blender/discoveries/marketplace-qualification.md#interactive-vast-session). Client reconnect and restore passed. Controller loss and speedup remain untested |
 | Unreal | Local or RunPod Secure | [Two Vast hosts passed the public Vulkan test](../../unreal/discoveries/vast-vulkan.md). Check expiry, hosting rights and a private editor separately. Revisit Salad only with new graphics evidence |
 
+The [live Blender comparison](USAGE.md#choose-a-blender-route) now reports an agent action for local timing, film quotes or supervised trial previews. Explicit provider choices and saved offers retain their own paths.
+
 A Blender compute pass says nothing about Unreal graphics. A benchmark harness cannot qualify a different launch command. A supervised pass covers only the specific workload, provider class, image and command tested.
 
 ## Work that can proceed offline

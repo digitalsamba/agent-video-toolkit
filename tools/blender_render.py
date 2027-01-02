@@ -712,6 +712,8 @@ def _from_cloud(args, spec: Path, out: Path, wanted: list[str], only: str | None
     found = cloud_render.draw(out / "scene.blend", work, provider=args.cloud, budget=args.budget_usd,
                               rent=args.rent, machines=args.machines, public=args.public, priority=args.priority,
                               frames=span, key=key, wait=args.wait, independent=getattr(args, "independent", False),
+                              local_frame_seconds=getattr(args, "local_frame_seconds", None),
+                              supervised_trial=getattr(args, "supervised_trial", False),
                               salad_wait_seconds=getattr(args, "salad_wait_seconds", 0),
                               salad_max_hourly_usd=getattr(args, "salad_max_hourly_usd", None),
                               gpu_plan=getattr(args, "gpu_plan", None), approve_plan=getattr(args, "approve_plan", None))
@@ -732,6 +734,9 @@ def _from_cloud(args, spec: Path, out: Path, wanted: list[str], only: str | None
 
 
 def render(args) -> int:
+    if (getattr(args, "local_frame_seconds", None) is not None or getattr(args, "supervised_trial", False)) and args.cloud != "auto":
+        print("Use routing hints with --cloud auto")
+        return 2
     if getattr(args, "salad_wait_seconds", 0) and args.cloud != "salad":
         print("Use --salad-wait-seconds with --cloud salad")
         return 2

@@ -148,7 +148,8 @@ def guess(info, count, rate, provider, machines, per_frame=None):
         low, high = low * max(info["samples"], 16) / 64, high * max(info["samples"], 16) / 64
     a, b = START[provider]
     work = count * low, count * high
-    minutes = (a + work[0] / machines) / 60, (b + work[1] / machines) / 60
+    longest_share = math.ceil(count / machines)
+    minutes = (a + longest_share * low) / 60, (b + longest_share * high) / 60
     return minutes, ((a * machines + work[0]) * rate / 3600, (b * machines + work[1]) * rate / 3600)
 
 
@@ -162,7 +163,10 @@ def gpu_workflows():
             providers="uv run tools/cloud_render.py --providers",
             blend="uv run tools/cloud_render.py SCENE.blend --provider auto --budget-usd USD",
             spec="uv run tools/blender_render.py render SPEC.json --cloud auto --budget-usd USD",
-            comparison="For open choices replace USD with the agreed budget. Preserve render settings and preview again with recommendation.replace_provider_options.",
+            comparison="Read route and next_step first. Only use recommendation.replace_provider_options for a recommended rental preview.",
+            routing=dict(guide=guide + "#choose-a-blender-route", local="--local-frame-seconds SECONDS",
+                         trial="--supervised-trial --public --independent",
+                         scope="Use one hint with auto previews only. No rental or transfer."),
             salad=dict(workload="Public Cycles films with independent frames",
                        flags=["--public", "--independent", "--priority", "high"],
                        stock_wait="Optional --salad-wait-seconds 600 for direct starts with explicit approval. Never retries creation.",
@@ -249,7 +253,41 @@ def provider_report():
                 next_step="Use the scene preview for price and suitability. Local settings do not prove bucket access or recovery.")
 
 
-def compare_film(info, frames, budget, public, machines, priority, provider, independent=False, *, consecutive=False):
+def film_route(result, choices, local_frame_seconds):
+    """Select a next action, never a launch. Compare only unfinished frames."""
+    frames = result["remaining"]
+    local = None if local_frame_seconds is None else frames * local_frame_seconds
+    if local is not None and not math.isfinite(local):
+        raise Stop("Invalid local render duration")
+    result["local"] = dict(frame_seconds=local_frame_seconds, render_seconds=local)
+    result["ranking"] = ("With local timing, any projected time saving qualifies a rental for review. Local wins ties. "
+                         "Then rank by slow-case GPU cost and duration.")
+    ranked = sorted(choices, key=lambda row: (row["estimated_usd"][1], row["minutes"][1]))
+    faster = [row for row in ranked if local is None or row["minutes"][1] * 60 < local]
+    if not ranked:
+        result.update(route="local", next_step="No recommended rental. Report provider reasons and check local rendering.")
+    elif not faster:
+        result.update(route="local", next_step="Render locally. No eligible slow-case cloud estimate beats the measured local projection.")
+    else:
+        best = faster[0]
+        startup = START[best["provider"]][1]
+        # Compare startup with serial GPU work so extra parallelism cannot make a long film look short.
+        work = (best["minutes"][1] * 60 - startup) * best["machines"]
+        if local is None and (frames <= 48 or work <= startup):
+            result.update(route="measure_local", next_step=(
+                "Time representative local frames at matching settings. Repeat this preview with --local-frame-seconds "
+                "before recommending a rental for a short or startup-heavy job."))
+        else:
+            note = ("Local time is unknown. This ranks rentals only. " if local is None else
+                    "Review the projected time saving against cost and allocation risk. Remove --local-frame-seconds. ")
+            result.update(route=best["provider"], recommendation=best, next_step=note + (
+                "Keep the scene, budget, range and render settings. Replace provider options with "
+                "recommendation.replace_provider_options and preview again without --rent."))
+    return result
+
+
+def compare_film(info, frames, budget, public, machines, priority, provider, independent=False, *, consecutive=False,
+                 local_frame_seconds=None, supervised_trial=False):
     """Live catalogue advice only. Do not construct a rental or a saved approval."""
     from blender_preflight import check
     result = dict(workload=info["engine"], remaining=frames, budget_usd=budget, preview_only=True,
@@ -275,9 +313,20 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
         blocked = "Vast sequences require opaque frames up to the 1080p pixel count."
     else:
         blocked = None
+    trial = provider == "vast" or supervised_trial
+    if not blocked:
+        from blender_preflight import check_recovery
+        if not (vast.get("blender_screen") or {}).get("eligible_shape"):
+            blocked = "No matching Vast hardware in this sample. Refresh the catalogue before a trial."
+        else:
+            try:
+                ready = staging_configured() and check_recovery("vast")["ok"]
+            except (OSError, ValueError, RuntimeError, KeyError):
+                ready = False
+            if not ready:
+                blocked = "Check R2 and distinct Vast recovery credentials before a trial."
     if blocked:
         result["vast"]["reason"] = blocked
-        result["next_step"] = blocked
     elif eevee:
         workflow = gpu_workflows()["blender"]["vast"]
         result["vast"]["trial" if frames <= 3 else "sequence"] = dict(
@@ -309,9 +358,15 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             preview=workflow["sequence_preview"],
             requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )
-    if not blocked:
-        result["next_step"] = "Review the separate supervised Vast preview. The film command cannot start Vast."
-    if provider == "vast":
+    if trial:
+        if blocked:
+            result.update(route="blocked", next_step=blocked)
+        else:
+            result.update(route="vast_preview", next_step=(
+                "Preview the separate supervised Vast job for exactly these frames. Review the hold and budget. "
+                "The film command cannot start Vast." if frames <= 3 else
+                "Measure a representative Vast sample including transfers before previewing the supervised range. "
+                "Check the separate hold and budget."))
         return result
 
     choices = []
@@ -323,6 +378,8 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             reason = "The slow estimate or minimum lease exceeds the available time"
         row = dict(provider=name, usd_h_each=rate, machines=count, minutes=minutes,
                    estimated_usd=cost, seconds_allowed=seconds, reason=reason)
+        if local_frame_seconds is not None:
+            row["projected_seconds_saved"] = frames * local_frame_seconds - minutes[1] * 60
         if not reason:
             row["replace_provider_options"] = ["--cloud" if info.get("spec") else "--provider", *flags]
             choices.append(row)
@@ -368,14 +425,7 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
         result["runpod"] = consider("runpod", rate, 1, reason, ["runpod"])
     except Exception:
         result["runpod"] = dict(reason="Secure quote failed. Check RunPod credentials and availability")
-    if choices:
-        result["next_step"] = ("Keep the original scene, budget, range, size, samples and other render settings. "
-                               "Replace only the provider options and preview again without --rent.")
-        result["recommendation"] = min(choices, key=lambda row: (row["estimated_usd"][1], row["minutes"][1]))
-        result["ranking"] = "Lowest slow-case GPU estimate among available film routes, then duration"
-    elif blocked:
-        result["next_step"] = "No recommended rental. Report provider reasons and consider local rendering."
-    return result
+    return film_route(result, choices, local_frame_seconds)
 
 
 def split(frames: list[int], machines: int) -> list[list[int]]:
@@ -1029,8 +1079,14 @@ def wait_for_card(attempt, minutes: float, *, sleep=time.sleep, clock=time.monot
 
 def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False, machines=None, public=False, size=None,
          samples=None, frames=None, priority=None, key=None, wait=15, gpu_plan=None, approve_plan=None, independent=False,
-         salad_max_hourly_usd=None, salad_wait_seconds=0):
+         salad_max_hourly_usd=None, salad_wait_seconds=0, local_frame_seconds=None, supervised_trial=False):
     """Frames on this computer, or None when it was only asked what it would do."""
+    if local_frame_seconds is not None or supervised_trial:
+        if provider != "auto" or rent or gpu_plan or approve_plan:
+            raise Stop("Use routing hints only with an auto preview without a saved plan")
+        if local_frame_seconds is not None and (supervised_trial or type(local_frame_seconds) not in (int, float)
+                                                or not math.isfinite(local_frame_seconds) or local_frame_seconds <= 0):
+            raise Stop("Use a positive finite --local-frame-seconds for a film or --supervised-trial separately")
     if type(salad_wait_seconds) is not int or not 0 <= salad_wait_seconds <= 600:
         raise Stop("Use 0 to 600 seconds for --salad-wait-seconds")
     if salad_wait_seconds and (provider != "salad" or gpu_plan or not public or not independent
@@ -1061,7 +1117,8 @@ def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False,
     try:
         with lock(work / "in-use.lock"):
             return _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
-                         gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds)
+                         gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds,
+                         local_frame_seconds, supervised_trial)
     except RuntimeError as error:
         if str(error).startswith("Already busy: ") and str(work) in str(error):
             raise Stop("This film is already being drawn from another window") from None
@@ -1069,7 +1126,8 @@ def draw(scene: Path, work: Path, *, provider="runpod", budget=None, rent=False,
 
 
 def _draw(scene, work, provider, budget, rent, machines, public, size, samples, frames, priority, key, wait,
-          gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds):
+          gpu_plan, approve_plan, independent, salad_max_hourly_usd, salad_wait_seconds,
+          local_frame_seconds, supervised_trial):
     from blender_session import digest, write
     review = None
     prepared = work / "gpu-preview.json"
@@ -1120,7 +1178,10 @@ def _draw(scene, work, provider, budget, rent, machines, public, size, samples, 
         return info, folder
     if not gpu_plan and provider in ("auto", "vast"):
         comparison = compare_film(info, len(todo), budget, public, machines, priority, provider, independent,
-                                  consecutive=todo[-1] - todo[0] + 1 == len(todo))
+                                  consecutive=todo[-1] - todo[0] + 1 == len(todo),
+                                  local_frame_seconds=local_frame_seconds, supervised_trial=supervised_trial)
+        if comparison["route"] == "vast_preview":
+            comparison["vast"]["requested_frames"] = todo
         say(json.dumps(comparison, indent=2, allow_nan=False))
         say("Nothing was rented. Review the provider, file permissions and budget before starting.")
         return None
@@ -1227,6 +1288,8 @@ def add_options(parser):
     parser.add_argument("--rent", action="store_true", help="really rent. Without it, only say what it would do")
     parser.add_argument("--wait", type=float, default=15, help="with runpod: minutes to wait for a free card (default 15)")
     parser.add_argument("--machines", type=int, help="with salad: how many at once (default: by length, up to 10)")
+    parser.add_argument("--local-frame-seconds", type=float, help="auto preview: measured local seconds per matching frame")
+    parser.add_argument("--supervised-trial", action="store_true", help="auto preview: seek a short supervised public trial instead of a film")
     parser.add_argument("--salad-wait-seconds", type=int, default=0,
                         help="wait up to 600 seconds for Salad stock before upload with --rent (default 0)")
     parser.add_argument("--salad-max-hourly-usd", type=float, help="maximum quoted hourly rate per worker for direct Salad")
@@ -1288,7 +1351,8 @@ def main() -> int:
         found = draw(scene, scene.parent / f"{scene.stem}-cloud", provider=a.provider, budget=a.budget_usd, rent=a.rent,
                      machines=a.machines, public=a.public, size=size, samples=a.samples, frames=frames, priority=a.priority, wait=a.wait,
                      gpu_plan=a.gpu_plan, approve_plan=a.approve_plan, independent=a.independent,
-                     salad_max_hourly_usd=a.salad_max_hourly_usd, salad_wait_seconds=a.salad_wait_seconds)
+                     salad_max_hourly_usd=a.salad_max_hourly_usd, salad_wait_seconds=a.salad_wait_seconds,
+                     local_frame_seconds=a.local_frame_seconds, supervised_trial=a.supervised_trial)
         if found:
             info, folder = found
             film(folder, info, out, Path(a.audio).resolve() if a.audio else None)

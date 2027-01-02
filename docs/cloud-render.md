@@ -9,7 +9,7 @@ uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1
 uv run tools/blender_render.py render spec.json --cloud auto --budget-usd 1
 ```
 
-For approved public, independent Cycles frames add `--public --independent` to include Salad. Copy all of `recommendation.replace_provider_options` into the next preview. Keep the quoted price ceiling, worker count and priority. For a requested Vast trial use the [supervised preview](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial). For a public [EEVEE trial](projects/gpu-providers/USAGE.md#supervised-vast-eevee) use the separate batch command. For private files or finished EEVEE films use local rendering or approved Secure compute.
+For approved public, independent Cycles frames add `--public --independent` to include Salad. Read [the route](projects/gpu-providers/USAGE.md#choose-a-blender-route) first. Use `--local-frame-seconds N` with auto for a measured comparison. When a rental is recommended, copy all of `recommendation.replace_provider_options` into the next preview. Keep the quoted price ceiling, worker count and priority. For a requested Vast trial use the [supervised preview](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial). For a public [EEVEE trial](projects/gpu-providers/USAGE.md#supervised-vast-eevee) use the separate batch command. For private files or finished EEVEE films use local rendering or approved Secure compute.
 
 If stock disappears between checks, [wait for Salad availability](projects/gpu-providers/USAGE.md#wait-for-salad-stock) before upload with an approved time limit. For a silent product clip, [check the entire movie](projects/gpu-providers/USAGE.md#check-a-silent-film) against local frames.
 
