@@ -314,6 +314,15 @@ def add_parser(sub):
     pack.add_argument("scene")
     pack.add_argument("--out", required=True)
     pack.add_argument("--config", required=True)
+    collect = actions.add_parser("collect", help="check completed public frames across closed marketplace attempts")
+    collect.add_argument("job", help="original prepared job file")
+    collect.add_argument("--journal", required=True)
+    collect.add_argument("--also", nargs=2, action="append", default=[], metavar=("JOB", "JOURNAL"),
+                         help="include a separately approved job for missing frames")
+    choice = collect.add_mutually_exclusive_group()
+    choice.add_argument("--out", type=Path, help="export verified PNGs under a new directory")
+    choice.add_argument("--prepare-missing", action="store_true",
+                        help="write a new unapproved job beside the original for just the missing frames")
     vast = actions.add_parser("vast", help="preview a supervised public Cycles trial on one Vast GPU",
                               allow_abbrev=False)
     vast.add_argument("job")
@@ -453,6 +462,28 @@ def recovery_snapshot(source, destination: Path):
 
 def main(args):
     try:
+        if args.action == "collect":
+            from datetime import datetime, timezone
+            from uuid import uuid4
+            from blender_storage import collect_frames, verify_tree
+
+            path = Path(args.job).resolve(strict=True)
+            job = RenderJob(path.read_text())
+            result = collect_frames(job, args.journal, args.also, args.out)
+            if args.prepare_missing and result["missing"]:
+                if not result["verified"]:
+                    raise ValueError("No verified frames. Review the original failure before planning a new job")
+                doc = job.to_dict()
+                verify_tree(path.parent, doc["inputs"]["files"])
+                doc.update(id=str(uuid4()), frames=result["missing"],
+                           created=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+                remaining = RenderJob(json.dumps(doc))
+                dest = path.with_name(f"remaining-{doc['id']}.json")
+                with dest.open("x") as stream:
+                    stream.write(remaining.json_text)
+                result.update(remaining_job=str(dest), requires_new_approval=True)
+            print(json.dumps(result, indent=2))
+            return 0 if result["complete"] else 3
         if args.action == "assemble":
             lengths = None
             if args.hold_lengths is not None:

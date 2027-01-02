@@ -226,3 +226,110 @@ class Trial(unittest.TestCase):
         self.assertEqual(streams[0]["r_frame_rate"], str(self.doc["picture"]["fps"]) + "/1")
         with redirect_stdout(io.StringIO()):
             self.assertEqual(blender_batch.main(parser.parse_args(command + ["--hold", "2"])), 2)
+
+    def test_serial_report_includes_transfer_time_only_for_clean_attempts(self):
+        from blender_dispatch import report
+        from blender_reporting import display
+        self.sequence(list(range(1, 5)))
+        original = self.case.storage.put_object
+
+        def delayed(Key, Body, **kwargs):
+            if Key.endswith("/task") and "output" in json.loads(Body):
+                self.now += 12.25
+            return original(Key=Key, Body=Body, **kwargs)
+
+        with patch.object(self.case.storage, "put_object", delayed):
+            result = self.attempt(15, self.attempt(15)["approval"])
+        timing = result["serial_timing"]
+        self.assertEqual(timing["samples"], 4)
+        self.assertEqual(timing["sequence_s"], 49)
+        self.assertEqual(timing["mean_frame_s"], 12.25)
+        self.assertEqual(timing["slowest_lease_rounded_up_s"], 13)
+        self.assertIn("including transfers", display(result))
+        db = Journal(self.run / "state.sqlite", existing=True)
+        self.addCleanup(db.close)
+        db.db.execute("UPDATE attempts SET started=started-1 WHERE number=2")
+        self.assertNotIn("serial_timing", report(db, self.doc["id"]))
+
+    def test_cancel_collect_then_complete_missing_range(self):
+        from blender_channel import Channel
+        from blender_storage import collect_frames
+        from contextlib import closing
+
+        self.sequence(list(range(1, 13)))
+        original = trial.RenderJob(self.job.read_text())
+        first = self.run / "state.sqlite"
+        render = Channel.render
+
+        def cancel(channel, lease, *args, **kwargs):
+            result = render(channel, lease, *args, **kwargs)
+            if lease.frame == 4:
+                with closing(Journal(first, existing=True)) as db:
+                    db.cancel_marketplace(self.doc["id"])
+                with self.assertRaisesRegex(ValueError, "Reconcile"):
+                    collect_frames(original, first, [], None)
+            return result
+
+        with patch.object(Channel, "render", cancel):
+            result = self.attempt(15, self.attempt(15)["approval"])
+        self.assertEqual(result["state"], "CANCELLED")
+        self.assertEqual(result["active_workers"], 0)
+        calls = list(self.calls)
+        partial = collect_frames(original, first, [], None)
+        self.assertEqual(partial["verified"], [1, 2, 3, 4])
+        self.assertEqual(partial["missing"], list(range(5, 13)))
+        self.assertEqual(self.calls, calls)
+
+        parser = argparse.ArgumentParser()
+        blender_batch.add_parser(parser.add_subparsers())
+        command = ["batch", "collect", str(self.job), "--journal", str(first)]
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(blender_batch.main(parser.parse_args(command + ["--prepare-missing"])), 3)
+        response = json.loads(stdout.getvalue())
+        self.assertTrue(response["requires_new_approval"])
+        self.assertEqual(self.calls, calls)
+        self.run = self.case.root / "replacement"
+        self.job = Path(response["remaining_job"])
+        self.doc = json.loads(self.job.read_text())
+        self.assertEqual(self.doc["frames"], partial["missing"])
+        self.assertNotEqual(self.doc["id"], original.to_dict()["id"])
+
+        def replacement(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            data = response.json()
+            if "offers" in data:
+                data["offers"][0]["id"] = 456
+            if "new_contract" in data:
+                data["new_contract"] = 43
+            for instance in data.get("instances", []):
+                instance["id"] = 43
+            return response
+
+        self.api.session.request.side_effect = replacement
+        quote = self.attempt(15)
+        self.assertEqual(self.calls.count("PUT"), 1)
+        self.assertEqual(self.attempt(15, quote["approval"])["state"], "COMPLETED")
+        self.assertEqual(self.case.storage.frames, list(range(1, 13)))
+        self.assertEqual(self.calls.count("DELETE"), 2)
+        out = self.case.root / "received"
+        also = [(self.job, self.run / "state.sqlite")]
+        result = collect_frames(original, first, also, out)
+        self.assertTrue(result["complete"])
+        self.assertEqual(len(list((out / "frames").glob("*.png"))), 12)
+        with redirect_stdout(io.StringIO()):
+            merged = command + ["--also", str(self.job), str(self.run / "state.sqlite")]
+            self.assertEqual(blender_batch.main(parser.parse_args(merged)), 0)
+        changed = dict(self.doc, picture=dict(self.doc["picture"], fps=30 if self.doc["picture"]["fps"] != 30 else 24))
+        self.job.write_text(json.dumps(changed))
+        with self.assertRaisesRegex(ValueError, "matching project"):
+            collect_frames(original, first, also, None)
+        self.job.write_text(json.dumps(self.doc))
+        with self.assertRaisesRegex(ValueError, "new output"):
+            collect_frames(original, first, also, out)
+        with self.assertRaisesRegex(ValueError, "distinct public"):
+            collect_frames(original, first, also * 2, None)
+        next((self.run / "blobs").iterdir()).write_bytes(b"damaged")
+        with self.assertRaises(ValueError):
+            collect_frames(original, first, also, self.case.root / "bad")
+        self.assertFalse((self.case.root / "bad").exists())

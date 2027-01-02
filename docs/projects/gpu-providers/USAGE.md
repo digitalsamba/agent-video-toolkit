@@ -48,7 +48,7 @@ uv run tools/blender_render.py batch recover-transfers "$JOB_UUID" \
 
 ## Short Vast sequences
 
-The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. Only three samples have run live. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
+The [supervised trial rules and cleanup](#supervised-vast-cycles-trial) apply to every sequence. The [live 12-frame sequence](HANDOFF.md#live-short-sequence) passed the image comparison against Salad. Longer ranges remain untested. Use the [12-frame example](../../../examples/gpu-planning/vast-sequence.json) to preview frames 49 through 60 of Disk Panic. These commands prepare and quote without renting.
 
 ```sh
 uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.json \
@@ -60,12 +60,45 @@ Choose 4 to 48 consecutive opaque 8-bit frames at full scale, up to 2,073,600 pi
 
 Review the projected time and hold. A start requires fresh approval for the exact range and timing. Keep the same timing flag when following the supervised start instructions above. Verify cleanup before reviewing the result. Never split a film into paid attempts on one approval.
 
-After completion, make a silent MP4 at the job frame rate with FFmpeg. This command checks the journal and stored frames and writes a new file beside the job. A range may cross a shot boundary. Missing frames, gaps, alpha and holds prevent preview assembly.
+After completion, check the timing from the controller journal using the job UUID from the preview.
+
+```sh
+uv run tools/blender_render.py batch report "$JOB_UUID" --journal scratch/seq-run/state.sqlite --text
+```
+
+For a single closed Vast or Salad worker with no retries and non-overlapping leases, the JSON report includes `serial_timing`. The mean includes transfers and gaps between frames. The slowest lease excludes gaps. Treat `slowest_lease_rounded_up_s` as a starting point for comparable work and add headroom for harder shots. On this run the mean was 13.548 seconds and the slowest lease was 14.654 seconds. A new job still needs a fresh review.
+
+Make a silent MP4 at the job frame rate with FFmpeg. This command checks the journal and stored frames and writes a new file beside the job. A range may cross a shot boundary. Missing frames, gaps, alpha and holds prevent preview assembly.
 
 ```sh
 uv run tools/blender_render.py batch assemble scratch/seq-job/job.json \
   --journal scratch/seq-run/state.sqlite --preview-mp4
 ```
+
+## Recover completed public frames
+
+If a supervised Blender marketplace job stops early, check the provider and reconcile the worker first. For an intentional cancellation while the controller is running, use `batch cancel "$JOB_UUID" --journal scratch/seq-run/state.sqlite`. Wait for teardown and verify the receipt, inventory, [storage cleanup](#supervised-vast-cycles-trial) and charges. Never infer provider deletion from local files.
+
+Use the original job file and its closed controller journal. This offline command checks all completed frames against their PNG format, dimensions and journal digests. With `--prepare-missing` it writes a new job beside the original only when some frames passed and others remain. It reuses the same verified assets, settings and budget fields. It cannot upload or rent.
+
+```sh
+uv run tools/blender_render.py batch collect scratch/seq-job/job.json \
+  --journal scratch/seq-run/state.sqlite --prepare-missing
+```
+
+Exit 0 means every requested frame passed. Exit 3 means the result is partial. Inspect `verified`, `missing` and `remaining_job`. Exit 2 means the check failed. A corrupt completed frame is an error. Preserve the journal for investigation.
+
+Review remaining project funds before a fresh preview and approval. The previous reservation still counts. For Vast, use a fresh run directory and the returned job. Omit `--frame-seconds` for one to three remaining frames. Longer ranges still require consecutive frames and timing evidence. No automatic provider change or retry occurs.
+
+Once the second job closes, combine the results locally. Set `REMAINING_JOB` to the new job file. Each additional `--also` pair must belong to the same project with identical picture and inputs, a distinct job ID, and a subset of the original frame numbers. Duplicate completed frames stop the export.
+
+```sh
+uv run tools/blender_render.py batch collect scratch/seq-job/job.json \
+  --journal scratch/seq-run/state.sqlite \
+  --also "$REMAINING_JOB" scratch/second-run/state.sqlite --out scratch/collected
+```
+
+Use a new output directory. Verified frames appear under `scratch/collected/frames/` with six-digit filenames, even for a partial export. The original journals retain their own completion states. This command cannot certify an assembled film.
 
 ## Compare saved GPU offers
 

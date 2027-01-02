@@ -1,5 +1,7 @@
 """Read-only cost and recovery views of a controller journal."""
 
+import math
+
 from blender_budget import Budget, exposure
 
 
@@ -30,6 +32,33 @@ def _lease_times(db, key, windows, now):
             durations[slot] = durations.get(slot, 0) + max(0, end - left)
             previous[slot] = max(left, end)
     return durations, failed_count, unknown_owner, expired
+
+
+def _serial_timing(db, key, status, rows):
+    """Measure controller wall time, including transfers. Overlapping leases have no serial sample."""
+    if status["state"] != "COMPLETED" or len(rows) != 1 or rows[0]["state"] != "CLOSED":
+        return None
+    worker = rows[0]
+    if worker["ended"] is None or worker["provider"] not in ("vast", "salad"):
+        return None
+    attempts = list(db.db.execute(
+        "SELECT owner,started,ended,outcome FROM attempts WHERE job=? ORDER BY started", (key,)
+    ))
+    if not attempts or len(attempts) != status["frames"]:
+        return None
+    previous = worker["started"]
+    durations = []
+    for owner, start, end, outcome in attempts:
+        if (owner != worker["id"] or outcome != "COMPLETED" or end is None
+                or not previous <= start < end <= worker["ended"]):
+            return None
+        durations.append(end - start)
+        previous = end
+    first = attempts[0]["started"]
+    return dict(samples=len(durations), before_first_lease_s=round(first - worker["started"], 3),
+                sequence_s=round(previous - first, 3), after_last_frame_s=round(worker["ended"] - previous, 3),
+                mean_frame_s=round((previous - first) / len(durations), 3),
+                slowest_lease_s=round(max(durations), 3), slowest_lease_rounded_up_s=math.ceil(max(durations)))
 
 
 def enrich(db, key, status, rows):
@@ -136,6 +165,9 @@ def enrich(db, key, status, rows):
         settled_usd=actual,
         settled_per_frame_usd=actual / status["valid"] if actual is not None and status["valid"] else None,
     )
+    timing = _serial_timing(db, key, status, rows)
+    if timing:
+        status["serial_timing"] = timing
     if status["state"] in ("CANCELLED", "FAILED"):
         status["eta_s"] = None
 
@@ -159,6 +191,11 @@ def display(data):
         f"USD compute per frame {number('estimated_compute_per_frame_usd')}  projected compute {number('projected_compute_usd')}",
         f"USD posted {number('posted_usd')}  settled {number('settled_usd')}  per frame {number('settled_per_frame_usd')}",
     ]
+    if timing := data.get("serial_timing"):
+        lines.append(f"Seconds before first lease {timing['before_first_lease_s']}  sequence {timing['sequence_s']}  "
+                     f"after last frame {timing['after_last_frame_s']}")
+        lines.append(f"Seconds per frame including transfers {timing['mean_frame_s']} mean  "
+                     f"{timing['slowest_lease_s']} slowest lease across {timing['samples']} frames")
     for worker in data["workers"]:
         lines.append(f"{worker['provider']} {worker['gpu']} {worker['state']}  last update {worker['age_s']:.0f}s ago")
         for event in worker.get("market_events", []):

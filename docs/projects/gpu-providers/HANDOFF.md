@@ -276,3 +276,21 @@ At 04:36 UTC the expiry sweep confirmed all six revoked reply and output keys ab
 2 January 2027. The [12-frame sequence preview](USAGE.md#short-vast-sequences) passed local Disk Panic preflight. A read-only live quote returned USD 0.4444 per hour and a USD 0.227041 hold. The timing estimate used 180 of 225 available render seconds. No rental or upload occurred.
 
 A simulated worker replayed existing Salad frames 49 through 60 through the controller and in-memory storage. FFprobe confirmed a silent 1920 by 1080 H.264 preview with 12 frames at 24 fps. Separate fixtures exercise a cut and reject changed timing or range. The next live test needs separate approval. Keep full-film routing unchanged until longer runs have evidence.
+
+## Live short sequence
+
+2 January 2027, revision `cc6799ff`. One supervised RTX 4090 rental returned Disk Panic frames 49 through 60 using the [sequence command](USAGE.md#short-vast-sequences). The rate was USD 0.444444 per hour with USD 0.227041 held. The controller used a 600 second limit and 15 seconds per frame for planning. The journal reached COMPLETED after 260.2 seconds with one closed worker. Both inventory views were empty. The audit history matched the dispatch tag and deletion.
+
+| Interval | Seconds |
+| --- | ---: |
+| Reservation to first frame lease | 44.937 |
+| First lease to final frame, including transfers | 162.580 |
+| Mean per frame, including gaps | 13.548 |
+| Slowest individual lease | 14.654 |
+| Last frame to worker closure | 51.903 |
+
+All twelve PNG digests matched the journal. All passed the S1 image checks against the high priority single-worker Salad reference. The worst channel mean absolute error was 0.0554 on an 8-bit scale. The contact sheet showed the expected continuous desk scene. FFprobe confirmed a silent 1920 by 1080 H.264 preview with twelve frames at 24 fps. This result covers half a second within one shot. It does not measure isolated GPU time, a complete film, a cut on a live rental or Unreal graphics.
+
+The earlier three-frame trial and this run used the same listing. The [collector](USAGE.md#recover-completed-public-frames) exported twelve byte-identical copies from the live journal. In a separate simulated run a cancellation after four frames preserved those frames. A new job with a new approval on a different simulated listing returned only the eight missing frames. Combining both closed journals produced twelve files. Live cancellation and replacement remain unverified.
+
+At 05:01 UTC the expiry sweep verified all 24 temporary reply and output keys absent. An initial project audit expected only the current input. Comparing against both job manifests identified the other object as the previous public scene input. Both cached inputs remain and no other objects were present. Both Vast inventory views were empty. The latest provisional charge was USD 0.021 for GPU time and zero for disk and transfer. The controller hold remains separate from the provider bill. The regression suite ran 535 tests with 534 passes and one skip for a disposable live Unreal Editor.

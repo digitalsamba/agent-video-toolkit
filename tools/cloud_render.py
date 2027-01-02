@@ -169,6 +169,7 @@ def compare_film(info, frames, budget, public, machines, priority, provider, ind
             and machines in (None, 1) and vast["ok"]):
         result["vast"]["sequence"] = dict(
             guide="docs/projects/gpu-providers/USAGE.md#short-vast-sequences",
+            evidence="docs/projects/gpu-providers/HANDOFF.md#live-short-sequence",
             preview="uv run tools/blender_render.py batch vast JOB --run DIR --frame-seconds SECONDS",
             requires="Consecutive frames only. Measure time including transfers and review a fresh quote.",
         )
