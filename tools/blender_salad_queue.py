@@ -19,6 +19,8 @@ def _identifier(value):
 class SaladQueueProbe(Marketplace):
     """Controller transport only. Never pass scene data, grants or provider keys as job input."""
 
+    provider = "salad"
+
     def __init__(self, session, args, journal, name, queue_id):
         super().__init__(session, args)
         key, org, project = args
