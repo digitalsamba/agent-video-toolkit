@@ -2,7 +2,16 @@
 
 Optional and experimental. For when a render is slow on your computer, or it has no graphics card. 
 
-For an open provider choice, [compare live catalogues](projects/gpu-providers/USAGE.md#compare-live-catalogues) before picking a card. Salad can render public independent Cycles frames. Vast shows trial pricing only. The setup below covers the RunPod path.
+Before you have a scene, run `uv run tools/cloud_render.py --providers` for live Salad and Vast availability. Once you have a scene, [compare offers](projects/gpu-providers/USAGE.md#compare-live-catalogues) with the agreed budget. For example, these previews use USD 1.
+
+```sh
+uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1
+uv run tools/blender_render.py render spec.json --cloud auto --budget-usd 1
+```
+
+For approved public, independent Cycles frames add `--public --independent` to include Salad. Copy all of `recommendation.replace_provider_options` into the next preview. Keep the quoted price ceiling, worker count and priority. For a requested Vast trial use the [supervised preview](projects/gpu-providers/USAGE.md#supervised-vast-cycles-trial). For private files or EEVEE use local rendering or approved Secure compute.
+
+## RunPod setup
 
 **You need, once:**
 
@@ -48,7 +57,7 @@ line. For many tries in a row, keep one machine open with a [live session](blend
 
 ## Which service
 
-| | RunPod (`--cloud runpod`) | Salad (`--cloud salad --public`) |
+| | RunPod (`--cloud runpod`) | Salad (`--cloud salad --public --independent --priority high`) |
 |---|---|---|
 | Eevee, the toolkit's default | **Yes** | **No.** It draws on the processor, at 18 to 25 s a frame, so the tool refuses |
 | Cycles | Yes | Yes |
@@ -57,7 +66,7 @@ line. For many tries in a row, keep one machine open with a [live session](blend
 | Also needs | Nothing | A [Salad key](projects/cloud-rendering/research/setup.md#saladcloud) and an R2 bucket (`R2_*` in `.env`) |
 | Price of an RTX 4090 on 30 December 2026 | USD 0.89 an hour | USD 0.347 an hour |
 
-Start with RunPod. Salad is worth the extra setup for a long Cycles film that anybody may see.
+Compare Salad for a long public Cycles film with independent frames. Check the actual quote before choosing.
 
 ## What we measured
 

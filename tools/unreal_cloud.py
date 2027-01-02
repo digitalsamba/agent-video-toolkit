@@ -1343,6 +1343,9 @@ def main():
         from blender_preflight import check as catalogue
         return dict(workload="unreal", preview_only=True, supported=["local", "runpod-secure"],
                     next_step="Use the local editor or unreal_cloud.py quote for Secure site availability",
+                    secure=dict(quote="uv run tools/unreal_cloud.py quote --max-seconds 1800",
+                                guide="examples/unreal-studio/README.md#check-a-fresh-blank-editor",
+                                requires="Obtain approval for the private volume, placement, lease and budget before starting"),
                     catalogues_only=True, gpu="RTX 4090",
                     graphics_check=dict(offline="uv run tools/unreal_benchmark.py graphics-report PROBE_LOG",
                                         guide="docs/unreal/discoveries/provider-preview.md#check-public-graphics-logs"),

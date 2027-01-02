@@ -1,5 +1,18 @@
 # Compare GPU providers
 
+## Start without a scene
+
+Read `gpu_workflows` in `uv run tools/video_job.py catalog` for offline guidance. These two read-only commands work before an agent has a scene, budget or installed editor.
+
+```sh
+uv run tools/cloud_render.py --providers
+uv run tools/unreal_cloud.py providers
+```
+
+For Blender, check `salad.high_priority_workers` for the smaller of stock, remaining quota and the ten-worker film limit. Check `vast.blender_screen` for the hardware sample. The local R2 client and distinct recovery key checks cannot establish access to a bucket or a shared Vast account. Inspect each catalogue's `ok`, `missing` and `error` fields separately. Credentials stay local. Report the missing setting names only.
+
+For Unreal, read the eligibility reasons separately from the live stock. Follow `secure.quote` only if Secure is in scope. Use the [blank editor check](../../../examples/unreal-studio/README.md#check-a-fresh-blank-editor) after an approved blank launch. Keep private projects off both marketplaces.
+
 ## Compare live catalogues
 
 For a cloud request with an open provider choice, run the matching command first. Replace the illustrative dollar with the job budget. These commands rent nothing and upload no scene. They contact live catalogues with configured credentials and pack Blender inputs locally. Use saved offers instead for offline review.
@@ -10,7 +23,7 @@ uv run tools/blender_render.py render spec.json --engine cycles --cloud auto --b
 uv run tools/unreal_cloud.py providers
 ```
 
-* For a public Cycles film, confirm permission for every packed file and that frames can be drawn in any order. Add `--public --independent` to include Salad in recommendations. The comparison uses four CPUs, 16 GiB, available high priority 4090s and remaining replica quota. High priority completed the recovery trial. Direct Salad starts still default to medium. Preserve the suggested priority and worker count when quoting.
+* For a public Cycles film, confirm permission for every packed file and that frames can be drawn in any order. Add `--public --independent` to include Salad in recommendations. The comparison uses four CPUs, 16 GiB, available high priority 4090s and remaining replica quota. High priority completed the recovery trial. Direct Salad starts still default to medium. Preserve the suggested priority, worker count and `--salad-max-hourly-usd` when quoting. The ceiling applies to one worker. A higher price or insufficient capacity stops a direct start before upload. Repeat the comparison if the number of remaining frames falls below the requested worker count.
 * Keep the original command and replace only provider options using `recommendation.replace_provider_options`. Preview again without `--rent`. The ranking compares the slow GPU cost estimate for each proposed configuration, then duration. It excludes transfers, retries, local work and final assembly. It cannot predict queue delay, guarantee placement or set a bill ceiling. A null result means no recommended rental. Report the reasons and consider local work. Never raise the budget or change an explicit provider silently.
 * For a Vast request use `--provider vast` or `--cloud vast` without a plan for a catalogue preview. Compare the raw sample with the Blender hardware screen and the 15 minute scenario. The screen does not certify a complete film or an Unreal host. The standard command cannot rent Vast.
 * For Unreal, check both reasons even when stock is available. The [Vast graphics result](../../unreal/discoveries/vast-vulkan.md) covers a public triangle on two machines. If the person wants an editor lease, quote a qualified Secure site separately. Keep Unreal binaries and private scenes off marketplace machines.
@@ -31,7 +44,7 @@ uv run tools/blender_render.py batch prepare examples/blender-disk-panic/spec.js
 uv run tools/blender_render.py batch vast scratch/vast-job/job.json --run scratch/vast-run
 ```
 
-For another public source, review the project, revision, frame numbers, file visibility and independence before preparing the job. Use one to three samples or the short sequence workflow below, a single worker, CUDA, no automatic retries and a maximum of 600 seconds. Use `batch package` for an authored blend only with matching camera and shot metadata. The preview runs local Blender preflight and checks the account, inventory and eligible offers. It writes a private plan and storage scope. Review the job, files, rate, hold and expiry. A refresh replaces the digest. A missing listing ends the attempt without switching hosts.
+For another public source, review the project, revision, frame numbers, file visibility and independence before preparing the job. Use one to three samples or the short sequence workflow below, a single worker, CUDA, no automatic retries and a maximum of 600 seconds. Use `batch package` for an authored blend only with matching camera and shot metadata. The preview runs local Blender preflight and checks the account, inventory and eligible offers. It writes a private plan and storage scope. Review the job, files, rate, hold and expiry. A refresh replaces the digest. If the first price-sorted sample has no qualifying offer, an ordinary preview makes one more search with transfer price filters. When that search succeeds the preview binds the machine and host as well as the listing. An approved start never uses this second search to switch offers. A missing listing ends the attempt without switching hosts.
 
 The hold uses the hourly ceiling through the requested duration plus five minutes for cleanup, 30 GB inbound, 1 GB outbound at the quoted rates and USD 0.002 for requests. It covers one attempt in its own journal. Check the entire project budget separately. Real charges can exceed the hold, especially after a controller outage or delayed storage deletion.
 

@@ -57,6 +57,48 @@ class Trial(unittest.TestCase):
     def invoke(self, approval=None):
         return trial.trial(self.job, self.run, approval, clock=lambda:self.now, sleep=lambda _:None)
 
+    def test_transfer_search_is_preview_only_and_pins_the_machine(self):
+        self.doc["execution"].update(budget_usd=0.30, max_hourly_usd=0.90)
+        self.job.write_text(json.dumps(self.doc))
+        searches = []
+        host = 20
+        available = True
+
+        def transport(method, url, **kw):
+            response = self.transport(method, url, **kw)
+            if url.endswith("/bundles/"):
+                filters = kw["json"]
+                searches.append(filters)
+                offers = response.json()["offers"]
+                if not available:
+                    offers.clear()
+                elif "inet_down_cost" in filters:
+                    offers[0].update(machine_id=10, host_id=host, inet_down_cost=0.001)
+                else:
+                    offers[0].update(inet_down_cost=0.01)
+            return response
+
+        self.api.session.request.side_effect = transport
+        token = self.invoke()["approval"]
+        self.assertEqual(len(searches), 2)
+        self.assertNotIn("inet_down_cost", searches[0])
+        self.assertIn("inet_down_cost", searches[1])
+        self.assertNotIn("machine_id", searches[1])
+        available = False
+        with self.assertRaises(trial.NoListing):
+            self.invoke(token)
+        self.assertEqual(len(searches), 3)
+        available = True
+        host = 21
+        with self.assertRaisesRegex(trial.Refused, "inputs changed"):
+            self.invoke(token)
+        self.assertNotIn("PUT", self.calls)
+        self.assertFalse(self.case.storage.items)
+        host = 20
+        self.assertEqual(self.invoke(token)["state"], "COMPLETED")
+        self.assertEqual(self.calls.count("PUT"), 1)
+        self.assertTrue(all(query["machine_id"] == {"eq": 10} for query in searches[2:]))
+
     def test_preview_render_and_no_replay(self):
         result = self.invoke()
         self.assertNotIn(str(self.owner),json.dumps(result))

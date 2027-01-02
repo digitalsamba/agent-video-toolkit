@@ -339,3 +339,11 @@ Opus reviewed the drill, return transport, graphics checks and limits of the fin
 Use a separate Secure placement for the [blank editor check](../../unreal/discoveries/secure-smoke.md). The first deployment restored the editor and applied all ten actors. A local label comparison stopped the client before capture. The new smoke command validates scene keys and prefixed actor labels independently.
 
 The [corrected capture](../../unreal/discoveries/secure-smoke.md#corrected-capture) passed on a second Secure lease. For an approved fresh blank editor, use [smoke-capture](../../../examples/unreal-studio/README.md#check-a-fresh-blank-editor) to validate the stage and download a checked still. Both editor leases were terminated and the private cache retained. The corrected Vulkan result qualifies only the public graphics probe on Vast.
+
+## Agent discovery and pricing checks
+
+2 January 2027. Begin with [the scene-free reports](USAGE.md#start-without-a-scene). The offline agent catalogue includes the same preview commands. An independent Opus exercise could select a Salad preview and reject private Unreal on Vast, but initially lacked the Vast sequence syntax. With prepare and preview shown together it produced both commands with the correct timing flag.
+
+The public Disk Panic Cycles comparison used 540 frames, 1920 by 1080, 64 samples and an illustrative USD 1. It recommended five high priority Salad RTX 4090 workers at USD 0.44 per worker hour, with a GPU estimate of USD 0.16 to 0.96. Replaying all recommended options gave the same direct preview. The slower RunPod estimate exceeded that budget. The Salad command checks stock, remaining quota, worker count and the carried rate before dispatch.
+
+For the Vast preview of frames 49 through 60, the first hourly price search found seven hardware matches and none within the transfer allowance. A filtered search found five within limits. The updated preview quoted USD 0.476111 per hour with USD 0.235073 held in the model. At 15 seconds per frame the projected 180 seconds fit the 225 second draw window. These are transient quotes. No rental or upload occurred. Failure tests cover price drift, missing listings, host changes, insufficient capacity and attempts to reuse a completed approval.

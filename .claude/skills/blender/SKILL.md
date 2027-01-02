@@ -1,6 +1,6 @@
 ---
 name: blender
-description: 3D scenes, character acting and product shots from a shot spec, rendered in Blender, as a finished film, as clips for any other build (moviepy, a video job, an editor), or as elements of a Remotion video (transparent characters over a scene, a Remotion render on a 3D laptop, phone or floating card that the camera pulls back from, an imported 3D model on a studio stage), or a brand's opening and closing ident built from its SVG logo. A rigged cartoon cast described in JSON (build, face, hair, clothes, a seed), sets, shots by type, acting beats in seconds or on narration words, every camera checked by geometry, sound placed on the motion. Use when a video needs a consistent directable character (parody, explainer gag, reaction shot), a 3D reveal or element in a Remotion video, a device or product shot of an app or a model, or exact acting timing that AI video clips can't hold. Triggers include Blender, 3D, character animation, rigged character, cast, shot spec, acting, camera angles, transparent clip, alpha, pull out from the screen, phone mockup, device mockup, product shot, turntable, orbit, glTF, GLB, BlenderClip, logo animation, ident, logo reveal, sting, SVG in 3D.
+description: Create 3D scenes, character animation, product shots and logo idents from Blender shot specs. Use for 3D acting, a rigged cartoon cast, camera and lighting studies, transparent clips, BlenderClip or other Remotion integration, screenshots and video on devices, SVG logo reveals, turntables, orbit shots and imported glTF, GLB or FBX models. Includes local and cloud rendering, Cycles, EEVEE, public SaladCloud films and supervised Vast.ai trials.
 ---
 
 # Blender shot specs
@@ -10,6 +10,8 @@ build, or both from the same spec. The spec says *what happens*; `lib/blender/`
 decides *where things go*: cameras are placed by shot type round their subject and checked (in frame, nothing in
 the way) before they are kept; acting is verbs (`expression`, `pose`, `shake_head`) rather than keyframes; every
 moment worth a sound is exported with its time, so the sound is on the motion by construction.
+
+For a cloud request before a scene exists, run `uv run tools/cloud_render.py --providers`. Use the [film comparison](../../../docs/projects/gpu-providers/USAGE.md#compare-live-catalogues) once a scene exists. Keep all recommended Salad flags, including high priority, worker count and the quoted hourly ceiling. Vast has a separate supervised public trial. Preserve named providers.
 
 Four worked examples:
 

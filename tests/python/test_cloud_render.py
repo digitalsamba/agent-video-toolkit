@@ -127,6 +127,59 @@ class Limits(unittest.TestCase):
         self.assertIn("CAN READ YOUR FILES", text)
         many.assert_not_called()
 
+    def test_salad_preserves_recommended_rate(self):
+        opts = dict(budget=1, rent=True, provider="salad", machines=2, public=True,
+                    independent=True, priority="high", salad_max_hourly_usd=0.44)
+        with mock.patch("blender_market.connect"), mock.patch.object(cr, "salad_rate") as quote:
+            for rate in (0.44, 0.41, 0.45):
+                quote.return_value = ("g", rate, 2)
+                result, _, _, many = self.draw(**opts)
+                if rate > 0.44:
+                    self.assertIn("above the quoted", result)
+                    many.assert_not_called()
+                else:
+                    self.assertEqual(many.call_args.kwargs["quoted_rate"], rate)
+            quote.return_value = ("g", 0.44, 2)
+            result, _, _, many = self.draw(**opts, info=dict(last=1))
+            self.assertIn("frames remaining 1", result)
+            many.assert_not_called()
+        for value in (0, -1, float("inf"), float("nan")):
+            with self.assertRaises(cr.Stop):
+                cr.draw(None, None, provider="salad", budget=1, salad_max_hourly_usd=value)
+        with self.assertRaises(cr.Stop):
+            cr.draw(None, None, provider="runpod", budget=1, salad_max_hourly_usd=0.44)
+
+    def test_r2_check_only_constructs_and_closes_client(self):
+        with mock.patch("file_transfer.get_r2_client") as build:
+            client = mock.Mock()
+            build.return_value = client, dict(bucket_name="private")
+            self.assertTrue(cr.staging_configured())
+            self.assertEqual(client.mock_calls, [mock.call.close()])
+            build.side_effect = ValueError("private")
+            self.assertFalse(cr.staging_configured())
+
+    def test_salad_shortage_stops_preview_and_launch(self):
+        with (mock.patch("blender_market.connect"),
+              mock.patch.object(cr, "salad_rate", return_value=("g", 0.347, 1))):
+            for rent in (False, True):
+                result, text, _, many = self.draw(budget=1, rent=rent, provider="salad", machines=2, public=True)
+                self.assertIn("available after quota 1", result)
+                self.assertNotIn("To start", text)
+                many.assert_not_called()
+
+    def test_salad_rechecks_price_and_stock_before_upload(self):
+        for rate, stock in ((0.4, 1), (0.5, 2)):
+            with (tempfile.TemporaryDirectory() as tmp, mock.patch("blender_market.connect") as connect,
+                  mock.patch("file_transfer.get_r2_client") as storage,
+                  mock.patch.object(cr, "salad_rate", return_value=("gpu", rate, stock))):
+                client = mock.Mock()
+                storage.return_value = client, dict(bucket_name="test")
+                with self.assertRaisesRegex(cr.Stop, "Preview again"):
+                    cr.salad(INFO, Path(tmp), Path(tmp), [1, 2], 1, 600, 2, "high", quoted_rate=0.4)
+                client.put_object.assert_not_called()
+                client.upload_file.assert_not_called()
+                connect.return_value.__enter__.return_value._call.assert_not_called()
+
     def test_it_stops_early_when_the_rest_will_not_fit(self):
         progress = cr.Progress(INFO, list(range(100)), 0.89, 60, 1)
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(cr.Stop, "--budget-usd"):

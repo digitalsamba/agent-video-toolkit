@@ -20,6 +20,7 @@ def catalogue(provider, **options):
 
 class Routing(unittest.TestCase):
     def setUp(self):
+        self.staging = self.enterContext(patch.object(film, "staging_configured", return_value=True))
         self.check = self.enterContext(patch("blender_preflight.check", side_effect=catalogue))
         self.enterContext(patch("blender_market.connect", side_effect=AssertionError("unexpected transfer")))
 
@@ -30,10 +31,38 @@ class Routing(unittest.TestCase):
         salad.assert_not_called()
         return json.JSONDecoder().raw_decode(text.strip())[0]
 
+    def test_scene_free_cli(self):
+        import contextlib
+        import io
+        with (patch.object(sys, "argv", ["cloud_render.py", "--providers"]),
+              patch("blender_preflight.check_recovery", return_value={"ok": False}) as recovery,
+              patch.object(film, "draw") as draw, contextlib.redirect_stdout(io.StringIO()) as out):
+            self.assertEqual(film.main(), 0)
+            report = json.loads(out.getvalue())
+            self.assertTrue(report["preview_only"])
+            self.assertFalse(report["vast_recovery_configured"])
+            self.assertEqual(report["salad"]["high_priority_workers"], 5)
+            self.assertEqual(report["workflows"]["unreal"]["supported"], ["local", "runpod-secure"])
+            recovery.assert_called_once_with("vast")
+            draw.assert_not_called()
+        self.check.reset_mock()
+        for flag in ("--rent", "--running", "scene.blend", "--public"):
+            with (patch.object(sys, "argv", ["cloud_render.py", "--providers", flag]),
+                  contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit)):
+                film.main()
+        self.check.assert_not_called()
+
+    def test_missing_storage_does_not_recommend_salad(self):
+        self.staging.return_value = False
+        doc = self.preview()
+        self.assertIn("R2", doc["salad"]["reason"])
+        self.assertEqual(doc["recommendation"]["provider"], "runpod")
+
     def test_public_and_private(self):
         doc = self.preview(info=dict(size=[1920,1080],last=540))
         self.assertEqual(doc["recommendation"]["provider"], "salad")
         self.assertIn("high", doc["recommendation"]["replace_provider_options"])
+        self.assertEqual(doc["recommendation"]["replace_provider_options"][-2:], ["--salad-max-hourly-usd", "0.44"])
         self.assertFalse(doc["vast"]["eligible"])
         self.check.assert_called_with("salad", live=True, cpu=4)
         for args in [dict(public=False),dict(independent=False),dict(info=dict(engine="eevee")),dict(priority="medium")]:
@@ -67,6 +96,12 @@ class Routing(unittest.TestCase):
             self.assertNotIn("sequence", preview(**args)["vast"])
         with patch.object(film, "missing", return_value=[1, 2, 4, 5]):
             self.assertNotIn("sequence", preview(frames=5)["vast"])
+        for detail in (dict(size=[3840, 2160]), dict(alpha=True)):
+            doc = self.preview(provider="vast", info=dict(last=12, **detail))
+            self.assertNotIn("sequence", doc["vast"])
+            self.assertIn("opaque", doc["next_step"])
+        self.assertIn("public sharing", preview(public=False)["next_step"])
+        self.assertIn("one worker", preview(machines=2)["next_step"])
         self.check.side_effect = lambda *a, **kw: dict(ok=False)
         self.assertNotIn("trial", preview()["vast"])
 
@@ -82,6 +117,9 @@ class Routing(unittest.TestCase):
     def test_missing_credentials_do_not_hide_other_providers(self):
         self.check.side_effect = lambda name, **kw: dict(ok=False, missing=["key"])
         self.assertEqual(self.preview()["recommendation"]["provider"], "runpod")
+        unavailable = self.preview(machines=2)
+        self.assertIn("unavailable", unavailable["salad"]["reason"])
+        self.assertIn("No recommended rental", unavailable["next_step"])
         self.check.side_effect = catalogue
         with patch.object(film, "runpod_rate", side_effect=ValueError("private")):
             result = film.compare_film(dict(engine="cycles",size=[1920,1080],samples=64),
@@ -102,6 +140,7 @@ class Routing(unittest.TestCase):
         self.assertEqual(checks[0], "uv run examples/unreal-studio/vast_window.py --live-catalog")
         self.assertEqual(checks[1:], [checks[0] + " --any-24gb"])
         self.assertEqual(result["supported"], ["local", "runpod-secure"])
+        self.assertIn("unreal_cloud.py quote", result["secure"]["quote"])
         for name in ("salad","vast"):
             self.assertFalse(result[name]["eligible"])
             self.assertTrue(result[name]["catalogue"]["ok"])

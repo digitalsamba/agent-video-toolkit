@@ -712,6 +712,7 @@ def _from_cloud(args, spec: Path, out: Path, wanted: list[str], only: str | None
     found = cloud_render.draw(out / "scene.blend", work, provider=args.cloud, budget=args.budget_usd,
                               rent=args.rent, machines=args.machines, public=args.public, priority=args.priority,
                               frames=span, key=key, wait=args.wait, independent=getattr(args, "independent", False),
+                              salad_max_hourly_usd=getattr(args, "salad_max_hourly_usd", None),
                               gpu_plan=getattr(args, "gpu_plan", None), approve_plan=getattr(args, "approve_plan", None))
     if found is None:
         return None
@@ -730,6 +731,9 @@ def _from_cloud(args, spec: Path, out: Path, wanted: list[str], only: str | None
 
 
 def render(args) -> int:
+    if getattr(args, "salad_max_hourly_usd", None) is not None and args.cloud != "salad":
+        print("Use --salad-max-hourly-usd with --cloud salad")
+        return 2
     if (getattr(args, "gpu_plan", None) or getattr(args, "approve_plan", None)) and not args.cloud:
         print("Use --cloud auto or name a provider with --gpu-plan")
         return 2

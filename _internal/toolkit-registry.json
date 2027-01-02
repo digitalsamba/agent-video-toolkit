@@ -1337,7 +1337,7 @@
     },
     "unreal_cloud": {
       "path": "tools/unreal_cloud.py",
-      "description": "Quote a Runpod editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
+      "description": "Check Vast and Salad graphics eligibility, quote a RunPod Secure editor lease, direct a blank stage, compare Beacon performances or replay a private take, retrieve media and terminate the worker",
       "usage": "uv run tools/unreal_cloud.py providers",
       "options": {
         "--gpu-plan": "Preview a saved editor offer and worker archive offline",
@@ -1383,7 +1383,9 @@
       "usage": "uv run tools/cloud_render.py scene.blend --provider auto --budget-usd 1",
       "status": "experimental",
       "options": {
-        "--rent": "Really rent, within --budget-usd",
+        "--providers": "Check live Salad and Vast catalogues and local staging configuration without a scene",
+        "--salad-max-hourly-usd": "Maximum hourly price per worker carried from a direct Salad preview",
+        "--rent": "Start the approved rental using the planning budget",
         "--provider": "runpod (default), salad, vast (preview only) or auto for live comparison or a saved plan",
         "--independent": "With --public, consider Salad for independent Cycles frames in live comparison",
         "--gpu-plan": "Compare saved offers offline",

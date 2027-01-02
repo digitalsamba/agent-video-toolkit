@@ -29,6 +29,10 @@ class Refused(ValueError):
     """Fixed messages only."""
 
 
+class NoListing(Refused):
+    """The sampled catalogue had no offer within the job limits."""
+
+
 def require(condition, message):
     if not condition:
         raise Refused(message)
@@ -118,7 +122,8 @@ def select(job, candidates, now, address=None, *, sequence=None):
         hold = worker_hold(opts["max_hourly_usd"], 0, opts["max_seconds"], limits["fixed_usd"])
         if hold <= units(opts["budget_usd"]) and not assess(job.to_dict(), {**quote.offer, **limits}, now):
             choices.append((quote, limits, hold))
-    require(choices, "No matching Vast listing within the trial limits. Refresh the preview")
+    if not choices:
+        raise NoListing("No matching Vast listing within the trial limits. Refresh the preview")
     return min(choices, key=lambda x: (x[1]["fixed_usd"] + x[0].offer["gpu_usd_h"]
                                        * opts["max_seconds"] / 3600, x[0].address))
 
@@ -259,7 +264,8 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                         "https://" + config["account_id"] + ".r2.cloudflarestorage.com", "Unexpected R2 endpoint")
                 owner = account(api, opts)
                 now = datetime.fromtimestamp(clock(), timezone.utc)
-                placements = {} if prior or cancel_after else None
+                drill = bool(prior or cancel_after)
+                placements = {} if drill or (saved and "placement" in saved) else None
                 machine_id = None
                 if saved and placements is not None:
                     machine_id = saved.get("placement", {}).get("machine_id")
@@ -272,17 +278,28 @@ def trial(job_file, run, approval=None, *, frame_seconds=None, cancel_after=None
                     if excluded:
                         candidates = [q for q in candidates if q.address != excluded["address"] and all(
                             placements[q.address][k] != excluded["placement"][k] for k in ("machine_id", "host_id"))]
-                chosen, limits, hold = select(job, candidates, now,
-                                               saved["address"] if saved else None, sequence=sequence)
+                try:
+                    chosen, limits, hold = select(job, candidates, now,
+                                                  saved["address"] if saved else None, sequence=sequence)
+                except NoListing:
+                    # The hourly-price page can omit every affordable transfer rate.
+                    # Search once more only on an unapproved, ordinary preview.
+                    if saved or drill:
+                        raise
+                    placements = {}
+                    now = datetime.fromtimestamp(clock(), timezone.utc)
+                    candidates = quotes(api, now, placements)
+                    chosen, limits, hold = select(job, candidates, now, sequence=sequence)
                 record = proof(job, folder, config, owner, chosen, hold,
                                saved["tag"] if saved else secrets.token_hex(16),
                                saved["expires"] if saved else int(clock()) + 600)
                 if sequence:
                     record.update(version="vast-sequence-1", sequence=sequence)
                 if placements is not None:
-                    record.update(version="vast-drill-1", placement=placements[chosen.address],
-                                  cancel_after=cancel_after, replaces=sha256(_canonical(prior).encode()).hexdigest()
-                                  if prior else None)
+                    record["placement"] = placements[chosen.address]
+                if drill:
+                    record.update(version="vast-drill-1", cancel_after=cancel_after,
+                                  replaces=sha256(_canonical(prior).encode()).hexdigest() if prior else None)
                 if avoid:
                     record.update(avoided=sha256(_canonical(avoid).encode()).hexdigest())
                 token = sha256(_canonical(record).encode()).hexdigest()

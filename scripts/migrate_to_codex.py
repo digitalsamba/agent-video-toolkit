@@ -210,7 +210,7 @@ def overview_skill_content(
     skills = ", ".join(f"`{name}`" for name in skill_names)
     return f"""---
 name: {yaml_quote("video-toolkit")}
-description: {yaml_quote(f"Codex entry skill for `{toolkit_name}`. Use when working in this repository and you need the Codex equivalents of the toolkit's Claude commands and skills.")}
+description: {yaml_quote(f"Codex entry skill for `{toolkit_name}`. Use when working in this repository and you need the toolkit commands or Blender and Unreal GPU guidance for Salad and Vast.")}
 ---
 
 # Video Toolkit
@@ -224,6 +224,10 @@ This skill helps Codex operate inside `{toolkit_name}` without modifying the ori
 3. `_internal/toolkit-registry.json`
 4. `.claude/commands/*`
 5. `.claude/skills/*`
+
+## Blender and Unreal cloud work
+
+From the checkout, read `gpu_workflows` in `uv run tools/video_job.py catalog`. When choosing a provider, use `uv run tools/cloud_render.py --providers` for Blender or `uv run tools/unreal_cloud.py providers` for Unreal. Follow `docs/projects/gpu-providers/USAGE.md` before a rental. Keep named providers fixed. Salad supports public independent Cycles films. Vast has a separate supervised public Cycles trial. Neither marketplace is approved for the editor.
 
 ## Command Equivalents
 
